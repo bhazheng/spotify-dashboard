@@ -39,7 +39,7 @@
 - **Protocol:** Spotify OAuth 2.0 (Authorization Code Flow with PKCE / Refresh Token Rotation).
 - **Authorization Endpoint:** https://accounts.spotify.com/authorize
 - **Token Endpoint:** https://accounts.spotify.com/api/token
-- **Implementation Strategy:** NextAuth.js (Auth.js) Spotify OAuth 2.0 Provider configured with server-side token management.
+- **Implementation Strategy:** Auth.js v5 (NextAuth v5) configured with server-side token management for App Router compatibility.
 - **Required OAuth 2.0 Scopes:**
   - user-read-private: Access profile info (name, country, subscription type, avatar).
   - user-read-email: Access user's email address.
@@ -49,6 +49,7 @@
   - playlist-read-private: Access public and private playlists.
 
 ### 4.2. Targeted Endpoints & Data Models
+(Utilizing @types/spotify-api for strict TypeScript definitions)
 
 | Feature | Endpoint | Method | Response Structure / Fields Used |
 | :--- | :--- | :--- | :--- |
@@ -80,8 +81,9 @@ ame, images[], 	racks.total, public, id) |
 
 ### 5.3. Audio Features & Taste Analysis (Charts)
 - Aggregate the audio features for the user's top tracks via the /v1/audio-features endpoint.
-- **Radar Chart:** Visualizes average Acousticness, Danceability, Energy, Valence, and Instrumentalness.
-- **Bento Card / Bar Chart:** Highlights extreme metrics (e.g., "Most Energetic Track", "Happiest Track", "Average Tempo / BPM").
+- **Bento Box Layout:** A highly aesthetic, terminal-inspired grid combining:
+  - **Radar Chart:** Visualizes average Acousticness, Danceability, Energy, Valence, and Instrumentalness.
+  - **KPI Cards:** Highlights extreme metrics (e.g., "Most Energetic Track", "Happiest Track", "Average Tempo / BPM").
 
 ### 5.4. Recently Played Timeline
 - Display the last 20–50 listened tracks with exact timestamps (e.g., "Played 15 minutes ago").
@@ -100,30 +102,34 @@ ame, images[], 	racks.total, public, id) |
 - **UI Library:** shadcn/ui (Radix / Base UI)
 - **Aesthetic:** Gruvbox Dark Palette (globals.css)
 - **Visualizations:** shadcn/ui Chart components (built on Recharts)
-- **Auth/Session:** NextAuth.js (Auth.js) with Spotify OAuth 2.0 Provider & JWT token refresh handling.
-- **Package Manager:** pnpm / un
+- **Auth/Session:** Auth.js v5 (NextAuth) with Spotify OAuth 2.0 Provider & JWT token refresh handling.
+- **Data Fetching & State:** TanStack Query v5 (React Query) for robust client-side caching of time-range requests.
+- **Types:** @types/spotify-api
+- **Package Manager:** pnpm
 
-### 6.2. State Management & Data Fetching
-- Use React Server Components (RSC) where possible for initial data loading.
-- Use client-side caching (e.g., SWR or TanStack Query) for switching between time ranges (short_term, medium_term, long_term) without redundant API calls.
+### 6.2. State Management & Data Fetching (Session Caching)
+- **RSC:** Use React Server Components for initial shell and protected route validation.
+- **TanStack Query (Cache per Session):** Responses for time ranges (short_term, medium_term, long_term) and audio features are cached in TanStack Query for the duration of the user's session. Switching tabs will trigger instant cache hits, preventing redundant API calls and mitigating rate limits.
 
 ---
 
 ## 7. Security & Rate Limiting
 - **OAuth 2.0 Security:** Access and refresh tokens are managed server-side inside encrypted JWT sessions; CLIENT_SECRET is never exposed to the client.
-- **Token Refresh Loop:** Transparent token renewal using Spotify's OAuth 2.0 token endpoint before access token expiration.
-- **Error Handling:** Gracefully handle Spotify API rate limit responses (429 Too Many Requests) using the Retry-After header.
+- **Token Refresh Loop:** Transparent token renewal using Spotify's OAuth 2.0 token endpoint before access token expiration via Auth.js callbacks.
+- **Rate Limit Interceptor:** Implement an API utility wrapper that intercepts 429 Too Many Requests responses, reads the Retry-After header, and gracefully degrades the UI or queues retries to prevent application crashes.
 
 ---
 
 ## 8. Milestones & Implementation Plan
 1. **Phase 1: Authentication & Layout Setup**
-   - Configure Spotify OAuth 2.0 via NextAuth.js.
+   - Install Auth.js v5, TanStack Query, and @types/spotify-api.
+   - Configure Spotify OAuth 2.0 flow with refresh token rotation.
    - Implement Gruvbox-themed Shell (Navbar, Profile Avatar, Login/Logout buttons).
 2. **Phase 2: Core Data Fetching Services**
-   - Create typed API client helper functions for /v1/me, /v1/me/top/*, /v1/me/player/recently-played, and /v1/audio-features.
+   - Create typed API client helper with 429 Rate Limit interception.
+   - Implement TanStack Query hooks for /v1/me, /v1/me/top/*, and /v1/audio-features.
 3. **Phase 3: Interactive Dashboard UI & Charts**
-   - Build Top Artists / Tracks grid with time-range tab filters.
-   - Implement Radar and Bar charts for audio feature analysis using shadcn/ui charts.
+   - Build Top Artists / Tracks grid with time-range tab filters (powered by cached queries).
+   - Implement Bento Box layout for Radar charts and KPI metrics.
 4. **Phase 4: Optimization & Deployment**
-   - Add loading skeletons, error states, and responsive design polish.
+   - Add loading skeletons, error boundaries, and responsive design polish.
