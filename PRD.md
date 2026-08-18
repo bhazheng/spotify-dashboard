@@ -1,70 +1,98 @@
 # Product Requirements Document (PRD): Spotify Data Dashboard
 
 ## 1. Project Overview
-**Name:** Spotify Data Dashboard  
-**Description:** A web application that connects to the Spotify Web API to provide users with deep, visual insights into their music listening habits, beyond what the standard Spotify app provides (similar to Spotify Wrapped, but available year-round).
+- **Name:** Spotify Data Dashboard
+- **Description:** A modern, web-based analytics dashboard that connects to the Spotify Web API to give users deep, aesthetic insights into their listening habits, top tracks/artists, audio feature profiles, and recent playback history.
+- **Theme/Style:** Gruvbox Dark / Retro-modern Terminal aesthetic using shadcn/ui components and Tailwind CSS.
 
-## 2. Goals & Objectives
-- Provide users with an interactive, visually appealing dashboard to explore their Spotify data.
-- Ensure a seamless and secure authentication flow using Spotify's OAuth 2.0.
-- Present complex audio feature data (e.g., danceability, energy, valence) in easy-to-understand charts.
-- Deliver a responsive experience that works well on both desktop and mobile devices.
+---
 
-## 3. Target Audience
-- Spotify users interested in their listening statistics.
-- Music enthusiasts who want to analyze the audio features of their favorite tracks.
-- Users who enjoy sharing their music taste on social media.
+## 2. Spotify Web API Integration & Endpoints
 
-## 4. Core Features (MVP)
-### 4.1. Authentication
-- **Spotify Login:** Users must authenticate via Spotify OAuth 2.0 to grant the app read-only access to their data.
-- **Session Management:** Securely handle access and refresh tokens.
+### 2.1. Authentication Flow
+- **Mechanism:** Authorization Code Flow with PKCE (or via NextAuth.js Spotify Provider).
+- **Token Endpoint:** `https://accounts.spotify.com/api/token`
+- **Required OAuth Scopes:**
+  - `user-read-private`: Access profile info (name, country, subscription type, avatar).
+  - `user-read-email`: Access user's email address.
+  - `user-top-read`: Access user's top artists and top tracks.
+  - `user-read-recently-played`: Access user's recently played tracks (last 50 items).
+  - `user-read-playback-state`: (Optional) Read currently playing track and device state.
+  - `playlist-read-private`: Access public and private playlists.
 
-### 4.2. User Profile Overview
-- Display user's profile image, display name, follower count, and a link to their public Spotify profile.
+### 2.2. Targeted Endpoints & Data Models
 
-### 4.3. Top Statistics (Time Ranges: 4 weeks, 6 months, All-time)
-- **Top Artists:** Grid or list view of the user's most listened-to artists.
-- **Top Tracks:** List of the user's most listened-to tracks with album art, track name, and artist name.
+| Feature | Endpoint | Method | Response Structure / Fields Used |
+| :--- | :--- | :--- | :--- |
+| **Current User Profile** | `/v1/me` | `GET` | `display_name`, `email`, `images[]`, `followers.total`, `product` (premium/free), `external_urls.spotify` |
+| **Top Tracks** | `/v1/me/top/tracks` | `GET` | `items[]` (`name`, `album.images[]`, `artists[]`, `duration_ms`, `popularity`, `external_urls.spotify`), `total` |
+| **Top Artists** | `/v1/me/top/artists` | `GET` | `items[]` (`name`, `images[]`, `genres[]`, `popularity`, `followers.total`, `external_urls.spotify`), `total` |
+| **Recently Played** | `/v1/me/player/recently-played` | `GET` | `items[]` (`track`, `played_at`, `context`), `limit` |
+| **Track Audio Features** | `/v1/audio-features` | `GET` | Array of audio feature objects: `acousticness`, `danceability`, `energy`, `instrumentalness`, `liveness`, `valence`, `tempo` |
+| **User Playlists** | `/v1/me/playlists` | `GET` | `items[]` (`name`, `images[]`, `tracks.total`, `public`, `id`) |
 
-### 4.4. Recently Played
-- A timeline or list of the user's most recently played tracks with timestamps.
+---
 
-### 4.5. Data Visualization (Audio Features)
-- Use charts (Radar, Bar, or Pie) to visualize the average "Audio Features" (e.g., Acousticness, Danceability, Energy, Instrumentalness, Valence) of the user's top tracks.
+## 3. Core Features & User Stories
 
-### 4.6. Playlists
-- View the user's public and private playlists (if scope is granted).
+### 3.1. User Profile Header
+- Display avatar, display name, follower count, country, and account type (`premium` vs `free`).
+- Link to user's Spotify profile page.
 
-## 5. Technical Requirements
-### 5.1. Recommended Tech Stack
-- **Frontend Framework:** Next.js (React) for SSR and seamless API routing.
-- **Styling:** Tailwind CSS for rapid, responsive UI development.
-- **UI Components:** shadcn/ui (provides accessible, customizable components via Radix UI).
-- **Data Fetching:** React Query or SWR for caching and state management.
-- **Data Visualization:** shadcn/ui charts (built on top of Recharts) for displaying audio features.
-- **Authentication:** NextAuth.js (Auth.js) configured with the Spotify Provider.
-- **API:** Official Spotify Web API.
+### 3.2. Top Items Explorer (Artists & Tracks)
+- **Time Range Selector:**
+  - `short_term` (~last 4 weeks)
+  - `medium_term` (~last 6 months)
+  - `long_term` (~all time / calculated over several years)
+- **Top Artists View:** Grid of artist cards displaying profile photos, rank, genre tags, and popularity score.
+- **Top Tracks View:** Ranked track list with album artwork, title, artists, duration, and popularity indicator.
 
-### 5.2. Spotify API Scopes Required
-- `user-read-private`
-- `user-read-email`
-- `user-top-read`
-- `user-read-recently-played`
-- `playlist-read-private`
+### 3.3. Audio Features & Taste Analysis (Charts)
+- Aggregate the audio features for the user's top tracks via the `/v1/audio-features` endpoint.
+- **Radar Chart:** Visualizes average Acousticness, Danceability, Energy, Valence, and Instrumentalness.
+- **Bento Card / Bar Chart:** Highlights extreme metrics (e.g., "Most Energetic Track", "Happiest Track", "Average Tempo / BPM").
 
-## 6. Non-Functional Requirements
-- **Performance:** Fast initial load times; gracefully handle API rate limits from Spotify.
-- **Security:** Do not store Spotify access tokens in a database (unless necessary for background tasks); use secure HTTP-only cookies for sessions.
-- **Accessibility:** Ensure high contrast, screen reader compatibility, and keyboard navigation.
+### 3.4. Recently Played Timeline
+- Display the last 20–50 listened tracks with exact timestamps (e.g., "Played 15 minutes ago").
+- Include album art, track duration, and direct Spotify links.
 
-## 7. Milestones & Phased Rollout
-- **Phase 1: Foundation.** Project setup, NextAuth integration, basic routing.
-- **Phase 2: Data Fetching.** Implement Spotify API calls for Profile, Top Artists, and Top Tracks.
-- **Phase 3: UI/UX & Visualization.** Build the dashboard layout, integrate charting libraries, and style the components.
-- **Phase 4: Polish & Deploy.** Error handling, loading states, responsive design tweaks, and deployment (e.g., to Vercel).
+### 3.5. Playlist Overview
+- Showcase user's created/followed playlists with cover art and total track count.
 
-## 8. Open Questions / Next Steps
-- Do we want to allow users to generate shareable images of their stats?
-- Should we include a feature to create a new playlist directly from top tracks?
-- Will we use a specific UI component library (like shadcn/ui) to speed up development?
+---
+
+## 4. Technical Architecture
+
+### 4.1. Tech Stack
+- **Framework:** Next.js (App Router, TypeScript)
+- **Styling:** Tailwind CSS v4 + `tw-animate-css`
+- **UI Library:** shadcn/ui (Radix / Base UI)
+- **Aesthetic:** Gruvbox Dark Palette (`globals.css`)
+- **Visualizations:** shadcn/ui Chart components (built on Recharts)
+- **Auth/Session:** NextAuth.js (Auth.js) with Spotify Provider & JWT token refresh handling.
+- **Package Manager:** `pnpm` / `bun`
+
+### 4.2. State Management & Data Fetching
+- Use React Server Components (RSC) where possible for initial data loading.
+- Use client-side caching (e.g., SWR or TanStack Query) for switching between time ranges (`short_term`, `medium_term`, `long_term`) without redundant API calls.
+
+---
+
+## 5. Security & Rate Limiting
+- **Token Security:** Store Spotify Access/Refresh tokens securely in encrypted JWT sessions / cookies. Never expose the `CLIENT_SECRET` to the browser.
+- **Error Handling:** Gracefully handle Spotify API rate limit responses (`429 Too Many Requests`) using the `Retry-After` header.
+- **Token Expiry:** Automatically refresh expired access tokens using the refresh token flow on the Next.js API/Auth layer.
+
+---
+
+## 6. Milestones & Implementation Plan
+1. **Phase 1: Authentication & Layout Setup**
+   - Configure NextAuth.js with Spotify Provider.
+   - Implement Gruvbox-themed Shell (Navbar, Profile Avatar, Login/Logout buttons).
+2. **Phase 2: Core Data Fetching Services**
+   - Create typed API client helper functions for `/v1/me`, `/v1/me/top/*`, `/v1/me/player/recently-played`, and `/v1/audio-features`.
+3. **Phase 3: Interactive Dashboard UI & Charts**
+   - Build Top Artists / Tracks grid with time-range tab filters.
+   - Implement Radar and Bar charts for audio feature analysis using shadcn/ui charts.
+4. **Phase 4: Optimization & Deployment**
+   - Add loading skeletons, error states, and responsive design polish.
