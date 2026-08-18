@@ -9,10 +9,12 @@
 
 ## 2. Spotify Web API Integration & Endpoints
 
-### 2.1. Authentication Flow
-- **Mechanism:** Authorization Code Flow with PKCE (or via NextAuth.js Spotify Provider).
+### 2.1. Authentication & Spotify OAuth 2.0 Flow
+- **Protocol:** Spotify OAuth 2.0 (Authorization Code Flow with PKCE / Refresh Token Rotation).
+- **Authorization Endpoint:** `https://accounts.spotify.com/authorize`
 - **Token Endpoint:** `https://accounts.spotify.com/api/token`
-- **Required OAuth Scopes:**
+- **Implementation Strategy:** NextAuth.js (Auth.js) Spotify OAuth 2.0 Provider configured with server-side token management.
+- **Required OAuth 2.0 Scopes:**
   - `user-read-private`: Access profile info (name, country, subscription type, avatar).
   - `user-read-email`: Access user's email address.
   - `user-top-read`: Access user's top artists and top tracks.
@@ -69,7 +71,7 @@
 - **UI Library:** shadcn/ui (Radix / Base UI)
 - **Aesthetic:** Gruvbox Dark Palette (`globals.css`)
 - **Visualizations:** shadcn/ui Chart components (built on Recharts)
-- **Auth/Session:** NextAuth.js (Auth.js) with Spotify Provider & JWT token refresh handling.
+- **Auth/Session:** NextAuth.js (Auth.js) with Spotify OAuth 2.0 Provider & JWT token refresh handling.
 - **Package Manager:** `pnpm` / `bun`
 
 ### 4.2. State Management & Data Fetching
@@ -79,15 +81,15 @@
 ---
 
 ## 5. Security & Rate Limiting
-- **Token Security:** Store Spotify Access/Refresh tokens securely in encrypted JWT sessions / cookies. Never expose the `CLIENT_SECRET` to the browser.
+- **OAuth 2.0 Security:** Access and refresh tokens are managed server-side inside encrypted JWT sessions; `CLIENT_SECRET` is never exposed to the client.
+- **Token Refresh Loop:** Transparent token renewal using Spotify's OAuth 2.0 token endpoint before access token expiration.
 - **Error Handling:** Gracefully handle Spotify API rate limit responses (`429 Too Many Requests`) using the `Retry-After` header.
-- **Token Expiry:** Automatically refresh expired access tokens using the refresh token flow on the Next.js API/Auth layer.
 
 ---
 
 ## 6. Milestones & Implementation Plan
 1. **Phase 1: Authentication & Layout Setup**
-   - Configure NextAuth.js with Spotify Provider.
+   - Configure Spotify OAuth 2.0 via NextAuth.js.
    - Implement Gruvbox-themed Shell (Navbar, Profile Avatar, Login/Logout buttons).
 2. **Phase 2: Core Data Fetching Services**
    - Create typed API client helper functions for `/v1/me`, `/v1/me/top/*`, `/v1/me/player/recently-played`, and `/v1/audio-features`.
