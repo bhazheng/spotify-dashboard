@@ -16,45 +16,94 @@ export class SpotifyError extends Error {
   }
 }
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Executes a Spotify Web API fetch with automatic rate limit backoff (HTTP 429),
+ * Retry-After header adherence, and transient error recovery (HTTP 5xx).
+ */
 export async function spotifyFetch<T>(
   endpoint: string,
   accessToken: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  maxRetries = 3
 ): Promise<T> {
   const url = endpoint.startsWith("http")
     ? endpoint
     : `https://api.spotify.com/v1${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
 
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
+  let attempt = 0;
 
-  if (res.status === 429) {
-    const retryAfter = Number(res.headers.get("Retry-After") || "5");
-    throw new SpotifyError(
-      `Rate limit exceeded. Please retry after ${retryAfter} seconds.`,
-      429,
-      retryAfter
-    );
-  }
-
-  if (!res.ok) {
-    let errorMessage = `Spotify API error: ${res.status} ${res.statusText}`;
+  while (attempt <= maxRetries) {
     try {
-      const errorJson = await res.json();
-      if (errorJson.error?.message) {
-        errorMessage = `Spotify API error (${res.status}): ${errorJson.error.message}`;
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          ...options.headers,
+        },
+      });
+
+      // Handle Rate Limiting (HTTP 429) per Spotify developer guidelines
+      if (res.status === 429) {
+        const retryAfterHeader = res.headers.get("Retry-After");
+        const retryAfterSec = retryAfterHeader
+          ? Number(retryAfterHeader)
+          : Math.min(30, Math.pow(2, attempt + 1));
+
+        if (attempt < maxRetries) {
+          attempt++;
+          await wait(retryAfterSec * 1000);
+          continue;
+        }
+
+        throw new SpotifyError(
+          `Rate limit exceeded. Please retry after ${retryAfterSec} seconds.`,
+          429,
+          retryAfterSec
+        );
       }
-    } catch {
-      // ignore json parse error
+
+      // Handle transient Server Errors (HTTP 5xx) with exponential backoff
+      if (res.status >= 500 && attempt < maxRetries) {
+        attempt++;
+        await wait(Math.pow(2, attempt) * 1000);
+        continue;
+      }
+
+      // Handle HTTP error statuses documented in OpenAPI schema
+      if (!res.ok) {
+        let errorMessage = `Spotify API error: ${res.status} ${res.statusText}`;
+        try {
+          const errorJson = await res.json();
+          if (errorJson.error?.message) {
+            errorMessage = errorJson.error.message;
+          }
+        } catch {
+          // ignore json parse error
+        }
+        throw new SpotifyError(errorMessage, res.status);
+      }
+
+      // Handle 204 No Content (e.g. PUT/POST /me/player controls)
+      if (res.status === 204) {
+        return null as unknown as T;
+      }
+
+      return (await res.json()) as T;
+    } catch (error) {
+      if (error instanceof SpotifyError) {
+        throw error;
+      }
+      if (attempt < maxRetries) {
+        attempt++;
+        await wait(Math.pow(2, attempt) * 1000);
+        continue;
+      }
+      throw error;
     }
-    throw new SpotifyError(errorMessage, res.status);
   }
 
-  return res.json();
+  throw new SpotifyError("Request failed after maximum retry attempts.", 500);
 }
