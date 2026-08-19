@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Search, Gauge, Disc3, Heart, Sparkles, Compass, ListMusic } from "lucide-react";
+import { Search, Disc3, Heart, Sparkles, Compass, ListMusic } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function SectionDock() {
@@ -15,7 +15,6 @@ export function SectionDock() {
   const sections = [
     { id: "section-search", label: "Catalog Search", icon: Search },
     { id: "section-recommendations", label: "Smart Discovery", icon: Compass },
-    { id: "section-audio-features", label: "Taste Radar & Telemetry", icon: Gauge },
     { id: "section-top-items", label: "Top Tracks & Artists", icon: Disc3 },
     { id: "section-genres", label: "Sound Spectrum", icon: Sparkles },
     { id: "section-library", label: "Library & Saved", icon: Heart },

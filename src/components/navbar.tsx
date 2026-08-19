@@ -10,7 +10,7 @@ import {
   LogOut,
   AudioWaveform,
   Disc3,
-  Gauge,
+  Tags,
   Search,
   Heart,
   ListMusic,
@@ -90,11 +90,11 @@ export function Navbar({ user }: NavbarProps) {
               Search
             </button>
             <button
-              onClick={() => scrollTo("section-audio-features")}
+              onClick={() => scrollTo("section-genres")}
               className="px-2.5 py-1 text-xs font-mono text-muted-foreground hover:text-accent rounded-lg transition-colors flex items-center gap-1"
             >
-              <Gauge className="h-3 w-3" />
-              Radar
+              <Tags className="h-3 w-3" />
+              Genres
             </button>
             <button
               onClick={() => scrollTo("section-top-items")}
@@ -285,11 +285,11 @@ export function Navbar({ user }: NavbarProps) {
                     Catalog Search
                   </button>
                   <button
-                    onClick={() => scrollTo("section-audio-features")}
+                    onClick={() => scrollTo("section-genres")}
                     className="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
                   >
-                    <Gauge className="h-3.5 w-3.5 text-secondary" />
-                    Audio Radar
+                    <Tags className="h-3.5 w-3.5 text-secondary" />
+                    Sound Spectrum
                   </button>
                   <button
                     onClick={() => scrollTo("section-top-items")}

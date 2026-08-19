@@ -5,7 +5,6 @@ import { useSession, signIn } from "next-auth/react";
 import { Navbar } from "@/components/navbar";
 import { TopArtists } from "@/components/top-artists";
 import { TopTracks } from "@/components/top-tracks";
-import { AudioFeaturesConsole } from "@/components/audio-features-console";
 import { HistoryAndPlaylists } from "@/components/history-and-playlists";
 import { LibraryAndSaved } from "@/components/library-and-saved";
 import { SpotifySearchBox } from "@/components/spotify-search-box";
@@ -60,7 +59,7 @@ export default function DashboardPage() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs text-primary font-bold uppercase tracking-wider">
-                      Audio Telemetry & Telemetry Deck
+                      Live Telemetry Deck
                     </span>
                     <Badge
                       variant="outline"
@@ -73,7 +72,7 @@ export default function DashboardPage() {
                     Spotify Listening Analytics
                   </h1>
                   <p className="text-xs sm:text-sm font-mono text-muted-foreground">
-                    Real-time audio features, acoustic velocity radar, and listening history.
+                    Real-time top charts, sound spectrum distribution, and listening history.
                   </p>
                 </div>
 
@@ -103,43 +102,38 @@ export default function DashboardPage() {
                 <SpotifySearchBox />
               </div>
 
-              {/* 2. Algorithmic Recommendations (/v1/recommendations) */}
+              {/* 2. Algorithmic Recommendations */}
               <div id="section-recommendations">
                 <RecommendationsView />
               </div>
 
-              {/* 3. Audio Features & Studio Telemetry Console (/v1/audio-features) */}
-              <div id="section-audio-features">
-                <AudioFeaturesConsole />
-              </div>
-
-              {/* 4. Top Items Sections (/v1/me/top/tracks & /v1/me/top/artists) */}
+              {/* 3. Top Items Sections (/v1/me/top/tracks & /v1/me/top/artists) */}
               <div id="section-top-items" className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
                 <TopTracks />
                 <TopArtists />
               </div>
 
-              {/* 5. Sound Palette & Genre Spectrum */}
+              {/* 4. Sound Palette & Genre Spectrum */}
               <div id="section-genres">
                 <GenreCloud />
               </div>
 
-              {/* 6. Library & Saved Songs & Following */}
+              {/* 5. Library & Saved Songs & Following */}
               <div id="section-library">
                 <LibraryAndSaved />
               </div>
 
-              {/* 7. Browse Discovery: New Releases */}
+              {/* 6. Browse Discovery: New Releases */}
               <div id="section-discovery">
                 <DiscoverSection />
               </div>
 
-              {/* 8. History & Playlists */}
+              {/* 7. History & Playlists */}
               <div id="section-playlists">
                 <HistoryAndPlaylists />
               </div>
 
-              {/* 9. Sticky Live Playback Control Bar */}
+              {/* 8. Sticky Live Playback Control Bar */}
               <NowPlayingBar />
             </motion.div>
           ) : (
@@ -164,7 +158,7 @@ export default function DashboardPage() {
                       spotify://analytics
                     </h1>
                     <p className="text-xs sm:text-sm font-mono text-muted-foreground max-w-md mx-auto leading-relaxed">
-                      A high-precision liquid acrylic audio dashboard for your personal Spotify listening history and real-time audio telemetry.
+                      A high-precision liquid acrylic audio dashboard for your personal Spotify listening history and analytics.
                     </p>
                   </div>
 
@@ -174,13 +168,10 @@ export default function DashboardPage() {
                       /v1/me/top/*
                     </Badge>
                     <Badge variant="outline" className="font-mono text-[10px] border-white/10 bg-white/5">
-                      /v1/audio-features
-                    </Badge>
-                    <Badge variant="outline" className="font-mono text-[10px] border-white/10 bg-white/5">
                       /v1/me/player
                     </Badge>
                     <Badge variant="outline" className="font-mono text-[10px] border-white/10 bg-white/5">
-                      /v1/recommendations
+                      /v1/me/tracks
                     </Badge>
                     <Badge variant="outline" className="font-mono text-[10px] border-white/10 bg-white/5">
                       /v1/search
