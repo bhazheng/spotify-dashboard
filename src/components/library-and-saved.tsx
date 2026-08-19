@@ -25,38 +25,38 @@ export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
   const followedArtists = followedArtistsData?.artists?.items || [];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {/* Liked / Saved Songs */}
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+      {/* Liked / Saved Songs Grid */}
       <Card className="border-border/80 bg-card shadow-sm">
-        <CardHeader className="pb-4">
+        <CardHeader className="p-3.5 sm:p-4 pb-2 sm:pb-3">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-base sm:text-lg font-mono flex items-center gap-2">
+              <CardTitle className="text-sm sm:text-base font-mono flex items-center gap-2">
                 <Heart className="h-4 w-4 text-destructive fill-destructive" />
                 <span>Liked Songs Collection</span>
-                {loadingSaved && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground ml-1.5" />}
+                {loadingSaved && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground ml-1" />}
               </CardTitle>
-              <CardDescription className="text-xs font-mono">
-                {savedTracksData?.total ? `${savedTracksData.total} songs in library` : "Your saved library tracks"}
+              <CardDescription className="text-[11px] font-mono">
+                {savedTracksData?.total ? `${savedTracksData.total} songs in library` : "Saved library tracks"}
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-destructive/40 bg-destructive/10 text-destructive font-mono text-[10px]">
+            <Badge variant="outline" className="border-destructive/40 bg-destructive/10 text-destructive font-mono text-[9px] sm:text-[10px]">
               /v1/me/tracks
             </Badge>
           </div>
         </CardHeader>
 
-        <CardContent>
-          <div className="space-y-2.5">
-            {savedTracks.map((item, idx) => (
+        <CardContent className="p-3.5 sm:p-4 pt-1 sm:pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {savedTracks.slice(0, 6).map((item, idx) => (
               <motion.div
                 key={item.track?.id || idx}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: idx * 0.02 }}
-                className="flex items-center gap-3 p-2.5 rounded-lg bg-background/50 border border-border/80 hover:border-destructive/40 transition-colors group"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.2, delay: idx * 0.015 }}
+                className="flex items-center gap-2.5 p-2 rounded-lg bg-background/50 border border-border/80 hover:border-destructive/40 transition-colors group"
               >
-                <div className="h-11 w-11 rounded overflow-hidden shrink-0 border border-border bg-muted">
+                <div className="h-9 w-9 rounded-md overflow-hidden shrink-0 border border-border bg-muted">
                   <img
                     src={item.track?.album?.images?.[0]?.url || "https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300"}
                     alt={item.track?.name}
@@ -65,27 +65,27 @@ export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-semibold text-xs truncate group-hover:text-destructive transition-colors">
+                  <div className="flex items-center justify-between gap-1">
+                    <h4 className="font-semibold text-xs truncate group-hover:text-destructive transition-colors leading-tight">
                       {item.track?.name}
                     </h4>
                     <a
                       href={item.track?.external_urls?.spotify || "#"}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                     </a>
                   </div>
-                  <p className="text-[11px] text-muted-foreground truncate font-mono">
-                    {item.track?.artists?.map((a) => a.name).join(", ")}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-1 text-[10px] font-mono text-muted-foreground shrink-0">
-                  <Clock className="h-3 w-3" />
-                  <span>{formatDuration(item.track?.duration_ms || 0)}</span>
+                  <div className="flex items-center justify-between gap-1 mt-0.5">
+                    <p className="text-[10px] text-muted-foreground truncate font-mono">
+                      {item.track?.artists?.map((a) => a.name).join(", ")}
+                    </p>
+                    <span className="text-[9px] font-mono text-muted-foreground/80 shrink-0">
+                      {formatDuration(item.track?.duration_ms || 0)}
+                    </span>
+                  </div>
                 </div>
               </motion.div>
             ))}
@@ -93,37 +93,37 @@ export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
         </CardContent>
       </Card>
 
-      {/* Followed Artists */}
+      {/* Followed Artists Grid */}
       <Card className="border-border/80 bg-card shadow-sm">
-        <CardHeader className="pb-4">
+        <CardHeader className="p-3.5 sm:p-4 pb-2 sm:pb-3">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-base sm:text-lg font-mono flex items-center gap-2">
+              <CardTitle className="text-sm sm:text-base font-mono flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-primary" />
                 <span>Followed Artists</span>
-                {loadingArtists && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground ml-1.5" />}
+                {loadingArtists && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground ml-1" />}
               </CardTitle>
-              <CardDescription className="text-xs font-mono">
-                {followedArtistsData?.artists?.total ? `${followedArtistsData.artists.total} artists followed` : "Artists you follow on Spotify"}
+              <CardDescription className="text-[11px] font-mono">
+                {followedArtistsData?.artists?.total ? `${followedArtistsData.artists.total} artists followed` : "Creators you follow"}
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary font-mono text-[10px]">
+            <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary font-mono text-[9px] sm:text-[10px]">
               /v1/me/following
             </Badge>
           </div>
         </CardHeader>
 
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {followedArtists.map((artist, idx) => (
+        <CardContent className="p-3.5 sm:p-4 pt-1 sm:pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {followedArtists.slice(0, 6).map((artist, idx) => (
               <motion.div
                 key={artist.id || idx}
-                initial={{ opacity: 0, scale: 0.96 }}
+                initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.25, delay: idx * 0.02 }}
-                className="flex items-center gap-3 p-2.5 rounded-lg bg-background/50 border border-border/80 hover:border-primary/40 transition-colors group"
+                transition={{ duration: 0.2, delay: idx * 0.015 }}
+                className="flex items-center gap-2.5 p-2 rounded-lg bg-background/50 border border-border/80 hover:border-primary/40 transition-colors group"
               >
-                <div className="h-12 w-12 rounded-full overflow-hidden shrink-0 border border-border bg-muted">
+                <div className="h-10 w-10 rounded-full overflow-hidden shrink-0 border border-border bg-muted">
                   <img
                     src={artist.images?.[0]?.url || "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300"}
                     alt={artist.name}
@@ -133,22 +133,22 @@ export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
-                    <h4 className="font-semibold text-xs truncate group-hover:text-primary transition-colors">
+                    <h4 className="font-semibold text-xs truncate group-hover:text-primary transition-colors leading-tight">
                       {artist.name}
                     </h4>
                     <a
                       href={artist.external_urls?.spotify || "#"}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
                     >
-                      <ExternalLink className="h-3 w-3" />
+                      <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                     </a>
                   </div>
-                  <p className="text-[10px] font-mono text-muted-foreground capitalize truncate">
+                  <p className="text-[10px] font-mono text-muted-foreground capitalize truncate mt-0.5">
                     {artist.genres?.[0] || "Artist"}
                   </p>
-                  <p className="text-[10px] font-mono text-muted-foreground/80">
+                  <p className="text-[9px] font-mono text-muted-foreground/80">
                     {(artist.followers?.total || 0).toLocaleString()} followers
                   </p>
                 </div>
