@@ -7,7 +7,12 @@ const scopes = [
   "user-top-read",
   "user-read-recently-played",
   "user-read-playback-state",
+  "user-modify-playback-state",
+  "user-read-currently-playing",
+  "user-library-read",
+  "user-follow-read",
   "playlist-read-private",
+  "playlist-read-collaborative",
 ].join(" ");
 
 const clientId = process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID;

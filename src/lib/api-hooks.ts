@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { spotifyFetch } from "./spotify";
 import {
@@ -9,8 +9,93 @@ import {
   MOCK_AUDIO_FEATURES,
   MOCK_RECENTLY_PLAYED,
   MOCK_PLAYLISTS,
+  MOCK_USER,
 } from "./mock-data";
 
+// 1. Current User Profile (/v1/me)
+export function useCurrentUser(isDemo = false) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
+
+  return useQuery({
+    queryKey: ["current-user", isDemo, accessToken],
+    queryFn: async () => {
+      if (isDemo || !accessToken) return MOCK_USER;
+      try {
+        return await spotifyFetch<SpotifyApi.CurrentUsersProfileResponse>(
+          "/me",
+          accessToken
+        );
+      } catch (err) {
+        console.warn("Failed to fetch /me:", err);
+        return MOCK_USER;
+      }
+    },
+  });
+}
+
+// 2. Currently Playing / Playback State (/v1/me/player)
+export function usePlaybackState(isDemo = false) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
+
+  return useQuery({
+    queryKey: ["playback-state", isDemo, accessToken],
+    refetchInterval: isDemo ? false : 8000, // Poll every 8s for live playback updates
+    queryFn: async () => {
+      if (isDemo || !accessToken) {
+        return {
+          is_playing: true,
+          progress_ms: 135000,
+          item: MOCK_TRACKS[0],
+          device: { name: "MacBook Pro (Speakers)", volume_percent: 65, type: "Computer" },
+        };
+      }
+      try {
+        const data = await spotifyFetch<SpotifyApi.CurrentPlaybackResponse>(
+          "/me/player",
+          accessToken
+        );
+        return data || null;
+      } catch (err) {
+        return null;
+      }
+    },
+  });
+}
+
+// Playback Controls (Play/Pause/Next/Previous)
+export function usePlaybackControls() {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
+  const queryClient = useQueryClient();
+
+  const playPauseMutation = useMutation({
+    mutationFn: async ({ action }: { action: "play" | "pause" | "next" | "previous" }) => {
+      if (!accessToken) return;
+      const method = action === "next" || action === "previous" ? "POST" : "PUT";
+      const endpoint =
+        action === "play"
+          ? "/me/player/play"
+          : action === "pause"
+          ? "/me/player/pause"
+          : action === "next"
+          ? "/me/player/next"
+          : "/me/player/previous";
+
+      await spotifyFetch(endpoint, accessToken, { method });
+    },
+    onSuccess: () => {
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["playback-state"] });
+      }, 500);
+    },
+  });
+
+  return playPauseMutation;
+}
+
+// 3. User Top Artists (/v1/me/top/artists)
 export function useTopArtists(
   timeRange: "short_term" | "medium_term" | "long_term" = "medium_term",
   isDemo = false
@@ -33,6 +118,7 @@ export function useTopArtists(
   });
 }
 
+// 4. User Top Tracks (/v1/me/top/tracks)
 export function useTopTracks(
   timeRange: "short_term" | "medium_term" | "long_term" = "medium_term",
   isDemo = false
@@ -47,7 +133,7 @@ export function useTopTracks(
         return MOCK_TRACKS;
       }
       const data = await spotifyFetch<{ items: SpotifyApi.TrackObjectFull[] }>(
-        `/me/top/tracks?time_range=${timeRange}&limit=10`,
+        `/me/top/tracks?time_range=${timeRange}&limit=12`,
         accessToken
       );
       return data.items || [];
@@ -55,6 +141,7 @@ export function useTopTracks(
   });
 }
 
+// 5. Audio Features (/v1/audio-features)
 export function useAudioFeatures(isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -77,7 +164,9 @@ export function useAudioFeatures(isDemo = false) {
           accessToken
         );
 
-        const features = (data.audio_features || []).filter((f): f is SpotifyApi.AudioFeaturesObject => f !== null && f !== undefined);
+        const features = (data.audio_features || []).filter(
+          (f): f is SpotifyApi.AudioFeaturesObject => f !== null && f !== undefined
+        );
         if (features.length === 0) return MOCK_AUDIO_FEATURES;
 
         const count = features.length;
@@ -88,7 +177,6 @@ export function useAudioFeatures(isDemo = false) {
         const avgInstrumentalness = features.reduce((acc, f) => acc + f.instrumentalness, 0) / count;
         const avgTempo = features.reduce((acc, f) => acc + f.tempo, 0) / count;
 
-        // Find peaks
         let maxEnergy = -1;
         let mostEnergeticName = "Unknown";
         let maxValence = -1;
@@ -126,13 +214,14 @@ export function useAudioFeatures(isDemo = false) {
           },
         };
       } catch (err) {
-        console.warn("Failed to fetch audio features, falling back to mock features", err);
+        console.warn("Falling back to computed mock audio features", err);
         return MOCK_AUDIO_FEATURES;
       }
     },
   });
 }
 
+// 6. Recently Played (/v1/me/player/recently-played)
 export function useRecentlyPlayed(isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -144,7 +233,7 @@ export function useRecentlyPlayed(isDemo = false) {
         return MOCK_RECENTLY_PLAYED;
       }
       const data = await spotifyFetch<{ items: SpotifyApi.PlayHistoryObject[] }>(
-        `/me/player/recently-played?limit=6`,
+        `/me/player/recently-played?limit=10`,
         accessToken
       );
       return data.items || [];
@@ -152,6 +241,7 @@ export function useRecentlyPlayed(isDemo = false) {
   });
 }
 
+// 7. User Playlists (/v1/me/playlists)
 export function usePlaylists(isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -163,10 +253,105 @@ export function usePlaylists(isDemo = false) {
         return MOCK_PLAYLISTS;
       }
       const data = await spotifyFetch<{ items: SpotifyApi.PlaylistObjectSimplified[] }>(
-        `/me/playlists?limit=6`,
+        `/me/playlists?limit=12`,
         accessToken
       );
       return data.items || [];
+    },
+  });
+}
+
+// 8. Saved / Liked Tracks (/v1/me/tracks)
+export function useSavedTracks(isDemo = false) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
+
+  return useQuery({
+    queryKey: ["saved-tracks", isDemo, accessToken],
+    queryFn: async () => {
+      if (isDemo || !accessToken) {
+        return {
+          total: 420,
+          items: MOCK_TRACKS.map((t) => ({ added_at: new Date().toISOString(), track: t })),
+        };
+      }
+      return await spotifyFetch<SpotifyApi.UsersSavedTracksResponse>(
+        "/me/tracks?limit=10",
+        accessToken
+      );
+    },
+  });
+}
+
+// 9. Followed Artists (/v1/me/following?type=artist)
+export function useFollowedArtists(isDemo = false) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
+
+  return useQuery({
+    queryKey: ["followed-artists", isDemo, accessToken],
+    queryFn: async () => {
+      if (isDemo || !accessToken) {
+        return {
+          artists: {
+            total: 38,
+            items: MOCK_ARTISTS,
+          },
+        };
+      }
+      return await spotifyFetch<SpotifyApi.UsersFollowedArtistsResponse>(
+        "/me/following?type=artist&limit=10",
+        accessToken
+      );
+    },
+  });
+}
+
+// 10. Search Catalog (/v1/search)
+export function useSpotifySearch(query: string, isDemo = false) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
+
+  return useQuery({
+    queryKey: ["spotify-search", query, isDemo, accessToken],
+    enabled: query.trim().length > 1,
+    queryFn: async () => {
+      if (isDemo || !accessToken) {
+        const lower = query.toLowerCase();
+        return {
+          tracks: {
+            items: MOCK_TRACKS.filter((t) => t.name.toLowerCase().includes(lower)),
+          },
+          artists: {
+            items: MOCK_ARTISTS.filter((a) => a.name.toLowerCase().includes(lower)),
+          },
+        };
+      }
+      return await spotifyFetch<SpotifyApi.SearchResponse>(
+        `/search?q=${encodeURIComponent(query)}&type=track,artist,album&limit=6`,
+        accessToken
+      );
+    },
+  });
+}
+
+// 11. Recommendations Based on Seeds (/v1/recommendations)
+export function useRecommendations(seedTracks?: string[], isDemo = false) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
+
+  return useQuery({
+    queryKey: ["recommendations", seedTracks?.join(","), isDemo, accessToken],
+    enabled: isDemo || (!!accessToken && !!seedTracks && seedTracks.length > 0),
+    queryFn: async () => {
+      if (isDemo || !accessToken || !seedTracks || seedTracks.length === 0) {
+        return { tracks: MOCK_TRACKS };
+      }
+      const seeds = seedTracks.slice(0, 5).join(",");
+      return await spotifyFetch<SpotifyApi.RecommendationsObject>(
+        `/recommendations?seed_tracks=${encodeURIComponent(seeds)}&limit=8`,
+        accessToken
+      );
     },
   });
 }
