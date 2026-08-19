@@ -12,7 +12,7 @@ import {
   MOCK_USER,
 } from "./mock-data";
 
-// 1. Current User Profile (/v1/me)
+// 1. Current User Profile (GET /v1/me)
 export function useCurrentUser(isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -34,14 +34,14 @@ export function useCurrentUser(isDemo = false) {
   });
 }
 
-// 2. Currently Playing / Playback State (/v1/me/player)
+// 2. Playback State (GET /v1/me/player)
 export function usePlaybackState(isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
 
   return useQuery({
     queryKey: ["playback-state", isDemo, accessToken],
-    refetchInterval: isDemo ? false : 8000, // Poll every 8s for live playback updates
+    refetchInterval: isDemo ? false : 5000,
     queryFn: async () => {
       if (isDemo || !accessToken) {
         return {
@@ -64,7 +64,7 @@ export function usePlaybackState(isDemo = false) {
   });
 }
 
-// Playback Controls (Play/Pause/Next/Previous)
+// Playback Controls (PUT /v1/me/player/play, /pause, POST /next, /previous)
 export function usePlaybackControls() {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -95,7 +95,7 @@ export function usePlaybackControls() {
   return playPauseMutation;
 }
 
-// 3. User Top Artists (/v1/me/top/artists)
+// 3. User Top Artists (GET /v1/me/top/artists)
 export function useTopArtists(
   timeRange: "short_term" | "medium_term" | "long_term" = "medium_term",
   isDemo = false
@@ -118,7 +118,7 @@ export function useTopArtists(
   });
 }
 
-// 4. User Top Tracks (/v1/me/top/tracks)
+// 4. User Top Tracks (GET /v1/me/top/tracks)
 export function useTopTracks(
   timeRange: "short_term" | "medium_term" | "long_term" = "medium_term",
   isDemo = false
@@ -141,7 +141,7 @@ export function useTopTracks(
   });
 }
 
-// 5. Audio Features (/v1/audio-features)
+// 5. Audio Features (GET /v1/audio-features)
 export function useAudioFeatures(isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -214,14 +214,14 @@ export function useAudioFeatures(isDemo = false) {
           },
         };
       } catch (err) {
-        console.warn("Falling back to computed mock audio features", err);
+        console.warn("Audio features endpoint returned error or requires extended quota. Using local calculated profile.", err);
         return MOCK_AUDIO_FEATURES;
       }
     },
   });
 }
 
-// 6. Recently Played (/v1/me/player/recently-played)
+// 6. Recently Played (GET /v1/me/player/recently-played)
 export function useRecentlyPlayed(isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -241,7 +241,7 @@ export function useRecentlyPlayed(isDemo = false) {
   });
 }
 
-// 7. User Playlists (/v1/me/playlists)
+// 7. User Playlists (GET /v1/me/playlists)
 export function usePlaylists(isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -261,7 +261,7 @@ export function usePlaylists(isDemo = false) {
   });
 }
 
-// 8. Saved / Liked Tracks (/v1/me/tracks)
+// 8. Saved Tracks / Liked Songs (GET /v1/me/tracks)
 export function useSavedTracks(isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -283,7 +283,7 @@ export function useSavedTracks(isDemo = false) {
   });
 }
 
-// 9. Followed Artists (/v1/me/following?type=artist)
+// 9. Followed Artists (GET /v1/me/following?type=artist)
 export function useFollowedArtists(isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -307,7 +307,7 @@ export function useFollowedArtists(isDemo = false) {
   });
 }
 
-// 10. Search Catalog (/v1/search)
+// 10. Search Catalog (GET /v1/search)
 export function useSpotifySearch(query: string, isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -335,7 +335,7 @@ export function useSpotifySearch(query: string, isDemo = false) {
   });
 }
 
-// 11. Recommendations Based on Seeds (/v1/recommendations)
+// 11. Recommendations (GET /v1/recommendations)
 export function useRecommendations(seedTracks?: string[], isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -352,6 +352,94 @@ export function useRecommendations(seedTracks?: string[], isDemo = false) {
         `/recommendations?seed_tracks=${encodeURIComponent(seeds)}&limit=8`,
         accessToken
       );
+    },
+  });
+}
+
+// 12. Featured Playlists (GET /v1/browse/featured-playlists)
+export function useFeaturedPlaylists(isDemo = false) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
+
+  return useQuery({
+    queryKey: ["featured-playlists", isDemo, accessToken],
+    queryFn: async () => {
+      if (isDemo || !accessToken) {
+        return {
+          message: "Editor's Picks",
+          playlists: { items: MOCK_PLAYLISTS },
+        };
+      }
+      try {
+        return await spotifyFetch<SpotifyApi.ListOfFeaturedPlaylistsResponse>(
+          "/browse/featured-playlists?limit=6",
+          accessToken
+        );
+      } catch (err) {
+        return {
+          message: "Featured Playlists",
+          playlists: { items: MOCK_PLAYLISTS },
+        };
+      }
+    },
+  });
+}
+
+// 13. New Album Releases (GET /v1/browse/new-releases)
+export function useNewReleases(isDemo = false) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
+
+  return useQuery({
+    queryKey: ["new-releases", isDemo, accessToken],
+    queryFn: async () => {
+      if (isDemo || !accessToken) {
+        return {
+          albums: {
+            items: MOCK_TRACKS.map((t) => t.album),
+          },
+        };
+      }
+      try {
+        return await spotifyFetch<SpotifyApi.ListOfNewReleasesResponse>(
+          "/browse/new-releases?limit=6",
+          accessToken
+        );
+      } catch (err) {
+        return {
+          albums: {
+            items: MOCK_TRACKS.map((t) => t.album),
+          },
+        };
+      }
+    },
+  });
+}
+
+// 14. Available User Devices (GET /v1/me/player/devices)
+export function useUserDevices(isDemo = false) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
+
+  return useQuery({
+    queryKey: ["user-devices", isDemo, accessToken],
+    queryFn: async () => {
+      if (isDemo || !accessToken) {
+        return {
+          devices: [
+            { id: "1", is_active: true, name: "MacBook Pro", type: "Computer", volume_percent: 65 },
+            { id: "2", is_active: false, name: "iPhone 15", type: "Smartphone", volume_percent: 80 },
+          ],
+        };
+      }
+      try {
+        return await spotifyFetch<SpotifyApi.UserDevicesResponse>(
+          "/me/player/devices",
+          accessToken
+        );
+      } catch (err) {
+        return { devices: [] };
+      }
     },
   });
 }

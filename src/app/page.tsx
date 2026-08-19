@@ -10,6 +10,7 @@ import { HistoryAndPlaylists } from "@/components/history-and-playlists";
 import { LibraryAndSaved } from "@/components/library-and-saved";
 import { SpotifySearchBox } from "@/components/spotify-search-box";
 import { RecommendationsView } from "@/components/recommendations-view";
+import { DiscoverSection } from "@/components/discover-section";
 import { NowPlayingBar } from "@/components/now-playing-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -100,10 +101,13 @@ export default function DashboardPage() {
             {/* 5. Library & Saved Songs & Following (/v1/me/tracks & /v1/me/following) */}
             <LibraryAndSaved isDemo={isDemo && !isLoggedIn} />
 
-            {/* 6. History & Playlists (/v1/me/player/recently-played & /v1/me/playlists) */}
+            {/* 6. Browse Discovery: New Releases & Featured Playlists (/v1/browse/*) */}
+            <DiscoverSection isDemo={isDemo && !isLoggedIn} />
+
+            {/* 7. History & Playlists (/v1/me/player/recently-played & /v1/me/playlists) */}
             <HistoryAndPlaylists isDemo={isDemo && !isLoggedIn} />
 
-            {/* 7. Sticky Live Playback Control Bar (/v1/me/player & playback state) */}
+            {/* 8. Sticky Live Playback Control Bar (/v1/me/player & playback state) */}
             <NowPlayingBar isDemo={isDemo && !isLoggedIn} />
           </>
         ) : (
