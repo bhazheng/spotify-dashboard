@@ -111,15 +111,20 @@ export const MOCK_TRACKS = [
     name: "Paranoid Android",
     artists: [{ name: "Radiohead" }],
     album: {
+      id: "a1",
       name: "OK Computer",
+      release_date: "1997-05-21",
+      artists: [{ name: "Radiohead" }],
       images: [
         {
           url: "https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300&auto=format&fit=crop&q=80",
         },
       ],
+      external_urls: { spotify: "https://open.spotify.com" },
     },
     duration_ms: 387000,
     popularity: 82,
+    preview_url: "https://cdn.freesound.org/previews/612/612642_11861866-lq.mp3",
     external_urls: { spotify: "https://open.spotify.com" },
   },
   {
@@ -127,15 +132,20 @@ export const MOCK_TRACKS = [
     name: "Instant Crush (feat. Julian Casablancas)",
     artists: [{ name: "Daft Punk" }, { name: "Julian Casablancas" }],
     album: {
+      id: "a2",
       name: "Random Access Memories",
+      release_date: "2013-05-17",
+      artists: [{ name: "Daft Punk" }],
       images: [
         {
           url: "https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=300&auto=format&fit=crop&q=80",
         },
       ],
+      external_urls: { spotify: "https://open.spotify.com" },
     },
     duration_ms: 337000,
     popularity: 85,
+    preview_url: "https://cdn.freesound.org/previews/612/612642_11861866-lq.mp3",
     external_urls: { spotify: "https://open.spotify.com" },
   },
   {
@@ -143,15 +153,20 @@ export const MOCK_TRACKS = [
     name: "The Less I Know The Better",
     artists: [{ name: "Tame Impala" }],
     album: {
+      id: "a3",
       name: "Currents",
+      release_date: "2015-07-17",
+      artists: [{ name: "Tame Impala" }],
       images: [
         {
           url: "https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=300&auto=format&fit=crop&q=80",
         },
       ],
+      external_urls: { spotify: "https://open.spotify.com" },
     },
     duration_ms: 216000,
     popularity: 89,
+    preview_url: "https://cdn.freesound.org/previews/612/612642_11861866-lq.mp3",
     external_urls: { spotify: "https://open.spotify.com" },
   },
   {
@@ -159,15 +174,20 @@ export const MOCK_TRACKS = [
     name: "Time",
     artists: [{ name: "Pink Floyd" }],
     album: {
+      id: "a4",
       name: "The Dark Side of the Moon",
+      release_date: "1973-03-01",
+      artists: [{ name: "Pink Floyd" }],
       images: [
         {
           url: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&auto=format&fit=crop&q=80",
         },
       ],
+      external_urls: { spotify: "https://open.spotify.com" },
     },
     duration_ms: 425000,
     popularity: 79,
+    preview_url: "https://cdn.freesound.org/previews/612/612642_11861866-lq.mp3",
     external_urls: { spotify: "https://open.spotify.com" },
   },
   {
@@ -175,15 +195,20 @@ export const MOCK_TRACKS = [
     name: "Texas Sun",
     artists: [{ name: "Khruangbin" }, { name: "Leon Bridges" }],
     album: {
+      id: "a5",
       name: "Texas Sun",
+      release_date: "2020-02-07",
+      artists: [{ name: "Khruangbin" }],
       images: [
         {
           url: "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=300&auto=format&fit=crop&q=80",
         },
       ],
+      external_urls: { spotify: "https://open.spotify.com" },
     },
     duration_ms: 252000,
     popularity: 81,
+    preview_url: "https://cdn.freesound.org/previews/612/612642_11861866-lq.mp3",
     external_urls: { spotify: "https://open.spotify.com" },
   },
 ];
@@ -236,6 +261,8 @@ export const MOCK_PLAYLISTS = [
         url: "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&auto=format&fit=crop&q=80",
       },
     ],
+    owner: { display_name: "Spotify Curator" },
+    external_urls: { spotify: "https://open.spotify.com" },
     public: true,
   },
   {
@@ -247,6 +274,8 @@ export const MOCK_PLAYLISTS = [
         url: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&auto=format&fit=crop&q=80",
       },
     ],
+    owner: { display_name: "Spotify Curator" },
+    external_urls: { spotify: "https://open.spotify.com" },
     public: false,
   },
   {
@@ -258,6 +287,8 @@ export const MOCK_PLAYLISTS = [
         url: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&auto=format&fit=crop&q=80",
       },
     ],
+    owner: { display_name: "Spotify Curator" },
+    external_urls: { spotify: "https://open.spotify.com" },
     public: true,
   },
 ];
