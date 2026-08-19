@@ -4,11 +4,17 @@ import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Activity, Zap, Smile, Volume2, Gauge, Flame, Sparkles } from "lucide-react";
-import { MOCK_AUDIO_FEATURES } from "@/lib/mock-data";
+import { Activity, Zap, Smile, Volume2, Gauge, Flame, Sparkles, Loader2 } from "lucide-react";
+import { useAudioFeatures } from "@/lib/api-hooks";
 
-export function AudioFeaturesBento() {
-  const data = MOCK_AUDIO_FEATURES;
+interface AudioFeaturesBentoProps {
+  isDemo?: boolean;
+}
+
+export function AudioFeaturesBento({ isDemo }: AudioFeaturesBentoProps) {
+  const { data, isLoading } = useAudioFeatures(isDemo);
+
+  if (!data) return null;
 
   const metrics = [
     {
@@ -17,7 +23,6 @@ export function AudioFeaturesBento() {
       raw: data.energy * 100,
       icon: Zap,
       desc: "Fast, loud, noisy intensity",
-      color: "bg-destructive text-destructive",
       progressColor: "[&>div]:bg-destructive",
     },
     {
@@ -26,7 +31,6 @@ export function AudioFeaturesBento() {
       raw: data.danceability * 100,
       icon: Activity,
       desc: "Rhythm regularity & beat strength",
-      color: "bg-primary text-primary",
       progressColor: "[&>div]:bg-primary",
     },
     {
@@ -35,7 +39,6 @@ export function AudioFeaturesBento() {
       raw: data.valence * 100,
       icon: Smile,
       desc: "Musical positiveness & cheerfulness",
-      color: "bg-accent text-accent",
       progressColor: "[&>div]:bg-accent",
     },
     {
@@ -44,7 +47,6 @@ export function AudioFeaturesBento() {
       raw: data.acousticness * 100,
       icon: Volume2,
       desc: "Confidence that track is acoustic",
-      color: "bg-secondary text-secondary",
       progressColor: "[&>div]:bg-secondary",
     },
   ];
@@ -56,6 +58,7 @@ export function AudioFeaturesBento() {
           <h3 className="text-lg font-mono font-bold flex items-center gap-2">
             <Gauge className="h-5 w-5 text-accent" />
             <span>Audio Features & Taste Profile</span>
+            {isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground ml-2" />}
           </h3>
           <p className="text-xs font-mono text-muted-foreground">
             Extracted via Spotify Web API /v1/audio-features

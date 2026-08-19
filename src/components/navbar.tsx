@@ -92,7 +92,7 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
           ) : (
             <Button
               size="sm"
-              onClick={() => signIn("spotify")}
+              onClick={() => signIn("spotify", { callbackUrl: typeof window !== "undefined" ? window.location.origin : "/" })}
               className="bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs font-semibold"
             >
               <LogIn className="h-3.5 w-3.5 mr-1.5" />

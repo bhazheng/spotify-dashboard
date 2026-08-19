@@ -15,16 +15,17 @@ import { Sparkles, Terminal, LogIn, Disc } from "lucide-react";
 
 export default function DashboardPage() {
   const { data: session } = useSession();
-  const [isDemo, setIsDemo] = useState(true);
+  const [isDemo, setIsDemo] = useState(false);
 
   const isLoggedIn = !!session?.user;
-  const showDashboard = isLoggedIn || isDemo;
+  const isDemoActive = isDemo || !isLoggedIn;
+  const showDashboard = true;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
       <Navbar
-        user={isDemo ? MOCK_USER : (session?.user as any)}
-        isDemo={isDemo}
+        user={isLoggedIn ? (session?.user as any) : MOCK_USER}
+        isDemo={isDemoActive}
         onToggleDemo={() => setIsDemo(!isDemo)}
       />
 
@@ -42,16 +43,21 @@ export default function DashboardPage() {
                     ? `Welcome back, ${session.user?.name}`
                     : "Gruvbox Audio Insights"}
                 </h2>
-                {isDemo && !isLoggedIn && (
+                {!isLoggedIn && (
                   <Badge variant="outline" className="border-accent text-accent font-mono text-[10px]">
-                    DEMO DATA
+                    DEMO MODE
+                  </Badge>
+                )}
+                {isLoggedIn && (
+                  <Badge variant="outline" className="border-primary text-primary font-mono text-[10px]">
+                    LIVE SPOTIFY SYNC
                   </Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground font-mono">
                 {isLoggedIn
-                  ? "Connected to live Spotify Web API via OAuth 2.0 PKCE Session"
-                  : "Previewing rich listening statistics with Gruvbox aesthetic tokens"}
+                  ? "Connected to live Spotify Web API via OAuth 2.0 Session"
+                  : "Previewing listening statistics with Gruvbox aesthetic tokens. Sign in to view your real data."}
               </p>
             </div>
           </div>
@@ -69,52 +75,17 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {showDashboard ? (
-          <>
-            {/* Audio Features Bento Grid */}
-            <AudioFeaturesBento />
+        {/* Audio Features Bento Grid */}
+        <AudioFeaturesBento isDemo={!isLoggedIn || isDemo} />
 
-            {/* Top Items Sections */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <TopTracks isDemo={isDemo} />
-              <TopArtists isDemo={isDemo} />
-            </div>
+        {/* Top Items Sections */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <TopTracks isDemo={!isLoggedIn || isDemo} />
+          <TopArtists isDemo={!isLoggedIn || isDemo} />
+        </div>
 
-            {/* History & Playlists */}
-            <HistoryAndPlaylists />
-          </>
-        ) : (
-          <Card className="border-border bg-card text-center py-16">
-            <CardContent className="space-y-4">
-              <div className="h-16 w-16 mx-auto rounded-full bg-primary/20 flex items-center justify-center border border-primary/40 text-primary">
-                <Terminal className="h-8 w-8" />
-              </div>
-              <h3 className="text-xl font-mono font-bold">
-                Connect Spotify to Access Dashboard
-              </h3>
-              <p className="text-sm text-muted-foreground font-mono max-w-md mx-auto">
-                Authenticate using Spotify OAuth 2.0 to view your personal listening trends, audio features, and track histories.
-              </p>
-              <div className="pt-2 flex justify-center gap-4">
-                <Button
-                  onClick={() => signIn("spotify")}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs"
-                >
-                  <LogIn className="h-4 w-4 mr-2" />
-                  Connect with Spotify
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setIsDemo(true)}
-                  className="font-mono text-xs border-accent/40 text-accent"
-                >
-                  <Sparkles className="h-4 w-4 mr-2" />
-                  Explore Demo Mode
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        {/* History & Playlists */}
+        <HistoryAndPlaylists isDemo={!isLoggedIn || isDemo} />
       </main>
 
       {/* Footer */}
