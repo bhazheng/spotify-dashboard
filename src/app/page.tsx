@@ -5,7 +5,7 @@ import { useSession, signIn } from "next-auth/react";
 import { Navbar } from "@/components/navbar";
 import { TopArtists } from "@/components/top-artists";
 import { TopTracks } from "@/components/top-tracks";
-import { AudioFeaturesBento } from "@/components/audio-features-bento";
+import { AudioFeaturesConsole } from "@/components/audio-features-console";
 import { HistoryAndPlaylists } from "@/components/history-and-playlists";
 import { LibraryAndSaved } from "@/components/library-and-saved";
 import { SpotifySearchBox } from "@/components/spotify-search-box";
@@ -121,9 +121,9 @@ export default function DashboardPage() {
                 <RecommendationsView isDemo={isDemo && !isLoggedIn} />
               </div>
 
-              {/* 3. Audio Features Bento Grid & Taste Radar (/v1/audio-features) */}
+              {/* 3. Audio Features & Studio Telemetry Console (/v1/audio-features) */}
               <div id="section-audio-features">
-                <AudioFeaturesBento isDemo={isDemo && !isLoggedIn} />
+                <AudioFeaturesConsole isDemo={isDemo && !isLoggedIn} />
               </div>
 
               {/* 4. Top Items Sections (/v1/me/top/tracks & /v1/me/top/artists) */}
