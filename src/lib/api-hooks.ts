@@ -110,7 +110,7 @@ export function useTopArtists(
       }
       try {
         const data = await spotifyFetch<{ items: SpotifyApi.ArtistObjectFull[] }>(
-          `/me/top/artists?time_range=${timeRange}&limit=20`,
+          `/me/top/artists?time_range=${timeRange}&limit=50`,
           accessToken
         );
         return data.items?.length ? data.items : MOCK_ARTISTS;
@@ -137,7 +137,7 @@ export function useTopTracks(
       }
       try {
         const data = await spotifyFetch<{ items: SpotifyApi.TrackObjectFull[] }>(
-          `/me/top/tracks?time_range=${timeRange}&limit=20`,
+          `/me/top/tracks?time_range=${timeRange}&limit=50`,
           accessToken
         );
         return data.items?.length ? data.items : MOCK_TRACKS;
@@ -162,7 +162,7 @@ export function useAudioFeatures(isDemo = false) {
         return MOCK_AUDIO_FEATURES;
       }
 
-      const trackIds = topTracks.map((t) => t.id).filter(Boolean).slice(0, 20).join(",");
+      const trackIds = topTracks.map((t) => t.id).filter(Boolean).slice(0, 50).join(",");
       if (!trackIds) return MOCK_AUDIO_FEATURES;
 
       try {
@@ -240,7 +240,7 @@ export function useRecentlyPlayed(isDemo = false) {
       }
       try {
         const data = await spotifyFetch<{ items: SpotifyApi.PlayHistoryObject[] }>(
-          `/me/player/recently-played?limit=25`,
+          `/me/player/recently-played?limit=50`,
           accessToken
         );
         return data.items?.length ? data.items : MOCK_RECENTLY_PLAYED;
@@ -264,7 +264,7 @@ export function usePlaylists(isDemo = false) {
       }
       try {
         const data = await spotifyFetch<{ items: SpotifyApi.PlaylistObjectSimplified[] }>(
-          `/me/playlists?limit=20`,
+          `/me/playlists?limit=50`,
           accessToken
         );
         return data.items?.length ? data.items : MOCK_PLAYLISTS;
@@ -291,7 +291,7 @@ export function useSavedTracks(isDemo = false) {
       }
       try {
         const data = await spotifyFetch<SpotifyApi.UsersSavedTracksResponse>(
-          "/me/tracks?limit=20",
+          "/me/tracks?limit=50",
           accessToken
         );
         if (data && data.items && data.items.length > 0) {
@@ -329,7 +329,7 @@ export function useFollowedArtists(isDemo = false) {
       }
       try {
         const data = await spotifyFetch<SpotifyApi.UsersFollowedArtistsResponse>(
-          "/me/following?type=artist&limit=20",
+          "/me/following?type=artist&limit=50",
           accessToken
         );
         if (data && data.artists && data.artists.items && data.artists.items.length > 0) {
@@ -375,7 +375,7 @@ export function useSpotifySearch(query: string, isDemo = false) {
       }
       try {
         return await spotifyFetch<SpotifyApi.SearchResponse>(
-          `/search?q=${encodeURIComponent(query)}&type=track,artist,album&limit=6`,
+          `/search?q=${encodeURIComponent(query)}&type=track,artist,album&limit=20`,
           accessToken
         );
       } catch {
@@ -411,7 +411,7 @@ export function useRecommendations(seedTracks?: string[], isDemo = false) {
       if (validSeeds.length > 0) {
         try {
           const data = await spotifyFetch<SpotifyApi.RecommendationsObject>(
-            `/recommendations?seed_tracks=${encodeURIComponent(validSeeds.join(","))}&limit=8`,
+            `/recommendations?seed_tracks=${encodeURIComponent(validSeeds.join(","))}&limit=30`,
             accessToken
           );
           if (data && data.tracks && data.tracks.length > 0) {
@@ -425,7 +425,7 @@ export function useRecommendations(seedTracks?: string[], isDemo = false) {
       // 2. If recommendations endpoint is forbidden/404, fallback to live trending search
       try {
         const searchData = await spotifyFetch<SpotifyApi.SearchResponse>(
-          `/search?q=year:2024-2025%20genre:indie&type=track&limit=8`,
+          `/search?q=year:2024-2025%20genre:indie&type=track&limit=24`,
           accessToken
         );
         if (searchData && searchData.tracks && searchData.tracks.items.length > 0) {
@@ -456,7 +456,7 @@ export function useFeaturedPlaylists(isDemo = false) {
       }
       try {
         return await spotifyFetch<SpotifyApi.ListOfFeaturedPlaylistsResponse>(
-          "/browse/featured-playlists?limit=20",
+          "/browse/featured-playlists?limit=50",
           accessToken
         );
       } catch {
@@ -486,7 +486,7 @@ export function useNewReleases(isDemo = false) {
       }
       try {
         return await spotifyFetch<SpotifyApi.ListOfNewReleasesResponse>(
-          "/browse/new-releases?limit=20",
+          "/browse/new-releases?limit=50",
           accessToken
         );
       } catch {
