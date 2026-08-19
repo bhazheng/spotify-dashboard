@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { User, ExternalLink, Flame, Loader2 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTopArtists } from "@/lib/api-hooks";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -85,14 +86,14 @@ export function TopArtists({ isDemo }: TopArtistsProps) {
                     <h4 className="font-semibold text-[11px] sm:text-xs truncate group-hover:text-secondary transition-colors max-w-[95px] sm:max-w-[110px]">
                       {artist.name}
                     </h4>
-                    <a
-                      href={artist.external_urls?.spotify || "#"}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                    >
-                      <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                    </a>
+                    <Tooltip>
+                      <TooltipTrigger className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 p-0.5" onClick={() => window.open(artist.external_urls?.spotify || "#", "_blank")}>
+                        <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                      </TooltipTrigger>
+                      <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
+                        View Artist Profile
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
 
                   <p className="text-[9px] sm:text-[10px] font-mono text-muted-foreground truncate capitalize">

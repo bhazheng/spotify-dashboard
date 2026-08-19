@@ -2,8 +2,9 @@
 
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Heart, UserCheck, ExternalLink, Clock, Loader2 } from "lucide-react";
+import { Heart, UserCheck, ExternalLink, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSavedTracks, useFollowedArtists } from "@/lib/api-hooks";
 import { motion } from "motion/react";
 
@@ -69,14 +70,14 @@ export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
                     <h4 className="font-semibold text-xs truncate group-hover:text-destructive transition-colors leading-tight">
                       {item.track?.name}
                     </h4>
-                    <a
-                      href={item.track?.external_urls?.spotify || "#"}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                    >
-                      <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                    </a>
+                    <Tooltip>
+                      <TooltipTrigger className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 p-0.5" onClick={() => window.open(item.track?.external_urls?.spotify || "#", "_blank")}>
+                        <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                      </TooltipTrigger>
+                      <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
+                        Play on Spotify
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
                   <div className="flex items-center justify-between gap-1 mt-0.5">
                     <p className="text-[10px] text-muted-foreground truncate font-mono">
@@ -136,14 +137,14 @@ export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
                     <h4 className="font-semibold text-xs truncate group-hover:text-primary transition-colors leading-tight">
                       {artist.name}
                     </h4>
-                    <a
-                      href={artist.external_urls?.spotify || "#"}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                    >
-                      <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                    </a>
+                    <Tooltip>
+                      <TooltipTrigger className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 p-0.5" onClick={() => window.open(artist.external_urls?.spotify || "#", "_blank")}>
+                        <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                      </TooltipTrigger>
+                      <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
+                        View Artist Profile
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
                   <p className="text-[10px] font-mono text-muted-foreground capitalize truncate mt-0.5">
                     {artist.genres?.[0] || "Artist"}

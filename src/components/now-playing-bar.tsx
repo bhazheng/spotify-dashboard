@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Play, Pause, SkipForward, SkipBack, Volume2, Laptop, Smartphone, Speaker } from "lucide-react";
 import { usePlaybackState, usePlaybackControls } from "@/lib/api-hooks";
 
@@ -40,19 +41,19 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
 
   return (
     <div className="fixed bottom-3 sm:bottom-4 left-0 right-0 z-50 px-2.5 sm:px-6 lg:px-8 max-w-7xl mx-auto pointer-events-none">
-      <Card className="border border-border/80 bg-card/92 backdrop-blur-xl shadow-2xl pointer-events-auto rounded-xl sm:rounded-2xl">
+      <Card className="border border-border/85 bg-card/95 backdrop-blur-2xl shadow-2xl pointer-events-auto rounded-xl sm:rounded-2xl ring-1 ring-white/5">
         <CardContent className="p-2.5 sm:p-3.5">
           <div className="flex items-center justify-between gap-2.5 sm:gap-4">
             {/* Left: Track Info & Album Art */}
             <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0 sm:max-w-xs md:max-w-sm">
-              <div className="relative h-10 w-10 sm:h-12 sm:w-12 rounded-lg overflow-hidden shrink-0 border border-border bg-muted/60 shadow-sm">
+              <div className="relative h-10 w-10 sm:h-12 sm:w-12 rounded-lg overflow-hidden shrink-0 border border-border bg-muted/60 shadow-sm group">
                 <img
                   src={track.album?.images?.[0]?.url || "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300"}
                   alt={track.name}
                   className={`h-full w-full object-cover ${isPlaying ? "scale-105" : "grayscale-30"} transition-all duration-300`}
                 />
                 {isPlaying && (
-                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                  <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
                     <div className="flex items-end gap-0.5 h-3 sm:h-3.5">
                       <span className="w-0.5 bg-primary animate-eq-1" />
                       <span className="w-0.5 bg-primary animate-eq-2" />
@@ -65,7 +66,7 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <h4 className="text-xs sm:text-sm font-semibold truncate leading-tight">
+                  <h4 className="text-xs sm:text-sm font-semibold truncate leading-tight hover:text-primary transition-colors cursor-pointer" onClick={() => window.open(track.external_urls?.spotify || "#", "_blank")}>
                     {track.name}
                   </h4>
                   <Badge
@@ -86,40 +87,50 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
             {/* Middle: Controls & Progress */}
             <div className="flex flex-col items-center gap-1 shrink-0 sm:flex-1 max-w-[280px] sm:max-w-md">
               <div className="flex items-center gap-2 sm:gap-3">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={isPending || isDemo}
-                  onClick={() => controlPlayback({ action: "previous" })}
-                  className="text-muted-foreground hover:text-foreground h-7 w-7 rounded-full hidden xs:flex"
-                >
-                  <SkipBack className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger
+                    disabled={isPending || isDemo}
+                    onClick={() => controlPlayback({ action: "previous" })}
+                    className="text-muted-foreground hover:text-foreground h-7 w-7 rounded-full hidden xs:flex items-center justify-center transition-colors disabled:opacity-40"
+                  >
+                    <SkipBack className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  </TooltipTrigger>
+                  <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
+                    Previous Track
+                  </TooltipContent>
+                </Tooltip>
 
-                <Button
-                  size="icon-sm"
-                  disabled={isPending || isDemo}
-                  onClick={() => controlPlayback({ action: isPlaying ? "pause" : "play" })}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 w-8 rounded-full shadow-md transition-transform active:scale-95 flex items-center justify-center"
-                >
-                  {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 ml-0.5" />}
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger
+                    disabled={isPending || isDemo}
+                    onClick={() => controlPlayback({ action: isPlaying ? "pause" : "play" })}
+                    className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 w-8 rounded-full shadow-md transition-transform active:scale-95 flex items-center justify-center disabled:opacity-40"
+                  >
+                    {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 ml-0.5" />}
+                  </TooltipTrigger>
+                  <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
+                    {isPlaying ? "Pause Playback" : "Resume Playback"}
+                  </TooltipContent>
+                </Tooltip>
 
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={isPending || isDemo}
-                  onClick={() => controlPlayback({ action: "next" })}
-                  className="text-muted-foreground hover:text-foreground h-7 w-7 rounded-full"
-                >
-                  <SkipForward className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger
+                    disabled={isPending || isDemo}
+                    onClick={() => controlPlayback({ action: "next" })}
+                    className="text-muted-foreground hover:text-foreground h-7 w-7 rounded-full flex items-center justify-center transition-colors disabled:opacity-40"
+                  >
+                    <SkipForward className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  </TooltipTrigger>
+                  <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
+                    Next Track
+                  </TooltipContent>
+                </Tooltip>
               </div>
 
               {/* Progress bar on tablet & desktop */}
               <div className="w-full hidden sm:flex items-center gap-2 text-[10px] font-mono text-muted-foreground">
-                <span className="w-7 text-right">{formatTime(progressMs)}</span>
-                <Progress value={progressPercent} className="h-1 flex-1 bg-muted [&>div]:bg-primary" />
+                <span className="w-7 text-right font-semibold">{formatTime(progressMs)}</span>
+                <Progress value={progressPercent} className="h-1 flex-1 bg-muted [&>div]:bg-primary transition-all duration-300" />
                 <span className="w-7">{formatTime(durationMs)}</span>
               </div>
             </div>
@@ -127,14 +138,19 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
             {/* Right: Device & Volume info */}
             <div className="hidden md:flex items-center justify-end gap-2.5 sm:w-1/3 text-xs font-mono text-muted-foreground">
               {playback.device && (
-                <div className="flex items-center gap-1.5 border border-border/70 px-2 sm:px-2.5 py-1 rounded-md bg-muted/30">
-                  <DeviceIcon className="h-3.5 w-3.5 text-primary" />
-                  <span className="truncate max-w-[90px] lg:max-w-[130px] text-[10px] sm:text-[11px]">{playback.device.name}</span>
-                </div>
+                <Tooltip>
+                  <TooltipTrigger className="flex items-center gap-1.5 border border-border/70 px-2 sm:px-2.5 py-1 rounded-md bg-muted/30 hover:border-primary/40 transition-colors">
+                    <DeviceIcon className="h-3.5 w-3.5 text-primary" />
+                    <span className="truncate max-w-[90px] lg:max-w-[130px] text-[10px] sm:text-[11px]">{playback.device.name}</span>
+                  </TooltipTrigger>
+                  <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
+                    Streaming Device ({playback.device.type || "Active Device"})
+                  </TooltipContent>
+                </Tooltip>
               )}
               {typeof playback.device?.volume_percent === "number" && (
-                <div className="flex items-center gap-1 text-[11px] shrink-0">
-                  <Volume2 className="h-3.5 w-3.5 text-muted-foreground" />
+                <div className="flex items-center gap-1 text-[11px] shrink-0 font-semibold text-muted-foreground">
+                  <Volume2 className="h-3.5 w-3.5" />
                   <span>{playback.device.volume_percent}%</span>
                 </div>
               )}

@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Disc3, ExternalLink, Clock, Loader2 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTopTracks } from "@/lib/api-hooks";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -92,14 +93,14 @@ export function TopTracks({ isDemo }: TopTracksProps) {
                     <h4 className="font-semibold text-xs truncate group-hover:text-primary transition-colors leading-tight">
                       {track.name}
                     </h4>
-                    <a
-                      href={track.external_urls?.spotify || "#"}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
+                    <Tooltip>
+                      <TooltipTrigger className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 p-0.5" onClick={() => window.open(track.external_urls?.spotify || "#", "_blank")}>
+                        <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                      </TooltipTrigger>
+                      <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
+                        Play on Spotify
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
                   <div className="flex items-center justify-between gap-1 mt-0.5">
                     <p className="text-[10px] text-muted-foreground truncate font-mono">
