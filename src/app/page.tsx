@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { useSession, signIn } from "next-auth/react";
 import { Navbar } from "@/components/navbar";
 import { TopArtists } from "@/components/top-artists";
@@ -17,24 +17,15 @@ import { SectionDock } from "@/components/section-dock";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { MOCK_USER } from "@/lib/mock-data";
 import { useCurrentUser } from "@/lib/api-hooks";
-import { Sparkles, LogIn, AudioWaveform, ShieldCheck } from "lucide-react";
+import { LogIn, AudioWaveform, ShieldCheck } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 export default function DashboardPage() {
   const { data: session, status } = useSession();
-  const [isDemo, setIsDemo] = useState(false);
-
   const isLoggedIn = !!session?.user;
   const isLoadingSession = status === "loading";
-  const { data: currentUserProfile } = useCurrentUser(isDemo && !isLoggedIn);
-
-  const activeUser = isLoggedIn
-    ? (currentUserProfile as any) || session?.user
-    : isDemo
-    ? MOCK_USER
-    : null;
+  const { data: currentUserProfile } = useCurrentUser();
 
   return (
     <div className="min-h-screen bg-[#282828] text-foreground flex flex-col font-sans selection:bg-primary/25 selection:text-foreground relative overflow-x-hidden terminal-grid-bg">
@@ -44,19 +35,15 @@ export default function DashboardPage() {
       <div className="ambient-glow-orb ambient-glow-green w-[400px] h-[400px] bottom-24 left-1/4 opacity-15" />
 
       {/* Top Navbar */}
-      <Navbar
-        user={activeUser}
-        isDemo={isDemo}
-        onToggleDemo={() => setIsDemo(!isDemo)}
-      />
+      <Navbar user={currentUserProfile} />
 
       {/* Floating Section Dock on Wide Viewports */}
-      {(isLoggedIn || isDemo) && <SectionDock />}
+      {isLoggedIn && <SectionDock />}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8 pb-32 relative z-10">
         <AnimatePresence mode="wait">
-          {/* State 1: Active Dashboard Session (Live or Demo) */}
-          {isLoggedIn || isDemo ? (
+          {/* State 1: Active Live Dashboard Session */}
+          {isLoggedIn ? (
             <motion.div
               key="dashboard-content"
               initial={{ opacity: 0, y: 15 }}
@@ -105,7 +92,7 @@ export default function DashboardPage() {
                       Data Mode
                     </span>
                     <span className="text-xs font-mono font-bold text-foreground">
-                      {isLoggedIn ? "Live PKCE" : "Mock Demo"}
+                      Live PKCE
                     </span>
                   </div>
                 </div>
@@ -113,47 +100,47 @@ export default function DashboardPage() {
 
               {/* 1. Live Catalog Search Discovery (/v1/search) */}
               <div id="section-search">
-                <SpotifySearchBox isDemo={isDemo && !isLoggedIn} />
+                <SpotifySearchBox />
               </div>
 
               {/* 2. Algorithmic Recommendations (/v1/recommendations) */}
               <div id="section-recommendations">
-                <RecommendationsView isDemo={isDemo && !isLoggedIn} />
+                <RecommendationsView />
               </div>
 
               {/* 3. Audio Features & Studio Telemetry Console (/v1/audio-features) */}
               <div id="section-audio-features">
-                <AudioFeaturesConsole isDemo={isDemo && !isLoggedIn} />
+                <AudioFeaturesConsole />
               </div>
 
               {/* 4. Top Items Sections (/v1/me/top/tracks & /v1/me/top/artists) */}
               <div id="section-top-items" className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
-                <TopTracks isDemo={isDemo && !isLoggedIn} />
-                <TopArtists isDemo={isDemo && !isLoggedIn} />
+                <TopTracks />
+                <TopArtists />
               </div>
 
               {/* 5. Sound Palette & Genre Spectrum */}
               <div id="section-genres">
-                <GenreCloud isDemo={isDemo && !isLoggedIn} />
+                <GenreCloud />
               </div>
 
               {/* 6. Library & Saved Songs & Following */}
               <div id="section-library">
-                <LibraryAndSaved isDemo={isDemo && !isLoggedIn} />
+                <LibraryAndSaved />
               </div>
 
               {/* 7. Browse Discovery: New Releases */}
               <div id="section-discovery">
-                <DiscoverSection isDemo={isDemo && !isLoggedIn} />
+                <DiscoverSection />
               </div>
 
               {/* 8. History & Playlists */}
               <div id="section-playlists">
-                <HistoryAndPlaylists isDemo={isDemo && !isLoggedIn} />
+                <HistoryAndPlaylists />
               </div>
 
               {/* 9. Sticky Live Playback Control Bar */}
-              <NowPlayingBar isDemo={isDemo && !isLoggedIn} />
+              <NowPlayingBar />
             </motion.div>
           ) : (
             /* State 2: Modern Liquid Acrylic Login Gate */
@@ -201,25 +188,15 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <div className="pt-4 flex items-center justify-center">
                     <Button
                       size="lg"
                       disabled={isLoadingSession}
                       onClick={() => signIn("spotify")}
-                      className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs font-bold px-6 py-5 rounded-xl shadow-lg transition-transform active:scale-95 h-12"
+                      className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs font-bold px-8 py-5 rounded-xl shadow-lg transition-transform active:scale-95 h-12"
                     >
                       <LogIn className="h-4 w-4 mr-2" />
                       {isLoadingSession ? "Checking session..." : "Connect with Spotify"}
-                    </Button>
-
-                    <Button
-                      size="lg"
-                      variant="outline"
-                      onClick={() => setIsDemo(true)}
-                      className="w-full sm:w-auto font-mono text-xs border-white/15 bg-white/5 hover:bg-white/10 px-5 py-5 rounded-xl transition-transform active:scale-95 h-12 text-foreground"
-                    >
-                      <Sparkles className="h-4 w-4 mr-2 text-accent" />
-                      Explore Demo Preview
                     </Button>
                   </div>
 

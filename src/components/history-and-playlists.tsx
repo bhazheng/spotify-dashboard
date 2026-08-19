@@ -9,10 +9,6 @@ import { useRecentlyPlayed, usePlaylists } from "@/lib/api-hooks";
 import { useAudioPreview } from "@/lib/audio-preview-context";
 import { motion } from "motion/react";
 
-interface HistoryAndPlaylistsProps {
-  isDemo?: boolean;
-}
-
 function timeAgo(dateString: string) {
   const diff = Date.now() - new Date(dateString).getTime();
   const mins = Math.floor(diff / 60000);
@@ -23,9 +19,9 @@ function timeAgo(dateString: string) {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-export function HistoryAndPlaylists({ isDemo }: HistoryAndPlaylistsProps) {
-  const { data: recentTracks = [], isLoading: loadingRecent } = useRecentlyPlayed(isDemo);
-  const { data: playlists = [], isLoading: loadingPlaylists } = usePlaylists(isDemo);
+export function HistoryAndPlaylists() {
+  const { data: recentTracks = [], isLoading: loadingRecent } = useRecentlyPlayed();
+  const { data: playlists = [], isLoading: loadingPlaylists } = usePlaylists();
   const { playingTrackId, isPlaying, toggleTrack } = useAudioPreview();
 
   return (

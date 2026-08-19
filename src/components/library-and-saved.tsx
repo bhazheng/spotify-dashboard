@@ -9,19 +9,15 @@ import { useSavedTracks, useFollowedArtists } from "@/lib/api-hooks";
 import { useAudioPreview } from "@/lib/audio-preview-context";
 import { motion } from "motion/react";
 
-interface LibraryAndSavedProps {
-  isDemo?: boolean;
-}
-
 function formatDuration(ms: number) {
   const min = Math.floor(ms / 60000);
   const sec = Math.floor((ms % 60000) / 1000);
   return `${min}:${sec < 10 ? "0" : ""}${sec}`;
 }
 
-export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
-  const { data: savedTracksData, isLoading: loadingSaved } = useSavedTracks(isDemo);
-  const { data: followedArtistsData, isLoading: loadingArtists } = useFollowedArtists(isDemo);
+export function LibraryAndSaved() {
+  const { data: savedTracksData, isLoading: loadingSaved } = useSavedTracks();
+  const { data: followedArtistsData, isLoading: loadingArtists } = useFollowedArtists();
   const { playingTrackId, isPlaying, toggleTrack } = useAudioPreview();
 
   const savedTracks = savedTracksData?.items || [];

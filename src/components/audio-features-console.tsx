@@ -9,10 +9,6 @@ import { Activity, Zap, Smile, Volume2, Gauge, Flame, Sparkles, Loader2, HelpCir
 import { useAudioFeatures } from "@/lib/api-hooks";
 import { motion } from "motion/react";
 
-interface AudioFeaturesConsoleProps {
-  isDemo?: boolean;
-}
-
 // High-Precision SVG Taste Radar Polygon
 function AudioTasteRadar({
   energy = 0.5,
@@ -73,8 +69,8 @@ function AudioTasteRadar({
   );
 }
 
-export function AudioFeaturesConsole({ isDemo }: AudioFeaturesConsoleProps) {
-  const { data, isLoading } = useAudioFeatures(isDemo);
+export function AudioFeaturesConsole() {
+  const { data, isLoading } = useAudioFeatures();
 
   if (!data) return null;
 

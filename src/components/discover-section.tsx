@@ -8,13 +8,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useFeaturedPlaylists, useNewReleases } from "@/lib/api-hooks";
 import { motion } from "motion/react";
 
-interface DiscoverSectionProps {
-  isDemo?: boolean;
-}
-
-export function DiscoverSection({ isDemo }: DiscoverSectionProps) {
-  const { data: featured, isLoading: loadingFeatured } = useFeaturedPlaylists(isDemo);
-  const { data: newReleases, isLoading: loadingReleases } = useNewReleases(isDemo);
+export function DiscoverSection() {
+  const { data: featured, isLoading: loadingFeatured } = useFeaturedPlaylists();
+  const { data: newReleases, isLoading: loadingReleases } = useNewReleases();
 
   const featuredPlaylists = featured?.playlists?.items || [];
   const albums = newReleases?.albums?.items || [];

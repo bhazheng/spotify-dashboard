@@ -9,14 +9,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useSpotifySearch } from "@/lib/api-hooks";
 import { useAudioPreview } from "@/lib/audio-preview-context";
 
-interface SpotifySearchBoxProps {
-  isDemo?: boolean;
-}
-
-export function SpotifySearchBox({ isDemo }: SpotifySearchBoxProps) {
+export function SpotifySearchBox() {
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const { data, isLoading } = useSpotifySearch(query, isDemo);
+  const { data, isLoading } = useSpotifySearch(query);
   const { playingTrackId, isPlaying, toggleTrack } = useAudioPreview();
 
   const tracks = data?.tracks?.items || [];

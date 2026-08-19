@@ -8,7 +8,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   LogIn,
   LogOut,
-  Sparkles,
   AudioWaveform,
   Disc3,
   Gauge,
@@ -18,32 +17,27 @@ import {
   Menu,
   X,
   Radio,
-  UserCheck,
 } from "lucide-react";
 import { signIn, signOut, useSession } from "next-auth/react";
-import { MockUserProfile } from "@/lib/mock-data";
 import { motion, AnimatePresence } from "motion/react";
 
 interface NavbarProps {
-  user?: MockUserProfile | null;
-  isDemo?: boolean;
-  onToggleDemo?: () => void;
+  user?: SpotifyApi.CurrentUsersProfileResponse | null;
 }
 
-export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
+export function Navbar({ user }: NavbarProps) {
   const { data: session } = useSession();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const currentUser = user || session?.user;
+  const currentUser = user || (session?.user as any);
   const isLoggedIn = !!session?.user;
 
   const displayName =
-    (currentUser as any)?.display_name ||
-    (currentUser as any)?.name ||
-    (isDemo ? "Retro Vinyl" : "Spotify Listener");
+    currentUser?.display_name ||
+    currentUser?.name ||
+    "Spotify Listener";
 
-  const product = (currentUser as any)?.product || "premium";
-  const country = (currentUser as any)?.country || "US";
-  const followersCount = (currentUser as any)?.followers?.total ?? 1420;
+  const product = currentUser?.product || "premium";
+  const country = currentUser?.country || "US";
 
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false);
@@ -80,7 +74,7 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
         </div>
 
         {/* Center: Desktop Navigation Quick Links (>= 1024px) */}
-        {(isLoggedIn || isDemo) && (
+        {isLoggedIn && (
           <nav className="hidden lg:flex items-center gap-1 p-1 bg-white/5 border border-white/10 rounded-xl">
             <button
               onClick={() => scrollTo("section-overview")}
@@ -128,32 +122,16 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
 
         {/* Right: Desktop Controls (>= 640px) */}
         <div className="hidden sm:flex items-center gap-2.5 shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onToggleDemo}
-            className="font-mono text-xs border-white/10 bg-white/5 hover:bg-white/10 transition-colors h-8 px-2.5 rounded-lg text-foreground"
-          >
-            <Sparkles className="h-3.5 w-3.5 mr-1.5 text-accent" />
-            <span>{isDemo ? "Live Auth" : "Demo Preview"}</span>
-          </Button>
-
-          {currentUser ? (
+          {isLoggedIn && currentUser ? (
             <div className="flex items-center gap-2.5 pl-2.5 border-l border-[rgba(168,153,132,0.2)]">
               <div className="text-right flex flex-col items-end justify-center min-w-0">
                 <div className="flex items-center justify-end gap-1.5 flex-wrap">
                   <span className="text-xs sm:text-sm font-bold font-mono text-foreground truncate max-w-[130px] md:max-w-[180px]">
                     {displayName}
                   </span>
-                  {isLoggedIn ? (
-                    <Badge className="border-primary/40 bg-primary/15 text-primary font-mono text-[8px] px-1 py-0 shrink-0 font-bold">
-                      LIVE
-                    </Badge>
-                  ) : (
-                    <Badge className="border-accent/40 bg-accent/15 text-accent font-mono text-[8px] px-1 py-0 shrink-0 font-bold">
-                      DEMO
-                    </Badge>
-                  )}
+                  <Badge className="border-primary/40 bg-primary/15 text-primary font-mono text-[8px] px-1 py-0 shrink-0 font-bold">
+                    LIVE
+                  </Badge>
                 </div>
                 <p className="text-[10px] text-muted-foreground font-mono truncate">
                   {product} • {country}
@@ -162,7 +140,7 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
 
               <Avatar className="h-8 w-8 sm:h-9 sm:w-9 border border-white/15 shadow-sm shrink-0 rounded-xl">
                 <AvatarImage
-                  src={(currentUser as any)?.images?.[0]?.url || (currentUser as any)?.image || ""}
+                  src={currentUser?.images?.[0]?.url || (currentUser as any)?.image || ""}
                   alt={displayName}
                 />
                 <AvatarFallback className="bg-muted text-muted-foreground font-mono text-xs font-semibold">
@@ -170,19 +148,17 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
                 </AvatarFallback>
               </Avatar>
 
-              {isLoggedIn ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    onClick={() => signOut()}
-                    className="text-muted-foreground hover:text-destructive h-8 w-8 rounded-lg flex items-center justify-center transition-colors shrink-0 hover:bg-destructive/10"
-                  >
-                    <LogOut className="h-4 w-4" />
-                  </TooltipTrigger>
-                  <TooltipContent className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
-                    Sign Out
-                  </TooltipContent>
-                </Tooltip>
-              ) : null}
+              <Tooltip>
+                <TooltipTrigger
+                  onClick={() => signOut()}
+                  className="text-muted-foreground hover:text-destructive h-8 w-8 rounded-lg flex items-center justify-center transition-colors shrink-0 hover:bg-destructive/10"
+                >
+                  <LogOut className="h-4 w-4" />
+                </TooltipTrigger>
+                <TooltipContent className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
+                  Sign Out
+                </TooltipContent>
+              </Tooltip>
             </div>
           ) : (
             <Button
@@ -198,20 +174,10 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
 
         {/* Mobile Right Controls (< 640px) */}
         <div className="flex sm:hidden items-center gap-1.5 shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onToggleDemo}
-            className="font-mono text-[10px] border-white/10 bg-white/5 hover:bg-white/10 transition-colors h-7 px-2 rounded-lg text-foreground"
-          >
-            <Sparkles className="h-3 w-3 mr-1 text-accent" />
-            <span>{isDemo ? "Live" : "Demo"}</span>
-          </Button>
-
-          {currentUser && (
+          {isLoggedIn && currentUser && (
             <Avatar className="h-7 w-7 border border-white/15 shadow-sm shrink-0 rounded-lg">
               <AvatarImage
-                src={(currentUser as any)?.images?.[0]?.url || (currentUser as any)?.image || ""}
+                src={currentUser?.images?.[0]?.url || (currentUser as any)?.image || ""}
                 alt={displayName}
               />
               <AvatarFallback className="bg-muted text-muted-foreground font-mono text-[9px] font-semibold">
@@ -244,12 +210,12 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
             className="sm:hidden border-t border-white/10 bg-[#282828]/95 backdrop-blur-3xl overflow-hidden px-4 py-3.5 space-y-3.5 shadow-2xl"
           >
             {/* User Profile Card on Mobile */}
-            {currentUser ? (
+            {isLoggedIn && currentUser ? (
               <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Avatar className="h-9 w-9 border border-white/15 shadow-sm shrink-0 rounded-xl">
                     <AvatarImage
-                      src={(currentUser as any)?.images?.[0]?.url || (currentUser as any)?.image || ""}
+                      src={currentUser?.images?.[0]?.url || (currentUser as any)?.image || ""}
                       alt={displayName}
                     />
                     <AvatarFallback className="bg-muted text-muted-foreground font-mono text-xs font-semibold">
@@ -261,15 +227,9 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
                       <span className="text-xs font-bold font-mono text-foreground truncate">
                         {displayName}
                       </span>
-                      {isLoggedIn ? (
-                        <Badge className="border-primary/40 bg-primary/15 text-primary font-mono text-[8px] px-1 py-0 font-bold">
-                          LIVE
-                        </Badge>
-                      ) : (
-                        <Badge className="border-accent/40 bg-accent/15 text-accent font-mono text-[8px] px-1 py-0 font-bold">
-                          DEMO
-                        </Badge>
-                      )}
+                      <Badge className="border-primary/40 bg-primary/15 text-primary font-mono text-[8px] px-1 py-0 font-bold">
+                        LIVE
+                      </Badge>
                     </div>
                     <p className="text-[10px] text-muted-foreground font-mono truncate mt-0.5">
                       Tier: {product} • Country: {country}
@@ -277,26 +237,15 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
                   </div>
                 </div>
 
-                {isLoggedIn ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => signOut()}
-                    className="h-7 px-2 text-[10px] font-mono border-destructive/30 text-destructive hover:bg-destructive/10 rounded-lg shrink-0"
-                  >
-                    <LogOut className="h-3 w-3 mr-1" />
-                    Logout
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    onClick={() => signIn("spotify")}
-                    className="h-7 px-2.5 text-[10px] font-mono bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg shrink-0"
-                  >
-                    <LogIn className="h-3 w-3 mr-1" />
-                    Connect
-                  </Button>
-                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => signOut()}
+                  className="h-7 px-2 text-[10px] font-mono border-destructive/30 text-destructive hover:bg-destructive/10 rounded-lg shrink-0"
+                >
+                  <LogOut className="h-3 w-3 mr-1" />
+                  Logout
+                </Button>
               </div>
             ) : (
               <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-center space-y-2">
@@ -315,7 +264,7 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
             )}
 
             {/* Quick Section Jump Links */}
-            {(isLoggedIn || isDemo) && (
+            {isLoggedIn && (
               <div className="space-y-1 pt-1">
                 <span className="text-[9px] font-mono uppercase tracking-wider text-muted-foreground font-bold px-1 block mb-1">
                   Dashboard Sections

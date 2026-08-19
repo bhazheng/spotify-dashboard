@@ -8,10 +8,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Play, Pause, SkipForward, SkipBack, Volume2, Laptop, Smartphone, Speaker } from "lucide-react";
 import { usePlaybackState, usePlaybackControls } from "@/lib/api-hooks";
 
-interface NowPlayingBarProps {
-  isDemo?: boolean;
-}
-
 function formatTime(ms: number) {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
   const minutes = Math.floor(totalSeconds / 60);
@@ -19,8 +15,8 @@ function formatTime(ms: number) {
   return `${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
 }
 
-export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
-  const { data: playback } = usePlaybackState(isDemo);
+export function NowPlayingBar() {
+  const { data: playback } = usePlaybackState();
   const { mutate: controlPlayback, isPending } = usePlaybackControls();
 
   const track = playback?.item as SpotifyApi.TrackObjectFull | undefined;
@@ -121,7 +117,7 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
               <div className="flex items-center gap-3 sm:gap-4">
                 <Tooltip>
                   <TooltipTrigger
-                    disabled={isPending || isDemo}
+                    disabled={isPending}
                     onClick={() => controlPlayback({ action: "previous" })}
                     className="text-muted-foreground hover:text-foreground h-8 w-8 rounded-full hidden xs:flex items-center justify-center transition-colors disabled:opacity-40 hover:bg-white/5"
                   >
@@ -134,7 +130,7 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
 
                 <Tooltip>
                   <TooltipTrigger
-                    disabled={isPending || isDemo}
+                    disabled={isPending}
                     onClick={() => controlPlayback({ action: isPlaying ? "pause" : "play" })}
                     className="bg-primary text-primary-foreground hover:bg-primary/90 h-9 w-9 rounded-full shadow-[0_0_15px_rgba(184,187,38,0.3)] transition-transform active:scale-95 flex items-center justify-center disabled:opacity-40"
                   >
@@ -147,7 +143,7 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
 
                 <Tooltip>
                   <TooltipTrigger
-                    disabled={isPending || isDemo}
+                    disabled={isPending}
                     onClick={() => controlPlayback({ action: "next" })}
                     className="text-muted-foreground hover:text-foreground h-8 w-8 rounded-full flex items-center justify-center transition-colors disabled:opacity-40 hover:bg-white/5"
                   >

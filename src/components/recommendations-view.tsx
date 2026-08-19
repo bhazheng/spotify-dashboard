@@ -9,21 +9,17 @@ import { useRecommendations, useTopTracks } from "@/lib/api-hooks";
 import { useAudioPreview } from "@/lib/audio-preview-context";
 import { motion } from "motion/react";
 
-interface RecommendationsViewProps {
-  isDemo?: boolean;
-}
-
 function formatDuration(ms: number) {
   const min = Math.floor(ms / 60000);
   const sec = Math.floor((ms % 60000) / 1000);
   return `${min}:${sec < 10 ? "0" : ""}${sec}`;
 }
 
-export function RecommendationsView({ isDemo }: RecommendationsViewProps) {
-  const { data: topTracks = [] } = useTopTracks("short_term", isDemo);
+export function RecommendationsView() {
+  const { data: topTracks = [] } = useTopTracks("short_term");
   const seedIds = topTracks.slice(0, 5).map((t) => t.id).filter(Boolean);
 
-  const { data: recommendationsData, isLoading } = useRecommendations(seedIds, isDemo);
+  const { data: recommendationsData, isLoading } = useRecommendations(seedIds);
   const recommendedTracks = recommendationsData?.tracks || [];
   const { playingTrackId, isPlaying, toggleTrack } = useAudioPreview();
 

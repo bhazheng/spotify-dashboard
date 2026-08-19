@@ -7,10 +7,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useTopArtists } from "@/lib/api-hooks";
 import { motion, AnimatePresence } from "motion/react";
 
-interface TopArtistsProps {
-  isDemo?: boolean;
-}
-
 type TimeRange = "short_term" | "medium_term" | "long_term";
 
 const TIME_RANGES: { id: TimeRange; label: string }[] = [
@@ -19,9 +15,9 @@ const TIME_RANGES: { id: TimeRange; label: string }[] = [
   { id: "long_term", label: "All Time" },
 ];
 
-export function TopArtists({ isDemo }: TopArtistsProps) {
+export function TopArtists() {
   const [timeRange, setTimeRange] = useState<TimeRange>("medium_term");
-  const { data: artists = [], isLoading } = useTopArtists(timeRange, isDemo);
+  const { data: artists = [], isLoading } = useTopArtists(timeRange);
 
   return (
     <Card className="liquid-glass-card border border-white/10 rounded-2xl overflow-hidden p-4 sm:p-5">

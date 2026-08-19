@@ -7,12 +7,8 @@ import { Tags, Sparkles, Loader2 } from "lucide-react";
 import { useTopArtists } from "@/lib/api-hooks";
 import { motion } from "motion/react";
 
-interface GenreCloudProps {
-  isDemo?: boolean;
-}
-
-export function GenreCloud({ isDemo }: GenreCloudProps) {
-  const { data: artists = [], isLoading } = useTopArtists("medium_term", isDemo);
+export function GenreCloud() {
+  const { data: artists = [], isLoading } = useTopArtists("medium_term");
 
   // Compute and rank genre frequencies
   const genreStats = useMemo(() => {

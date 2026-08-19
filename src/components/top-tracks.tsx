@@ -8,10 +8,6 @@ import { useTopTracks } from "@/lib/api-hooks";
 import { useAudioPreview } from "@/lib/audio-preview-context";
 import { motion, AnimatePresence } from "motion/react";
 
-interface TopTracksProps {
-  isDemo?: boolean;
-}
-
 type TimeRange = "short_term" | "medium_term" | "long_term";
 
 const TIME_RANGES: { id: TimeRange; label: string }[] = [
@@ -26,9 +22,9 @@ function formatDuration(ms: number) {
   return `${min}:${sec < 10 ? "0" : ""}${sec}`;
 }
 
-export function TopTracks({ isDemo }: TopTracksProps) {
+export function TopTracks() {
   const [timeRange, setTimeRange] = useState<TimeRange>("medium_term");
-  const { data: tracks = [], isLoading } = useTopTracks(timeRange, isDemo);
+  const { data: tracks = [], isLoading } = useTopTracks(timeRange);
   const { playingTrackId, isPlaying, toggleTrack } = useAudioPreview();
 
   return (
@@ -92,7 +88,7 @@ export function TopTracks({ isDemo }: TopTracksProps) {
             >
               {tracks.map((track, idx) => {
                 const isThisPlaying = isPlaying && playingTrackId === track.id;
-                const previewUrl = (track as { preview_url?: string | null }).preview_url || undefined;
+                const previewUrl = track.preview_url || undefined;
                 const albumCover =
                   track.album?.images?.[0]?.url ||
                   "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300";
