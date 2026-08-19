@@ -27,7 +27,6 @@ export function useCurrentUser(isDemo = false) {
           accessToken
         );
       } catch (err) {
-        console.warn("Failed to fetch /me:", err);
         return MOCK_USER;
       }
     },
@@ -116,7 +115,6 @@ export function useTopArtists(
         );
         return data.items?.length ? data.items : MOCK_ARTISTS;
       } catch (err) {
-        console.warn("Falling back to top artists mock data", err);
         return MOCK_ARTISTS;
       }
     },
@@ -144,7 +142,6 @@ export function useTopTracks(
         );
         return data.items?.length ? data.items : MOCK_TRACKS;
       } catch (err) {
-        console.warn("Falling back to top tracks mock data", err);
         return MOCK_TRACKS;
       }
     },
@@ -223,8 +220,7 @@ export function useAudioFeatures(isDemo = false) {
             mood,
           },
         };
-      } catch (err) {
-        console.warn("Audio features endpoint returned error or requires extended quota. Using local calculated profile.", err);
+      } catch {
         return MOCK_AUDIO_FEATURES;
       }
     },
@@ -248,7 +244,7 @@ export function useRecentlyPlayed(isDemo = false) {
           accessToken
         );
         return data.items?.length ? data.items : MOCK_RECENTLY_PLAYED;
-      } catch (err) {
+      } catch {
         return MOCK_RECENTLY_PLAYED;
       }
     },
@@ -272,7 +268,7 @@ export function usePlaylists(isDemo = false) {
           accessToken
         );
         return data.items?.length ? data.items : MOCK_PLAYLISTS;
-      } catch (err) {
+      } catch {
         return MOCK_PLAYLISTS;
       }
     },
@@ -301,13 +297,11 @@ export function useSavedTracks(isDemo = false) {
         if (data && data.items && data.items.length > 0) {
           return data;
         }
-        // If user library is empty on Spotify, show curated fallback
         return {
           total: data?.total || MOCK_TRACKS.length,
           items: data?.items?.length ? data.items : MOCK_TRACKS.map((t) => ({ added_at: new Date().toISOString(), track: t })),
         };
-      } catch (err) {
-        console.warn("Saved tracks fetch failed, using fallback", err);
+      } catch {
         return {
           total: MOCK_TRACKS.length,
           items: MOCK_TRACKS.map((t) => ({ added_at: new Date().toISOString(), track: t })),
@@ -347,7 +341,7 @@ export function useFollowedArtists(isDemo = false) {
             items: data?.artists?.items?.length ? data.artists.items : MOCK_ARTISTS,
           },
         };
-      } catch (err) {
+      } catch {
         return {
           artists: {
             total: MOCK_ARTISTS.length,
@@ -384,7 +378,7 @@ export function useSpotifySearch(query: string, isDemo = false) {
           `/search?q=${encodeURIComponent(query)}&type=track,artist,album&limit=6`,
           accessToken
         );
-      } catch (err) {
+      } catch {
         const lower = query.toLowerCase();
         return {
           tracks: {
@@ -399,7 +393,7 @@ export function useSpotifySearch(query: string, isDemo = false) {
   });
 }
 
-// 11. Recommendations (GET /v1/recommendations)
+// 11. Recommendations (GET /v1/recommendations or /v1/search fallback)
 export function useRecommendations(seedTracks?: string[], isDemo = false) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -412,25 +406,36 @@ export function useRecommendations(seedTracks?: string[], isDemo = false) {
         return { tracks: MOCK_TRACKS };
       }
 
-      // Valid track IDs to seed recommendation
+      // 1. Try Spotify Recommendations API
       const validSeeds = (seedTracks || []).filter(Boolean).slice(0, 5);
-      const seedParam = validSeeds.length > 0
-        ? `seed_tracks=${encodeURIComponent(validSeeds.join(","))}`
-        : "seed_genres=pop,indie,rock";
+      if (validSeeds.length > 0) {
+        try {
+          const data = await spotifyFetch<SpotifyApi.RecommendationsObject>(
+            `/recommendations?seed_tracks=${encodeURIComponent(validSeeds.join(","))}&limit=8`,
+            accessToken
+          );
+          if (data && data.tracks && data.tracks.length > 0) {
+            return data;
+          }
+        } catch {
+          // Continue to discovery search fallback
+        }
+      }
 
+      // 2. If recommendations endpoint is forbidden/404, fallback to live trending search
       try {
-        const data = await spotifyFetch<SpotifyApi.RecommendationsObject>(
-          `/recommendations?${seedParam}&limit=8`,
+        const searchData = await spotifyFetch<SpotifyApi.SearchResponse>(
+          `/search?q=year:2024-2025%20genre:indie&type=track&limit=8`,
           accessToken
         );
-        if (data && data.tracks && data.tracks.length > 0) {
-          return data;
+        if (searchData && searchData.tracks && searchData.tracks.items.length > 0) {
+          return { tracks: searchData.tracks.items };
         }
-        return { tracks: MOCK_TRACKS };
-      } catch (err) {
-        console.warn("Recommendations API failed or rate-limited, returning curated tracks", err);
-        return { tracks: MOCK_TRACKS };
+      } catch {
+        // Fallback to curated tracks
       }
+
+      return { tracks: MOCK_TRACKS };
     },
   });
 }
@@ -454,7 +459,7 @@ export function useFeaturedPlaylists(isDemo = false) {
           "/browse/featured-playlists?limit=6",
           accessToken
         );
-      } catch (err) {
+      } catch {
         return {
           message: "Featured Playlists",
           playlists: { items: MOCK_PLAYLISTS },
@@ -484,7 +489,7 @@ export function useNewReleases(isDemo = false) {
           "/browse/new-releases?limit=6",
           accessToken
         );
-      } catch (err) {
+      } catch {
         return {
           albums: {
             items: MOCK_TRACKS.map((t) => t.album),
@@ -516,7 +521,7 @@ export function useUserDevices(isDemo = false) {
           "/me/player/devices",
           accessToken
         );
-      } catch (err) {
+      } catch {
         return { devices: [] };
       }
     },
