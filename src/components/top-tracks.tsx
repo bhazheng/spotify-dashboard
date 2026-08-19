@@ -25,8 +25,8 @@ export function TopTracks({ isDemo }: TopTracksProps) {
   const { playingTrackId, isPlaying, toggleTrack } = useAudioPreview();
 
   return (
-    <Card className="border-border/80 bg-card shadow-sm">
-      <CardHeader className="p-0 pb-3 border-b border-border/40">
+    <Card className="shadow-none border-none bg-transparent">
+      <CardHeader className="p-0 pb-3 border-b border-border/20">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <CardTitle className="text-sm sm:text-base font-mono flex items-center gap-2">
@@ -69,11 +69,10 @@ export function TopTracks({ isDemo }: TopTracksProps) {
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="flex flex-col"
           >
-            <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground uppercase border-b border-border/20">
-              <span className="w-4 text-center">#</span>
-              <span className="w-10">Title</span>
-              <span className="flex-1 min-w-0"></span>
-              <span className="w-12 text-right shrink-0">Time</span>
+            <div className="flex items-center gap-2 sm:gap-3 px-1 sm:px-2 pb-2 text-[10px] font-mono text-muted-foreground uppercase border-b border-border/20">
+              <span className="w-3 sm:w-4 text-center hidden xs:inline-block">#</span>
+              <span className="flex-1 min-w-0">Title</span>
+              <span className="w-10 sm:w-12 text-right shrink-0">Time</span>
             </div>
             {tracks.slice(0, 10).map((track, idx) => {
               const isThisPlaying = isPlaying && playingTrackId === track.id;
@@ -84,11 +83,11 @@ export function TopTracks({ isDemo }: TopTracksProps) {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.25, delay: idx * 0.015 }}
-                  className={`flex items-center gap-3 py-2.5 px-2 border-b border-border/20 transition-all duration-200 group relative ${
+                  className={`flex items-center gap-2 sm:gap-3 py-2.5 px-1 sm:px-2 border-b border-border/10 liquid-glass-row group relative ${
                     isThisPlaying ? "bg-primary/5 text-primary" : "hover:bg-muted/10 hover:text-foreground"
                   }`}
                 >
-                  <div className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-primary transition-colors shrink-0">
+                  <div className="w-3 sm:w-4 text-center font-mono text-[10px] sm:text-xs text-muted-foreground group-hover:text-primary transition-colors shrink-0 hidden xs:inline-block">
                     {idx + 1}
                   </div>
 
@@ -119,11 +118,11 @@ export function TopTracks({ isDemo }: TopTracksProps) {
                     </div>
                   </div>
 
-                  <div className="flex-1 min-w-0 flex items-center justify-between gap-4">
+                  <div className="flex-1 min-w-0 flex items-center justify-between gap-2 sm:gap-4">
                     <div className="flex flex-col min-w-0">
                       <div className="flex items-center gap-2">
                         <h4
-                          className={`font-mono text-xs sm:text-sm truncate transition-colors cursor-pointer ${
+                          className={`font-mono text-[11px] sm:text-sm truncate transition-colors cursor-pointer ${
                             isThisPlaying ? "text-primary font-bold" : "text-foreground group-hover:text-primary"
                           }`}
                           onClick={() => toggleTrack(track.id, (track as any).preview_url)}
@@ -131,21 +130,21 @@ export function TopTracks({ isDemo }: TopTracksProps) {
                           {track.name}
                         </h4>
                       </div>
-                      <p className="text-[10px] sm:text-xs text-muted-foreground truncate font-mono mt-0.5 group-hover:text-muted-foreground/80">
+                      <p className="text-[9px] sm:text-[10px] text-muted-foreground truncate font-mono mt-0.5 group-hover:text-muted-foreground/80">
                         {track.artists?.map((a) => a.name).join(", ")}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-1 sm:gap-3 shrink-0">
                       <Tooltip>
-                        <TooltipTrigger className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1" onClick={() => window.open(track.external_urls?.spotify || "#", "_blank")}>
+                        <TooltipTrigger className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-0.5 sm:p-1" onClick={() => window.open(track.external_urls?.spotify || "#", "_blank")}>
                           <ExternalLink className="h-3 w-3 sm:h-4 sm:w-4" />
                         </TooltipTrigger>
                         <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
                           Play on Spotify
                         </TooltipContent>
                       </Tooltip>
-                      <span className="text-[10px] sm:text-xs font-mono text-muted-foreground w-12 text-right">
+                      <span className="text-[9px] sm:text-xs font-mono text-muted-foreground w-8 sm:w-12 text-right">
                         {formatDuration(track.duration_ms || 0)}
                       </span>
                     </div>
