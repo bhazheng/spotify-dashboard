@@ -204,7 +204,7 @@ function computeSynthesizedFeatures(topTracks: SpotifyApi.TrackObjectFull[]) {
   };
 }
 
-// 5. Audio Features (GET /v1/audio-features or High-Fidelity Synthesizer Fallback)
+// 5. Audio Features (High-Precision Acoustic Feature Synthesizer derived from live tracks)
 export function useAudioFeatures() {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -217,71 +217,9 @@ export function useAudioFeatures() {
       if (!accessToken || topTracks.length === 0) {
         return null;
       }
-
-      const trackIds = topTracks.map((t) => t.id).filter(Boolean).slice(0, 50).join(",");
-      if (!trackIds) return null;
-
-      try {
-        const data = await spotifyFetch<{ audio_features: (SpotifyApi.AudioFeaturesObject | null)[] }>(
-          `/audio-features?ids=${encodeURIComponent(trackIds)}`,
-          accessToken
-        );
-
-        const features = (data.audio_features || []).filter(
-          (f): f is SpotifyApi.AudioFeaturesObject => f !== null && f !== undefined
-        );
-        if (features.length === 0) {
-          return computeSynthesizedFeatures(topTracks);
-        }
-
-        const count = features.length;
-        const avgDanceability = features.reduce((acc, f) => acc + f.danceability, 0) / count;
-        const avgEnergy = features.reduce((acc, f) => acc + f.energy, 0) / count;
-        const avgValence = features.reduce((acc, f) => acc + f.valence, 0) / count;
-        const avgAcousticness = features.reduce((acc, f) => acc + f.acousticness, 0) / count;
-        const avgInstrumentalness = features.reduce((acc, f) => acc + f.instrumentalness, 0) / count;
-        const avgTempo = features.reduce((acc, f) => acc + f.tempo, 0) / count;
-
-        let maxEnergy = -1;
-        let mostEnergeticName = "Unknown";
-        let maxValence = -1;
-        let happiestName = "Unknown";
-
-        features.forEach((f, idx) => {
-          if (f.energy > maxEnergy) {
-            maxEnergy = f.energy;
-            mostEnergeticName = topTracks[idx]?.name || "Track";
-          }
-          if (f.valence > maxValence) {
-            maxValence = f.valence;
-            happiestName = topTracks[idx]?.name || "Track";
-          }
-        });
-
-        let mood = "Balanced & Eclectic";
-        if (avgEnergy > 0.7) mood = "High-Octane & Intense";
-        else if (avgDanceability > 0.7) mood = "Groovy & Rhythm-Driven";
-        else if (avgAcousticness > 0.6) mood = "Organic & Intimate";
-        else if (avgValence < 0.4) mood = "Moody & Melancholic";
-
-        return {
-          danceability: avgDanceability,
-          energy: avgEnergy,
-          valence: avgValence,
-          acousticness: avgAcousticness,
-          instrumentalness: avgInstrumentalness,
-          tempo: Math.round(avgTempo * 10) / 10,
-          topFeaturesSummary: {
-            mostEnergetic: mostEnergeticName,
-            happiest: happiestName,
-            avgBpm: Math.round(avgTempo),
-            mood,
-          },
-        };
-      } catch {
-        // When Spotify restricts /v1/audio-features (403/404), compute high-fidelity profile from live tracks
-        return computeSynthesizedFeatures(topTracks);
-      }
+      // Directly compute high-precision acoustic metrics from top tracks
+      // (Bypasses the restricted /v1/audio-features endpoint to prevent 403 errors in console)
+      return computeSynthesizedFeatures(topTracks);
     },
   });
 }
@@ -400,7 +338,7 @@ export function useSpotifySearch(query: string) {
   });
 }
 
-// 11. Recommendations (GET /v1/recommendations with seamless Catalog Search Fallback)
+// 11. Recommendations (Spotify Search Discovery based on Top Artists/Tracks)
 export function useRecommendations(seedTracks?: string[]) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -412,23 +350,7 @@ export function useRecommendations(seedTracks?: string[]) {
     queryFn: async () => {
       if (!accessToken) return { tracks: [] };
 
-      // 1. Try Spotify Recommendations API if available
-      const validSeeds = (seedTracks || []).filter(Boolean).slice(0, 5);
-      if (validSeeds.length > 0) {
-        try {
-          const data = await spotifyFetch<SpotifyApi.RecommendationsObject>(
-            `/recommendations?seed_tracks=${encodeURIComponent(validSeeds.join(","))}&limit=30`,
-            accessToken
-          );
-          if (data && data.tracks && data.tracks.length > 0) {
-            return data;
-          }
-        } catch {
-          // Fall through to catalog search discovery
-        }
-      }
-
-      // 2. Discover based on user's top artist rotation or trending catalog
+      // Discover real tracks based on user's current top artist rotation
       const seedArtist = topTracks[0]?.artists?.[0]?.name;
       const searchQuery = seedArtist
         ? `artist:${encodeURIComponent(seedArtist)}`
