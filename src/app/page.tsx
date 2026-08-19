@@ -17,7 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { MOCK_USER } from "@/lib/mock-data";
 import { useCurrentUser } from "@/lib/api-hooks";
-import { Sparkles, Terminal, LogIn, Disc, Activity, BarChart3, ShieldCheck, Radio, Music } from "lucide-react";
+import { Sparkles, Terminal, LogIn, Disc, AudioWaveform } from "lucide-react";
 
 export default function DashboardPage() {
   const { data: session, status } = useSession();
@@ -30,54 +30,55 @@ export default function DashboardPage() {
   const activeUser = isLoggedIn ? (currentUserProfile as any) || session?.user : isDemo ? MOCK_USER : null;
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
+    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-primary/20">
       <Navbar
         user={activeUser}
         isDemo={isDemo}
         onToggleDemo={() => setIsDemo(!isDemo)}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 pb-24">
-        {/* State 1: User is Logged In OR manually switched to Demo */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 pb-28">
+        {/* State 1: Logged In OR Demo Preview Active */}
         {isLoggedIn || isDemo ? (
           <>
-            {/* Top Status & User Profile Banner */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-xl border border-border bg-card/40 backdrop-blur-sm">
-              <div className="flex items-center gap-4">
-                <div className="h-12 w-12 rounded-lg bg-primary/20 flex items-center justify-center border border-primary/40 text-primary shrink-0">
-                  <Disc className="h-6 w-6 animate-spin-slow" />
+            {/* User Profile & Connection Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-xl border border-border/80 bg-card/60 backdrop-blur-sm shadow-sm">
+              <div className="flex items-center gap-3.5">
+                <div className="h-11 w-11 rounded-lg bg-primary/15 flex items-center justify-center border border-primary/30 text-primary shrink-0">
+                  <Disc className="h-5 w-5 animate-spin-slow" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-xl font-bold font-mono tracking-tight">
+                    <h2 className="text-base sm:text-lg font-bold font-mono tracking-tight">
                       {isLoggedIn
-                        ? `Welcome, ${activeUser?.display_name || activeUser?.name || "Spotify Listener"}`
-                        : "Preview Mode (Mock Data)"}
+                        ? `Welcome back, ${activeUser?.display_name || activeUser?.name || "Listener"}`
+                        : "Gruvbox Audio Insights Preview"}
                     </h2>
                     {isLoggedIn ? (
-                      <Badge variant="outline" className="border-primary text-primary font-mono text-[10px]">
-                        LIVE SPOTIFY SYNC
+                      <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary font-mono text-[10px]">
+                        LIVE SYNC
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="border-accent text-accent font-mono text-[10px]">
-                        DEMO PREVIEW
+                      <Badge variant="outline" className="border-accent/40 bg-accent/10 text-accent font-mono text-[10px]">
+                        DEMO DATA
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs text-muted-foreground font-mono">
+                  <p className="text-xs text-muted-foreground font-mono mt-0.5">
                     {isLoggedIn
                       ? `Account: ${activeUser?.product || "premium"} • Country: ${activeUser?.country || "Global"} • Followers: ${(activeUser?.followers?.total || 0).toLocaleString()}`
-                      : "Previewing all endpoints with Gruvbox aesthetic. Connect Spotify for your real live metrics."}
+                      : "Previewing rich metrics across all Spotify Web API endpoints."}
                   </p>
                 </div>
               </div>
 
               {!isLoggedIn && (
                 <Button
+                  size="sm"
                   onClick={() => signIn("spotify")}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs h-8 px-3.5 self-start sm:self-auto"
                 >
-                  <LogIn className="h-4 w-4 mr-2" />
+                  <LogIn className="h-3.5 w-3.5 mr-1.5" />
                   Connect Real Account
                 </Button>
               )}
@@ -93,7 +94,7 @@ export default function DashboardPage() {
             <AudioFeaturesBento isDemo={isDemo && !isLoggedIn} />
 
             {/* 4. Top Items Sections (/v1/me/top/tracks & /v1/me/top/artists) */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
               <TopTracks isDemo={isDemo && !isLoggedIn} />
               <TopArtists isDemo={isDemo && !isLoggedIn} />
             </div>
@@ -111,61 +112,55 @@ export default function DashboardPage() {
             <NowPlayingBar isDemo={isDemo && !isLoggedIn} />
           </>
         ) : (
-          /* State 2: Clean Login Gate */
-          <div className="py-12 md:py-16 max-w-3xl mx-auto space-y-8">
-            <Card className="border-border bg-card/60 backdrop-blur-md shadow-2xl relative overflow-hidden">
-              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-accent to-secondary" />
-              <CardContent className="pt-12 pb-12 px-6 sm:px-12 text-center space-y-6">
-                <div className="h-20 w-20 mx-auto rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/30 text-primary shadow-inner">
-                  <Terminal className="h-10 w-10" />
+          /* State 2: Impeccable Gate Landing View */
+          <div className="py-12 sm:py-16 max-w-2xl mx-auto space-y-6">
+            <Card className="border border-border/80 bg-card/80 backdrop-blur-xl shadow-2xl overflow-hidden rounded-2xl">
+              <div className="h-1 bg-gradient-to-r from-primary via-accent to-secondary" />
+              <CardContent className="pt-10 pb-10 px-6 sm:px-10 text-center space-y-6">
+                <div className="h-16 w-16 mx-auto rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/30 text-primary shadow-inner">
+                  <AudioWaveform className="h-8 w-8" />
                 </div>
 
                 <div className="space-y-2">
-                  <h1 className="text-3xl sm:text-4xl font-bold font-mono tracking-tight">
+                  <h1 className="text-2xl sm:text-3xl font-bold font-mono tracking-tight">
                     spotify://analytics
                   </h1>
-                  <p className="text-sm font-mono text-muted-foreground max-w-md mx-auto">
-                    A comprehensive, full-spectrum analytics and live playback dashboard for the Spotify Web API.
+                  <p className="text-xs sm:text-sm font-mono text-muted-foreground max-w-md mx-auto leading-relaxed">
+                    A warm, high-craft Gruvbox analytics dashboard for your personal Spotify listening history and real-time audio telemetry.
                   </p>
                 </div>
 
-                {/* API coverage badge row */}
-                <div className="flex flex-wrap justify-center gap-2 pt-2">
-                  <Badge variant="secondary" className="font-mono text-[11px] bg-muted/60 border border-border">
+                {/* Scopes & Endpoints */}
+                <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+                  <Badge variant="secondary" className="font-mono text-[10px] bg-muted/50 border border-border/80">
                     /v1/me
                   </Badge>
-                  <Badge variant="secondary" className="font-mono text-[11px] bg-muted/60 border border-border">
+                  <Badge variant="secondary" className="font-mono text-[10px] bg-muted/50 border border-border/80">
                     /v1/me/top/*
                   </Badge>
-                  <Badge variant="secondary" className="font-mono text-[11px] bg-muted/60 border border-border">
+                  <Badge variant="secondary" className="font-mono text-[10px] bg-muted/50 border border-border/80">
                     /v1/me/player
                   </Badge>
-                  <Badge variant="secondary" className="font-mono text-[11px] bg-muted/60 border border-border">
+                  <Badge variant="secondary" className="font-mono text-[10px] bg-muted/50 border border-border/80">
                     /v1/audio-features
                   </Badge>
-                  <Badge variant="secondary" className="font-mono text-[11px] bg-muted/60 border border-border">
+                  <Badge variant="secondary" className="font-mono text-[10px] bg-muted/50 border border-border/80">
                     /v1/me/tracks
                   </Badge>
-                  <Badge variant="secondary" className="font-mono text-[11px] bg-muted/60 border border-border">
-                    /v1/me/following
-                  </Badge>
-                  <Badge variant="secondary" className="font-mono text-[11px] bg-muted/60 border border-border">
+                  <Badge variant="secondary" className="font-mono text-[10px] bg-muted/50 border border-border/80">
                     /v1/search
-                  </Badge>
-                  <Badge variant="secondary" className="font-mono text-[11px] bg-muted/60 border border-border">
-                    /v1/me/playlists
                   </Badge>
                 </div>
 
-                {/* Login Action Buttons */}
-                <div className="pt-6 flex flex-col sm:flex-row items-center justify-center gap-4">
+                {/* Actions */}
+                <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
                   <Button
                     size="lg"
                     disabled={isLoadingSession}
                     onClick={() => signIn("spotify")}
-                    className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-sm font-semibold px-8 py-6 shadow-md"
+                    className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs font-semibold px-6 py-5 shadow-sm"
                   >
-                    <LogIn className="h-5 w-5 mr-2" />
+                    <LogIn className="h-4 w-4 mr-2" />
                     {isLoadingSession ? "Checking session..." : "Connect with Spotify"}
                   </Button>
 
@@ -173,15 +168,15 @@ export default function DashboardPage() {
                     size="lg"
                     variant="outline"
                     onClick={() => setIsDemo(true)}
-                    className="w-full sm:w-auto font-mono text-sm border-border hover:bg-muted/40 px-6 py-6"
+                    className="w-full sm:w-auto font-mono text-xs border-border hover:bg-muted/40 px-5 py-5"
                   >
                     <Sparkles className="h-4 w-4 mr-2 text-accent" />
-                    Explore Demo Mode
+                    Explore Demo Preview
                   </Button>
                 </div>
 
-                <p className="text-[11px] font-mono text-muted-foreground pt-4">
-                  Full Spotify API suite • PKCE OAuth 2.0 • Session caching
+                <p className="text-[11px] font-mono text-muted-foreground/80 pt-2">
+                  Authenticated via Spotify OAuth 2.0 PKCE • Strict read-only tokens
                 </p>
               </CardContent>
             </Card>
@@ -189,11 +184,11 @@ export default function DashboardPage() {
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border py-6 mt-auto bg-card/30">
-        <div className="max-w-7xl mx-auto px-4 text-center text-xs font-mono text-muted-foreground space-y-1">
-          <p>Spotify Data Dashboard • Complete Web API Suite</p>
-          <p className="opacity-70">
+      {/* Craft Footer */}
+      <footer className="border-t border-border/70 py-6 mt-auto bg-card/40">
+        <div className="max-w-7xl mx-auto px-4 text-center text-[11px] font-mono text-muted-foreground space-y-1">
+          <p>Spotify Data Dashboard • Gruvbox Craft Design System</p>
+          <p className="opacity-75 text-[10px]">
             Powered by Next.js 15, Auth.js v5, TanStack Query, and Tailwind CSS.
           </p>
         </div>

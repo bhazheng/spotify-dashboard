@@ -7,8 +7,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "Fira Code", monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -49,72 +49,59 @@
 }
 
 :root {
-  --background: oklch(0.97 0.02 90); /* Gruvbox Light bg0 */
-  --foreground: oklch(0.3 0.02 90); /* Gruvbox Light fg0 */
-  --card: oklch(0.95 0.02 90); /* Gruvbox Light bg1 */
-  --card-foreground: oklch(0.3 0.02 90); /* Gruvbox Light fg1 */
-  --popover: oklch(0.95 0.02 90);
-  --popover-foreground: oklch(0.3 0.02 90);
-  --primary: oklch(0.5 0.1 140); /* Gruvbox Light green */
-  --primary-foreground: oklch(0.97 0.02 90); /* Gruvbox Light bg0 */
-  --secondary: oklch(0.6 0.1 230); /* Gruvbox Light blue */
-  --secondary-foreground: oklch(0.97 0.02 90);
-  --muted: oklch(0.9 0.02 90); /* Gruvbox Light bg3 */
-  --muted-foreground: oklch(0.5 0.02 90); /* Gruvbox Light gray */
-  --accent: oklch(0.6 0.15 45); /* Gruvbox Light orange */
-  --accent-foreground: oklch(0.97 0.02 90);
-  --destructive: oklch(0.5 0.15 30); /* Gruvbox Light red */
-  --border: oklch(0.85 0.02 90); /* Gruvbox Light bg4 */
-  --input: oklch(0.85 0.02 90);
-  --ring: oklch(0.5 0.1 140);
-  --chart-1: oklch(0.5 0.1 140);
-  --chart-2: oklch(0.6 0.1 230);
-  --chart-3: oklch(0.6 0.15 45);
-  --chart-4: oklch(0.5 0.15 30);
-  --chart-5: oklch(0.7 0.1 100);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.95 0.02 90);
-  --sidebar-foreground: oklch(0.3 0.02 90);
-  --sidebar-primary: oklch(0.5 0.1 140);
-  --sidebar-primary-foreground: oklch(0.97 0.02 90);
-  --sidebar-accent: oklch(0.9 0.02 90);
-  --sidebar-accent-foreground: oklch(0.3 0.02 90);
-  --sidebar-border: oklch(0.85 0.02 90);
-  --sidebar-ring: oklch(0.5 0.1 140);
+  /* Gruvbox Light Base */
+  --background: oklch(0.96 0.015 85);       /* #fbf1c7 / bg0 */
+  --foreground: oklch(0.28 0.02 65);        /* #3c3836 / fg0 */
+  --card: oklch(0.93 0.018 85);             /* #ebdbb2 / bg1 */
+  --card-foreground: oklch(0.28 0.02 65);
+  --popover: oklch(0.93 0.018 85);
+  --popover-foreground: oklch(0.28 0.02 65);
+  --primary: oklch(0.55 0.14 135);          /* Gruvbox Green #79740e */
+  --primary-foreground: oklch(0.98 0.01 85);
+  --secondary: oklch(0.58 0.12 230);        /* Gruvbox Blue #458588 */
+  --secondary-foreground: oklch(0.98 0.01 85);
+  --muted: oklch(0.88 0.02 85);             /* #d5c4a1 / bg3 */
+  --muted-foreground: oklch(0.52 0.03 70);  /* #7c6f64 / gray */
+  --accent: oklch(0.62 0.16 45);            /* Gruvbox Orange #d65d0e */
+  --accent-foreground: oklch(0.98 0.01 85);
+  --destructive: oklch(0.54 0.18 28);       /* Gruvbox Red #cc241d */
+  --border: oklch(0.84 0.025 85);           /* #bdae93 / bg4 */
+  --input: oklch(0.84 0.025 85);
+  --ring: oklch(0.55 0.14 135);
+  --chart-1: oklch(0.55 0.14 135);
+  --chart-2: oklch(0.58 0.12 230);
+  --chart-3: oklch(0.62 0.16 45);
+  --chart-4: oklch(0.54 0.18 28);
+  --chart-5: oklch(0.68 0.14 90);
+  --radius: 0.75rem;
 }
 
-.dark {
-  --background: oklch(0.2 0.02 90); /* Gruvbox Dark bg0 */
-  --foreground: oklch(0.9 0.02 90); /* Gruvbox Dark fg0 */
-  --card: oklch(0.25 0.02 90); /* Gruvbox Dark bg1 */
-  --card-foreground: oklch(0.9 0.02 90); /* Gruvbox Dark fg1 */
-  --popover: oklch(0.25 0.02 90);
-  --popover-foreground: oklch(0.9 0.02 90);
-  --primary: oklch(0.7 0.15 140); /* Gruvbox Dark green */
-  --primary-foreground: oklch(0.2 0.02 90); /* Gruvbox Dark bg0 */
-  --secondary: oklch(0.7 0.1 230); /* Gruvbox Dark blue */
-  --secondary-foreground: oklch(0.9 0.02 90);
-  --muted: oklch(0.35 0.02 90); /* Gruvbox Dark bg3 */
-  --muted-foreground: oklch(0.6 0.02 90); /* Gruvbox Dark gray */
-  --accent: oklch(0.7 0.15 45); /* Gruvbox Dark orange */
-  --accent-foreground: oklch(0.2 0.02 90);
-  --destructive: oklch(0.6 0.15 30); /* Gruvbox Dark red */
-  --border: oklch(0.4 0.02 90); /* Gruvbox Dark bg4 */
-  --input: oklch(0.4 0.02 90);
-  --ring: oklch(0.7 0.15 140);
-  --chart-1: oklch(0.7 0.15 140);
-  --chart-2: oklch(0.7 0.1 230);
-  --chart-3: oklch(0.7 0.15 45);
-  --chart-4: oklch(0.6 0.15 30);
-  --chart-5: oklch(0.8 0.15 100);
-  --sidebar: oklch(0.25 0.02 90);
-  --sidebar-foreground: oklch(0.9 0.02 90);
-  --sidebar-primary: oklch(0.7 0.15 140);
-  --sidebar-primary-foreground: oklch(0.2 0.02 90);
-  --sidebar-accent: oklch(0.35 0.02 90);
-  --sidebar-accent-foreground: oklch(0.9 0.02 90);
-  --sidebar-border: oklch(0.4 0.02 90);
-  --sidebar-ring: oklch(0.7 0.15 140);
+.dark, :root {
+  /* Gruvbox Dark Warm Material */
+  --background: oklch(0.22 0.015 65);       /* #282828 / bg0 */
+  --foreground: oklch(0.94 0.02 85);        /* #ebdbb2 / fg */
+  --card: oklch(0.27 0.018 65);             /* #32302f / bg1 */
+  --card-foreground: oklch(0.94 0.02 85);
+  --popover: oklch(0.27 0.018 65);
+  --popover-foreground: oklch(0.94 0.02 85);
+  --primary: oklch(0.74 0.16 135);          /* Gruvbox Bright Green #b8bb26 */
+  --primary-foreground: oklch(0.18 0.01 65);
+  --secondary: oklch(0.72 0.12 225);        /* Gruvbox Bright Blue #83a598 */
+  --secondary-foreground: oklch(0.18 0.01 65);
+  --muted: oklch(0.33 0.018 65);            /* #504945 / bg3 */
+  --muted-foreground: oklch(0.72 0.025 80); /* #a89984 / gray */
+  --accent: oklch(0.73 0.17 48);            /* Gruvbox Bright Orange #fe8019 */
+  --accent-foreground: oklch(0.18 0.01 65);
+  --destructive: oklch(0.66 0.19 28);       /* Gruvbox Bright Red #fb4934 */
+  --border: oklch(0.36 0.02 65);            /* #665c54 / bg4 */
+  --input: oklch(0.32 0.02 65);
+  --ring: oklch(0.74 0.16 135);
+  --chart-1: oklch(0.74 0.16 135);          /* Green */
+  --chart-2: oklch(0.72 0.12 225);          /* Blue */
+  --chart-3: oklch(0.73 0.17 48);           /* Orange */
+  --chart-4: oklch(0.66 0.19 28);           /* Red */
+  --chart-5: oklch(0.82 0.15 95);           /* Yellow #fabd2f */
+  --radius: 0.75rem;
 }
 
 @layer base {
@@ -122,9 +109,34 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
-  }
-  html {
-    @apply font-sans;
+    @apply bg-background text-foreground selection:bg-primary/25 selection:text-foreground antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
+
+/* Custom Gruvbox Aesthetics & Micro-Interactions */
+.gruvbox-panel {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.35);
+}
+
+.gruvbox-panel-hover {
+  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gruvbox-panel-hover:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+/* Equalizer Bars Animation */
+@keyframes eq-bounce-1 { 0%, 100% { height: 20%; } 50% { height: 100%; } }
+@keyframes eq-bounce-2 { 0%, 100% { height: 80%; } 50% { height: 30%; } }
+@keyframes eq-bounce-3 { 0%, 100% { height: 40%; } 50% { height: 90%; } }
+@keyframes eq-bounce-4 { 0%, 100% { height: 90%; } 50% { height: 20%; } }
+
+.animate-eq-1 { animation: eq-bounce-1 0.8s ease-in-out infinite; }
+.animate-eq-2 { animation: eq-bounce-2 0.7s ease-in-out infinite 0.1s; }
+.animate-eq-3 { animation: eq-bounce-3 0.9s ease-in-out infinite 0.2s; }
+.animate-eq-4 { animation: eq-bounce-4 0.6s ease-in-out infinite 0.15s; }
