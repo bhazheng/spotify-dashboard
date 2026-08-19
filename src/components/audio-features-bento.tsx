@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Activity, Zap, Smile, Volume2, Gauge, Flame, Sparkles, Loader2, HelpCircle } from "lucide-react";
+import { Activity, Zap, Smile, Volume2, Gauge, Flame, Sparkles, Loader2, HelpCircle, Compass } from "lucide-react";
 import { useAudioFeatures } from "@/lib/api-hooks";
 import { motion } from "motion/react";
 
@@ -18,22 +18,81 @@ const containerVariants = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.06,
+      staggerChildren: 0.05,
     },
   },
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 10 },
+  hidden: { opacity: 0, y: 8 },
   visible: {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.35,
+      duration: 0.3,
       ease: "easeOut" as const,
     },
   },
 };
+
+// SVG Taste Radar Polygon Component
+function AudioTasteRadar({
+  energy = 0.5,
+  danceability = 0.5,
+  valence = 0.5,
+  acousticness = 0.5,
+}: {
+  energy: number;
+  danceability: number;
+  valence: number;
+  acousticness: number;
+}) {
+  const size = 120;
+  const center = size / 2;
+  const maxR = 44;
+
+  // 4 Axes: Top (Energy), Right (Danceability), Bottom (Valence), Left (Acousticness)
+  const pTop = { x: center, y: center - energy * maxR };
+  const pRight = { x: center + danceability * maxR, y: center };
+  const pBottom = { x: center, y: center + valence * maxR };
+  const pLeft = { x: center - acousticness * maxR, y: center };
+
+  const polygonPath = `${pTop.x},${pTop.y} ${pRight.x},${pRight.y} ${pBottom.x},${pBottom.y} ${pLeft.x},${pLeft.y}`;
+
+  return (
+    <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="overflow-visible">
+        {/* Background Grid Circles */}
+        <circle cx={center} cy={center} r={maxR} fill="none" stroke="currentColor" strokeWidth="1" className="text-border/60" />
+        <circle cx={center} cy={center} r={maxR * 0.66} fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="2 2" className="text-border/40" />
+        <circle cx={center} cy={center} r={maxR * 0.33} fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="2 2" className="text-border/30" />
+
+        {/* Cross Axes */}
+        <line x1={center} y1={center - maxR} x2={center} y2={center + maxR} stroke="currentColor" strokeWidth="1" className="text-border/50" />
+        <line x1={center - maxR} y1={center} x2={center + maxR} y2={center} stroke="currentColor" strokeWidth="1" className="text-border/50" />
+
+        {/* Dynamic Taste Polygon with Gruvbox Gradient Accent */}
+        <polygon
+          points={polygonPath}
+          className="fill-primary/25 stroke-primary transition-all duration-700 ease-out"
+          strokeWidth="1.5"
+        />
+
+        {/* Vertices */}
+        <circle cx={pTop.x} cy={pTop.y} r="2.5" className="fill-destructive transition-all duration-700" />
+        <circle cx={pRight.x} cy={pRight.y} r="2.5" className="fill-primary transition-all duration-700" />
+        <circle cx={pBottom.x} cy={pBottom.y} r="2.5" className="fill-accent transition-all duration-700" />
+        <circle cx={pLeft.x} cy={pLeft.y} r="2.5" className="fill-secondary transition-all duration-700" />
+
+        {/* Axis Labels */}
+        <text x={center} y={center - maxR - 4} textAnchor="middle" className="text-[7px] font-mono fill-destructive uppercase font-bold">NRG</text>
+        <text x={center + maxR + 4} y={center + 2.5} textAnchor="start" className="text-[7px] font-mono fill-primary uppercase font-bold">DNC</text>
+        <text x={center} y={center + maxR + 9} textAnchor="middle" className="text-[7px] font-mono fill-accent uppercase font-bold">VAL</text>
+        <text x={center - maxR - 4} y={center + 2.5} textAnchor="end" className="text-[7px] font-mono fill-secondary uppercase font-bold">ACS</text>
+      </svg>
+    </div>
+  );
+}
 
 export function AudioFeaturesBento({ isDemo }: AudioFeaturesBentoProps) {
   const { data, isLoading } = useAudioFeatures(isDemo);
@@ -107,36 +166,51 @@ export function AudioFeaturesBento({ isDemo }: AudioFeaturesBentoProps) {
         initial="hidden"
         animate="visible"
       >
-        {/* KPI 1: Overall Mood Signature */}
+        {/* KPI 1: Overall Mood Signature with Radar Diamond */}
         <motion.div variants={itemVariants} className="md:col-span-2 lg:col-span-2 flex">
           <Card className="w-full border-border/80 bg-card flex flex-col justify-between shadow-sm hover:border-primary/40 transition-colors p-3.5 sm:p-4">
-            <CardHeader className="p-0 pb-2">
-              <CardTitle className="text-[10px] font-mono text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                <Sparkles className="h-3.5 w-3.5 text-accent" />
-                <span>Overall Taste Signature</span>
-              </CardTitle>
-              <div className="text-lg sm:text-xl md:text-2xl font-mono font-bold text-foreground mt-0.5">
-                {data.topFeaturesSummary.mood}
+            <CardHeader className="p-0 pb-1">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-[10px] font-mono text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
+                    <Sparkles className="h-3.5 w-3.5 text-accent" />
+                    <span>Taste Signature Radar</span>
+                  </CardTitle>
+                  <div className="text-base sm:text-lg md:text-xl font-mono font-bold text-foreground mt-0.5">
+                    {data.topFeaturesSummary.mood}
+                  </div>
+                </div>
               </div>
             </CardHeader>
+
             <CardContent className="p-0 pt-2">
-              <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-border/60">
-                <div>
-                  <span className="text-[9px] font-mono text-muted-foreground uppercase">
-                    Avg Tempo (BPM)
-                  </span>
-                  <p className="text-sm sm:text-base font-mono font-semibold text-primary">
-                    {data.tempo} <span className="text-[10px] text-muted-foreground">BPM</span>
-                  </p>
+              <div className="flex items-center justify-between gap-3 pt-1 border-t border-border/60">
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div>
+                    <span className="text-[9px] font-mono text-muted-foreground uppercase">
+                      Avg Tempo (BPM)
+                    </span>
+                    <p className="text-sm sm:text-base font-mono font-semibold text-primary">
+                      {data.tempo} <span className="text-[10px] text-muted-foreground">BPM</span>
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-mono text-muted-foreground uppercase">
+                      High Valence Peak
+                    </span>
+                    <p className="text-xs font-mono font-semibold text-accent truncate mt-0.5">
+                      {data.topFeaturesSummary.happiest}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-[9px] font-mono text-muted-foreground uppercase">
-                    High Valence Peak
-                  </span>
-                  <p className="text-xs font-mono font-semibold text-accent truncate mt-0.5">
-                    {data.topFeaturesSummary.happiest}
-                  </p>
-                </div>
+
+                {/* Radar visualization */}
+                <AudioTasteRadar
+                  energy={data.energy}
+                  danceability={data.danceability}
+                  valence={data.valence}
+                  acousticness={data.acousticness}
+                />
               </div>
             </CardContent>
           </Card>

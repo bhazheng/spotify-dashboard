@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -14,7 +13,7 @@ interface NowPlayingBarProps {
 }
 
 function formatTime(ms: number) {
-  const totalSeconds = Math.floor(ms / 1000);
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
@@ -24,13 +23,37 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
   const { data: playback } = usePlaybackState(isDemo);
   const { mutate: controlPlayback, isPending } = usePlaybackControls();
 
+  const track = playback?.item as any;
+  const isPlaying = playback?.is_playing ?? false;
+  const serverProgressMs = playback?.progress_ms || 0;
+  const durationMs = track?.duration_ms || 1;
+
+  // Real-time smooth timer interpolation between 5s polling intervals
+  const [currentProgressMs, setCurrentProgressMs] = useState(serverProgressMs);
+  const lastSyncTimeRef = useRef(Date.now());
+  const serverProgressRef = useRef(serverProgressMs);
+
+  useEffect(() => {
+    setCurrentProgressMs(serverProgressMs);
+    serverProgressRef.current = serverProgressMs;
+    lastSyncTimeRef.current = Date.now();
+  }, [serverProgressMs]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+
+    const interval = setInterval(() => {
+      const elapsed = Date.now() - lastSyncTimeRef.current;
+      const interpolated = Math.min(durationMs, serverProgressRef.current + elapsed);
+      setCurrentProgressMs(interpolated);
+    }, 200);
+
+    return () => clearInterval(interval);
+  }, [isPlaying, durationMs]);
+
   if (!playback || !playback.item) return null;
 
-  const track = playback.item as any;
-  const isPlaying = playback.is_playing;
-  const progressMs = playback.progress_ms || 0;
-  const durationMs = track.duration_ms || 1;
-  const progressPercent = Math.min(100, Math.round((progressMs / durationMs) * 100));
+  const progressPercent = Math.min(100, Math.max(0, Math.round((currentProgressMs / durationMs) * 100)));
 
   const DeviceIcon =
     playback.device?.type === "Smartphone"
@@ -127,10 +150,10 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
                 </Tooltip>
               </div>
 
-              {/* Progress bar on tablet & desktop */}
+              {/* Smooth Progress bar on tablet & desktop */}
               <div className="w-full hidden sm:flex items-center gap-2 text-[10px] font-mono text-muted-foreground">
-                <span className="w-7 text-right font-semibold">{formatTime(progressMs)}</span>
-                <Progress value={progressPercent} className="h-1 flex-1 bg-muted [&>div]:bg-primary transition-all duration-300" />
+                <span className="w-7 text-right font-semibold text-foreground/80">{formatTime(currentProgressMs)}</span>
+                <Progress value={progressPercent} className="h-1 flex-1 bg-muted [&>div]:bg-primary transition-all duration-200" />
                 <span className="w-7">{formatTime(durationMs)}</span>
               </div>
             </div>
