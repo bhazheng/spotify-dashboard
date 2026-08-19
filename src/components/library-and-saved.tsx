@@ -30,7 +30,7 @@ export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
       {/* Liked / Saved Songs Data Table */}
-      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg">
+      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg overflow-hidden">
         <CardHeader className="p-0 pb-3 border-b border-white/10">
           <div className="flex items-center justify-between">
             <div>
@@ -50,13 +50,14 @@ export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
         </CardHeader>
 
         <CardContent className="p-0 pt-3">
-          <div className="flex flex-col space-y-1">
-            <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
-              <span className="w-4 text-center">#</span>
-              <span className="flex-1 min-w-0">Track & Artist</span>
-              <span className="w-12 text-right shrink-0">Time</span>
-            </div>
-            {savedTracks.slice(0, 10).map((item, idx) => {
+          <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
+            <span className="w-4 text-center">#</span>
+            <span className="flex-1 min-w-0">Track & Artist</span>
+            <span className="w-12 text-right shrink-0">Time</span>
+          </div>
+
+          <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1 space-y-1">
+            {savedTracks.map((item, idx) => {
               const track = item.track;
               const isThisPlaying = isPlaying && playingTrackId === track?.id;
               const previewUrl = (track as { preview_url?: string | null })?.preview_url || undefined;
@@ -143,7 +144,7 @@ export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
       </Card>
 
       {/* Followed Artists Data Table */}
-      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg">
+      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg overflow-hidden">
         <CardHeader className="p-0 pb-3 border-b border-white/10">
           <div className="flex items-center justify-between">
             <div>
@@ -163,13 +164,14 @@ export function LibraryAndSaved({ isDemo }: LibraryAndSavedProps) {
         </CardHeader>
 
         <CardContent className="p-0 pt-3">
-          <div className="flex flex-col space-y-1">
-            <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
-              <span className="w-4 text-center">#</span>
-              <span className="flex-1 min-w-0">Artist</span>
-              <span className="w-20 text-right shrink-0">Followers</span>
-            </div>
-            {followedArtists.slice(0, 10).map((artist, idx: number) => {
+          <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
+            <span className="w-4 text-center">#</span>
+            <span className="flex-1 min-w-0">Artist</span>
+            <span className="w-20 text-right shrink-0">Followers</span>
+          </div>
+
+          <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1 space-y-1">
+            {followedArtists.map((artist, idx: number) => {
               const artistImage =
                 artist?.images?.[0]?.url ||
                 "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300";

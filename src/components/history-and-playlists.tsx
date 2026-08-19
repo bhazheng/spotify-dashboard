@@ -31,7 +31,7 @@ export function HistoryAndPlaylists({ isDemo }: HistoryAndPlaylistsProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
       {/* Recently Played History Data Table */}
-      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg">
+      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg overflow-hidden">
         <CardHeader className="p-0 pb-3 border-b border-white/10">
           <div className="flex items-center justify-between">
             <div>
@@ -51,13 +51,14 @@ export function HistoryAndPlaylists({ isDemo }: HistoryAndPlaylistsProps) {
         </CardHeader>
 
         <CardContent className="p-0 pt-3">
-          <div className="flex flex-col space-y-1">
-            <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
-              <span className="w-4 text-center">#</span>
-              <span className="flex-1 min-w-0">Track & Artist</span>
-              <span className="w-16 text-right shrink-0">Played</span>
-            </div>
-            {recentTracks.slice(0, 10).map((item, idx) => {
+          <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
+            <span className="w-4 text-center">#</span>
+            <span className="flex-1 min-w-0">Track & Artist</span>
+            <span className="w-16 text-right shrink-0">Played</span>
+          </div>
+
+          <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1 space-y-1">
+            {recentTracks.map((item, idx) => {
               const track = item.track;
               const isThisPlaying = isPlaying && playingTrackId === track?.id;
               const previewUrl = (track as { preview_url?: string | null })?.preview_url || undefined;
@@ -144,7 +145,7 @@ export function HistoryAndPlaylists({ isDemo }: HistoryAndPlaylistsProps) {
       </Card>
 
       {/* User Playlists Data Table */}
-      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg">
+      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg overflow-hidden">
         <CardHeader className="p-0 pb-3 border-b border-white/10">
           <div className="flex items-center justify-between">
             <div>
@@ -164,13 +165,14 @@ export function HistoryAndPlaylists({ isDemo }: HistoryAndPlaylistsProps) {
         </CardHeader>
 
         <CardContent className="p-0 pt-3">
-          <div className="flex flex-col space-y-1">
-            <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
-              <span className="w-4 text-center">#</span>
-              <span className="flex-1 min-w-0">Playlist Name</span>
-              <span className="w-16 text-right shrink-0">Tracks</span>
-            </div>
-            {playlists.slice(0, 10).map((playlist, idx: number) => {
+          <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
+            <span className="w-4 text-center">#</span>
+            <span className="flex-1 min-w-0">Playlist Name</span>
+            <span className="w-16 text-right shrink-0">Tracks</span>
+          </div>
+
+          <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1 space-y-1">
+            {playlists.map((playlist, idx: number) => {
               const playlistCover =
                 playlist?.images?.[0]?.url ||
                 "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300";

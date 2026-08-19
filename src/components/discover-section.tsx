@@ -22,7 +22,7 @@ export function DiscoverSection({ isDemo }: DiscoverSectionProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
       {/* 1. New Album Releases Data Table */}
-      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg">
+      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg overflow-hidden">
         <CardHeader className="p-0 pb-3 border-b border-white/10">
           <div className="flex items-center justify-between">
             <div>
@@ -42,13 +42,14 @@ export function DiscoverSection({ isDemo }: DiscoverSectionProps) {
         </CardHeader>
 
         <CardContent className="p-0 pt-3">
-          <div className="flex flex-col space-y-1">
-            <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
-              <span className="w-4 text-center">#</span>
-              <span className="flex-1 min-w-0">Album & Artist</span>
-              <span className="w-24 text-right shrink-0">Released</span>
-            </div>
-            {albums.slice(0, 10).map((album, idx: number) => {
+          <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
+            <span className="w-4 text-center">#</span>
+            <span className="flex-1 min-w-0">Album & Artist</span>
+            <span className="w-24 text-right shrink-0">Released</span>
+          </div>
+
+          <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1 space-y-1">
+            {albums.map((album, idx: number) => {
               const albumCover =
                 album?.images?.[0]?.url ||
                 "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300";
@@ -115,7 +116,7 @@ export function DiscoverSection({ isDemo }: DiscoverSectionProps) {
       </Card>
 
       {/* 2. Featured Playlists Data Table */}
-      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg">
+      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg overflow-hidden">
         <CardHeader className="p-0 pb-3 border-b border-white/10">
           <div className="flex items-center justify-between">
             <div>
@@ -135,13 +136,14 @@ export function DiscoverSection({ isDemo }: DiscoverSectionProps) {
         </CardHeader>
 
         <CardContent className="p-0 pt-3">
-          <div className="flex flex-col space-y-1">
-            <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
-              <span className="w-4 text-center">#</span>
-              <span className="flex-1 min-w-0">Playlist</span>
-              <span className="w-16 text-right shrink-0">Tracks</span>
-            </div>
-            {featuredPlaylists.slice(0, 10).map((pl, idx: number) => {
+          <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
+            <span className="w-4 text-center">#</span>
+            <span className="flex-1 min-w-0">Playlist</span>
+            <span className="w-16 text-right shrink-0">Tracks</span>
+          </div>
+
+          <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1 space-y-1">
+            {featuredPlaylists.map((pl, idx: number) => {
               const playlistCover =
                 pl?.images?.[0]?.url ||
                 "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300";

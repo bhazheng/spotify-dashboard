@@ -190,3 +190,28 @@
   background-image: radial-gradient(circle at 1px 1px, rgba(235, 219, 178, 0.04) 1px, transparent 0);
   background-size: 28px 28px;
 }
+
+/* Custom Gruvbox Scrollbar */
+.gruvbox-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 153, 132, 0.3) rgba(40, 40, 40, 0.4);
+}
+
+.gruvbox-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.gruvbox-scrollbar::-webkit-scrollbar-track {
+  background: rgba(40, 40, 40, 0.3);
+  border-radius: 9999px;
+}
+
+.gruvbox-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(168, 153, 132, 0.28);
+  border-radius: 9999px;
+}
+
+.gruvbox-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(184, 187, 38, 0.6);
+}
