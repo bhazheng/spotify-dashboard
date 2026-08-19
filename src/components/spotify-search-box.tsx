@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Search, Music2, User, ExternalLink, Loader2 } from "lucide-react";
+import { Search, Music2, User, ExternalLink, Loader2, Command } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSpotifySearch } from "@/lib/api-hooks";
 
 interface SpotifySearchBoxProps {
@@ -13,10 +14,32 @@ interface SpotifySearchBoxProps {
 
 export function SpotifySearchBox({ isDemo }: SpotifySearchBoxProps) {
   const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
   const { data, isLoading } = useSpotifySearch(query, isDemo);
 
   const tracks = data?.tracks?.items || [];
   const artists = data?.artists?.items || [];
+
+  // Global '/' keyboard shortcut to focus search input
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        (e.key === "/" || (e.ctrlKey && e.key === "k") || (e.metaKey && e.key === "k")) &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA"
+      ) {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+      if (e.key === "Escape" && document.activeElement === inputRef.current) {
+        inputRef.current?.blur();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   return (
     <Card className="border-border/80 bg-card shadow-sm">
@@ -29,22 +52,33 @@ export function SpotifySearchBox({ isDemo }: SpotifySearchBoxProps) {
               {isLoading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground ml-1" />}
             </CardTitle>
             <CardDescription className="text-[11px] font-mono">
-              Live search via /v1/search
+              Live global catalog query via /v1/search
             </CardDescription>
           </div>
-          <Badge variant="outline" className="border-accent/40 bg-accent/10 text-accent font-mono text-[9px] sm:text-[10px]">
-            /v1/search
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="hidden sm:inline-flex border-border/80 bg-muted/40 text-muted-foreground font-mono text-[9px] gap-1 px-1.5 py-0.5">
+              Press <kbd className="font-semibold text-foreground px-1 bg-background rounded border border-border">/</kbd> to search
+            </Badge>
+            <Badge variant="outline" className="border-accent/40 bg-accent/10 text-accent font-mono text-[9px] sm:text-[10px]">
+              /v1/search
+            </Badge>
+          </div>
         </div>
 
         <div className="relative mt-1.5">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
-            placeholder="Search tracks, artists, or albums..."
+            ref={inputRef}
+            placeholder="Search tracks, artists, or albums... (Press '/' to focus)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="pl-8 bg-background/60 border-border/80 font-mono text-xs h-8 focus-visible:ring-accent"
+            className="pl-8 pr-16 bg-background/60 border-border/80 font-mono text-xs h-8 focus-visible:ring-accent"
           />
+          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
+            <kbd className="hidden sm:inline-block text-[9px] font-mono bg-muted/80 text-muted-foreground px-1.5 py-0.5 rounded border border-border">
+              ESC to blur
+            </kbd>
+          </div>
         </div>
       </CardHeader>
 
@@ -72,14 +106,14 @@ export function SpotifySearchBox({ isDemo }: SpotifySearchBoxProps) {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
                         <h6 className="text-xs font-semibold truncate leading-tight">{track.name}</h6>
-                        <a
-                          href={track.external_urls?.spotify || "#"}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-muted-foreground hover:text-foreground shrink-0"
-                        >
-                          <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                        </a>
+                        <Tooltip>
+                          <TooltipTrigger className="text-muted-foreground hover:text-foreground shrink-0 p-0.5" onClick={() => window.open(track.external_urls?.spotify || "#", "_blank")}>
+                            <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                          </TooltipTrigger>
+                          <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
+                            Open in Spotify
+                          </TooltipContent>
+                        </Tooltip>
                       </div>
                       <p className="text-[10px] text-muted-foreground truncate font-mono mt-0.5">
                         {(track as any).artists?.map((a: any) => a.name).join(", ")}
@@ -113,14 +147,14 @@ export function SpotifySearchBox({ isDemo }: SpotifySearchBoxProps) {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
                         <h6 className="text-xs font-semibold truncate leading-tight">{artist.name}</h6>
-                        <a
-                          href={artist.external_urls?.spotify || "#"}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-muted-foreground hover:text-foreground shrink-0"
-                        >
-                          <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                        </a>
+                        <Tooltip>
+                          <TooltipTrigger className="text-muted-foreground hover:text-foreground shrink-0 p-0.5" onClick={() => window.open(artist.external_urls?.spotify || "#", "_blank")}>
+                            <ExternalLink className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                          </TooltipTrigger>
+                          <TooltipContent className="bg-popover text-popover-foreground border-border text-[10px] font-mono">
+                            Open Artist on Spotify
+                          </TooltipContent>
+                        </Tooltip>
                       </div>
                       <p className="text-[10px] text-muted-foreground truncate font-mono mt-0.5">
                         {artist.genres?.[0] || "Artist"}
