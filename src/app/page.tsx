@@ -9,6 +9,7 @@ import { AudioFeaturesBento } from "@/components/audio-features-bento";
 import { HistoryAndPlaylists } from "@/components/history-and-playlists";
 import { LibraryAndSaved } from "@/components/library-and-saved";
 import { SpotifySearchBox } from "@/components/spotify-search-box";
+import { RecommendationsView } from "@/components/recommendations-view";
 import { NowPlayingBar } from "@/components/now-playing-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -84,22 +85,25 @@ export default function DashboardPage() {
             {/* 1. Live Catalog Search Discovery (/v1/search) */}
             <SpotifySearchBox isDemo={isDemo && !isLoggedIn} />
 
-            {/* 2. Audio Features Bento Grid (/v1/audio-features) */}
+            {/* 2. Algorithmic Recommendations (/v1/recommendations) */}
+            <RecommendationsView isDemo={isDemo && !isLoggedIn} />
+
+            {/* 3. Audio Features Bento Grid (/v1/audio-features) */}
             <AudioFeaturesBento isDemo={isDemo && !isLoggedIn} />
 
-            {/* 3. Top Items Sections (/v1/me/top/tracks & /v1/me/top/artists) */}
+            {/* 4. Top Items Sections (/v1/me/top/tracks & /v1/me/top/artists) */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               <TopTracks isDemo={isDemo && !isLoggedIn} />
               <TopArtists isDemo={isDemo && !isLoggedIn} />
             </div>
 
-            {/* 4. Library & Saved Songs & Following (/v1/me/tracks & /v1/me/following) */}
+            {/* 5. Library & Saved Songs & Following (/v1/me/tracks & /v1/me/following) */}
             <LibraryAndSaved isDemo={isDemo && !isLoggedIn} />
 
-            {/* 5. History & Playlists (/v1/me/player/recently-played & /v1/me/playlists) */}
+            {/* 6. History & Playlists (/v1/me/player/recently-played & /v1/me/playlists) */}
             <HistoryAndPlaylists isDemo={isDemo && !isLoggedIn} />
 
-            {/* 6. Sticky Live Playback Control Bar (/v1/me/player & playback state) */}
+            {/* 7. Sticky Live Playback Control Bar (/v1/me/player & playback state) */}
             <NowPlayingBar isDemo={isDemo && !isLoggedIn} />
           </>
         ) : (

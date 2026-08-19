@@ -11,6 +11,7 @@ const scopes = [
   "user-read-currently-playing",
   "user-library-read",
   "user-follow-read",
+  "user-read-playback-position",
   "playlist-read-private",
   "playlist-read-collaborative",
 ].join(" ");
