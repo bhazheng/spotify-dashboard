@@ -39,20 +39,20 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
 }
 
 :root {
   /* Gruvbox Light Base */
   --background: oklch(0.96 0.015 85);       /* #fbf1c7 / bg0 */
   --foreground: oklch(0.28 0.02 65);        /* #3c3836 / fg0 */
-  --card: oklch(0.93 0.018 85);             /* #ebdbb2 / bg1 */
+  --card: transparent;
   --card-foreground: oklch(0.28 0.02 65);
   --popover: oklch(0.93 0.018 85);
   --popover-foreground: oklch(0.28 0.02 65);
@@ -73,14 +73,14 @@
   --chart-3: oklch(0.62 0.16 45);
   --chart-4: oklch(0.54 0.18 28);
   --chart-5: oklch(0.68 0.14 90);
-  --radius: 0.75rem;
+  --radius: 0px;
 }
 
 .dark, :root {
   /* Gruvbox Dark Warm Material */
   --background: oklch(0.22 0.015 65);       /* #282828 / bg0 */
   --foreground: oklch(0.94 0.02 85);        /* #ebdbb2 / fg */
-  --card: oklch(0.27 0.018 65);             /* #32302f / bg1 */
+  --card: transparent;
   --card-foreground: oklch(0.94 0.02 85);
   --popover: oklch(0.27 0.018 65);
   --popover-foreground: oklch(0.94 0.02 85);
@@ -101,7 +101,7 @@
   --chart-3: oklch(0.73 0.17 48);           /* Orange */
   --chart-4: oklch(0.66 0.19 28);           /* Red */
   --chart-5: oklch(0.82 0.15 95);           /* Yellow #fabd2f */
-  --radius: 0.75rem;
+  --radius: 0px;
 }
 
 @layer base {
