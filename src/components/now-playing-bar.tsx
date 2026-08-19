@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Play, Pause, SkipForward, SkipBack, Volume2, Laptop, Smartphone, Speaker, Disc3 } from "lucide-react";
+import { Play, Pause, SkipForward, SkipBack, Volume2, Laptop, Smartphone, Speaker } from "lucide-react";
 import { usePlaybackState, usePlaybackControls } from "@/lib/api-hooks";
 
 interface NowPlayingBarProps {
@@ -39,13 +39,13 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
       : Laptop;
 
   return (
-    <div className="fixed bottom-4 left-0 right-0 z-50 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto pointer-events-none">
-      <Card className="border border-border/80 bg-card/90 backdrop-blur-xl shadow-2xl pointer-events-auto rounded-xl">
-        <CardContent className="p-3 sm:p-4">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3 sm:gap-4">
+    <div className="fixed bottom-3 sm:bottom-4 left-0 right-0 z-50 px-2.5 sm:px-6 lg:px-8 max-w-7xl mx-auto pointer-events-none">
+      <Card className="border border-border/80 bg-card/92 backdrop-blur-xl shadow-2xl pointer-events-auto rounded-xl sm:rounded-2xl">
+        <CardContent className="p-2.5 sm:p-3.5">
+          <div className="flex items-center justify-between gap-2.5 sm:gap-4">
             {/* Left: Track Info & Album Art */}
-            <div className="flex items-center gap-3 w-full md:w-1/3 min-w-0">
-              <div className="relative h-12 w-12 rounded-lg overflow-hidden shrink-0 border border-border bg-muted/60 shadow-sm">
+            <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0 sm:max-w-xs md:max-w-sm">
+              <div className="relative h-10 w-10 sm:h-12 sm:w-12 rounded-lg overflow-hidden shrink-0 border border-border bg-muted/60 shadow-sm">
                 <img
                   src={track.album?.images?.[0]?.url || "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300"}
                   alt={track.name}
@@ -53,7 +53,7 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
                 />
                 {isPlaying && (
                   <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                    <div className="flex items-end gap-0.5 h-3.5">
+                    <div className="flex items-end gap-0.5 h-3 sm:h-3.5">
                       <span className="w-0.5 bg-primary animate-eq-1" />
                       <span className="w-0.5 bg-primary animate-eq-2" />
                       <span className="w-0.5 bg-primary animate-eq-3" />
@@ -64,43 +64,43 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <h4 className="text-xs sm:text-sm font-semibold truncate leading-tight">
                     {track.name}
                   </h4>
                   <Badge
                     variant="outline"
-                    className={`text-[9px] font-mono px-1.5 py-0 ${
+                    className={`text-[8px] sm:text-[9px] font-mono px-1 sm:px-1.5 py-0 shrink-0 ${
                       isPlaying ? "border-primary/40 bg-primary/10 text-primary" : "border-muted-foreground/30 text-muted-foreground"
                     }`}
                   >
                     {isPlaying ? "LIVE" : "PAUSED"}
                   </Badge>
                 </div>
-                <p className="text-[11px] text-muted-foreground truncate font-mono mt-0.5">
+                <p className="text-[10px] sm:text-[11px] text-muted-foreground truncate font-mono mt-0.5">
                   {track.artists?.map((a: any) => a.name).join(", ")}
                 </p>
               </div>
             </div>
 
             {/* Middle: Controls & Progress */}
-            <div className="flex flex-col items-center gap-1.5 w-full md:w-1/3">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-col items-center gap-1 shrink-0 sm:flex-1 max-w-[280px] sm:max-w-md">
+              <div className="flex items-center gap-2 sm:gap-3">
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   disabled={isPending || isDemo}
                   onClick={() => controlPlayback({ action: "previous" })}
-                  className="text-muted-foreground hover:text-foreground h-7 w-7 rounded-full"
+                  className="text-muted-foreground hover:text-foreground h-7 w-7 rounded-full hidden xs:flex"
                 >
-                  <SkipBack className="h-4 w-4" />
+                  <SkipBack className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </Button>
 
                 <Button
                   size="icon-sm"
                   disabled={isPending || isDemo}
                   onClick={() => controlPlayback({ action: isPlaying ? "pause" : "play" })}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 w-8 rounded-full shadow-md transition-transform active:scale-95"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 w-8 rounded-full shadow-md transition-transform active:scale-95 flex items-center justify-center"
                 >
                   {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 ml-0.5" />}
                 </Button>
@@ -112,11 +112,12 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
                   onClick={() => controlPlayback({ action: "next" })}
                   className="text-muted-foreground hover:text-foreground h-7 w-7 rounded-full"
                 >
-                  <SkipForward className="h-4 w-4" />
+                  <SkipForward className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </Button>
               </div>
 
-              <div className="w-full flex items-center gap-2 text-[10px] font-mono text-muted-foreground">
+              {/* Progress bar on tablet & desktop */}
+              <div className="w-full hidden sm:flex items-center gap-2 text-[10px] font-mono text-muted-foreground">
                 <span className="w-7 text-right">{formatTime(progressMs)}</span>
                 <Progress value={progressPercent} className="h-1 flex-1 bg-muted [&>div]:bg-primary" />
                 <span className="w-7">{formatTime(durationMs)}</span>
@@ -124,20 +125,25 @@ export function NowPlayingBar({ isDemo }: NowPlayingBarProps) {
             </div>
 
             {/* Right: Device & Volume info */}
-            <div className="hidden md:flex items-center justify-end gap-3 w-1/3 text-xs font-mono text-muted-foreground">
+            <div className="hidden md:flex items-center justify-end gap-2.5 sm:w-1/3 text-xs font-mono text-muted-foreground">
               {playback.device && (
-                <div className="flex items-center gap-1.5 border border-border/70 px-2.5 py-1 rounded-md bg-muted/30">
+                <div className="flex items-center gap-1.5 border border-border/70 px-2 sm:px-2.5 py-1 rounded-md bg-muted/30">
                   <DeviceIcon className="h-3.5 w-3.5 text-primary" />
-                  <span className="truncate max-w-[120px] text-[11px]">{playback.device.name}</span>
+                  <span className="truncate max-w-[90px] lg:max-w-[130px] text-[10px] sm:text-[11px]">{playback.device.name}</span>
                 </div>
               )}
               {typeof playback.device?.volume_percent === "number" && (
-                <div className="flex items-center gap-1 text-[11px]">
+                <div className="flex items-center gap-1 text-[11px] shrink-0">
                   <Volume2 className="h-3.5 w-3.5 text-muted-foreground" />
                   <span>{playback.device.volume_percent}%</span>
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Compact bottom progress indicator on mobile */}
+          <div className="w-full sm:hidden pt-2">
+            <Progress value={progressPercent} className="h-0.5 bg-muted [&>div]:bg-primary" />
           </div>
         </CardContent>
       </Card>
