@@ -50,49 +50,6 @@ export default function DashboardPage() {
               transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
               className="space-y-5 sm:space-y-7"
             >
-              {/* User Profile & Connection Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-5 rounded-xl border border-border/80 bg-card/60 backdrop-blur-sm shadow-sm">
-                <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
-                  <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-lg bg-primary/15 flex items-center justify-center border border-primary/30 text-primary shrink-0">
-                    <Disc className="h-4 w-4 sm:h-5 sm:w-5 animate-spin-slow" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                      <h2 className="text-sm sm:text-base md:text-lg font-bold font-mono tracking-tight truncate">
-                        {isLoggedIn
-                          ? `Welcome back, ${activeUser?.display_name || activeUser?.name || "Listener"}`
-                          : "Gruvbox Audio Insights Preview"}
-                      </h2>
-                      {isLoggedIn ? (
-                        <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary font-mono text-[9px] sm:text-[10px]">
-                          LIVE SYNC
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="border-accent/40 bg-accent/10 text-accent font-mono text-[9px] sm:text-[10px]">
-                          DEMO DATA
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-muted-foreground font-mono mt-0.5 truncate">
-                      {isLoggedIn
-                        ? `Account: ${activeUser?.product || "premium"} • Country: ${activeUser?.country || "Global"} • Followers: ${(activeUser?.followers?.total || 0).toLocaleString()}`
-                        : "Previewing rich metrics across all Spotify Web API endpoints."}
-                    </p>
-                  </div>
-                </div>
-
-                {!isLoggedIn && (
-                  <Button
-                    size="sm"
-                    onClick={() => signIn("spotify")}
-                    className="bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-[11px] sm:text-xs h-7 sm:h-8 px-3 sm:px-3.5 self-start sm:self-auto shrink-0"
-                  >
-                    <LogIn className="h-3 w-3 sm:h-3.5 sm:w-3.5 mr-1 sm:mr-1.5" />
-                    Connect Real Account
-                  </Button>
-                )}
-              </div>
-
               {/* 1. Live Catalog Search Discovery (/v1/search) */}
               <SpotifySearchBox isDemo={isDemo && !isLoggedIn} />
 
