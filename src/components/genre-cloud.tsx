@@ -29,7 +29,7 @@ export function GenreCloud({ isDemo }: GenreCloudProps) {
       .slice(0, 14);
   }, [artists]);
 
-  const gruvboxColors = [
+  const paletteColors = [
     "border-primary/40 text-primary bg-primary/10 hover:bg-primary/20",
     "border-secondary/40 text-secondary bg-secondary/10 hover:bg-secondary/20",
     "border-accent/40 text-accent bg-accent/10 hover:bg-accent/20",
@@ -61,7 +61,7 @@ export function GenreCloud({ isDemo }: GenreCloudProps) {
         {genreStats.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {genreStats.map(([genre, count], idx) => {
-              const colorClass = gruvboxColors[idx % gruvboxColors.length];
+              const colorClass = paletteColors[idx % paletteColors.length];
               const isTop = idx < 3;
 
               return (

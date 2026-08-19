@@ -57,7 +57,7 @@ export function HistoryAndPlaylists({ isDemo }: HistoryAndPlaylistsProps) {
             <span className="w-16 text-right shrink-0">Played</span>
           </div>
 
-          <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1 space-y-1">
+          <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
             {recentTracks.map((item, idx) => {
               const track = item.track;
               const isThisPlaying = isPlaying && playingTrackId === track?.id;
@@ -171,7 +171,7 @@ export function HistoryAndPlaylists({ isDemo }: HistoryAndPlaylistsProps) {
             <span className="w-16 text-right shrink-0">Tracks</span>
           </div>
 
-          <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1 space-y-1">
+          <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
             {playlists.map((playlist, idx: number) => {
               const playlistCover =
                 playlist?.images?.[0]?.url ||

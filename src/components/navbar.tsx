@@ -51,7 +51,7 @@ export function Navbar({ user, isDemo, onToggleDemo }: NavbarProps) {
                 variant="outline"
                 className="border-primary/40 bg-primary/10 text-primary text-[9px] sm:text-[10px] uppercase font-mono px-1.5 py-0 shrink-0 font-bold"
               >
-                gruvbox
+                PRO
               </Badge>
             </div>
             <p className="text-[10px] sm:text-[11px] text-muted-foreground hidden md:block font-mono truncate">

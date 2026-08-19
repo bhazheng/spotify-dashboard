@@ -53,7 +53,7 @@ export function RecommendationsView({ isDemo }: RecommendationsViewProps) {
       </CardHeader>
 
       <CardContent className="p-0 pt-3">
-        <div className="max-h-[360px] overflow-y-auto pr-1 gruvbox-scrollbar">
+        <div className="max-h-[360px] overflow-y-auto pr-1 custom-scrollbar">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
             {recommendedTracks.map((track, idx: number) => {
               const isThisPlaying = isPlaying && playingTrackId === track.id;

@@ -49,58 +49,56 @@
 }
 
 :root {
-  /* Gruvbox Light Base */
-  --background: #fbf1c7;                     /* #fbf1c7 / bg0 */
-  --foreground: #3c3836;                     /* #3c3836 / fg0 */
-  --card: rgba(242, 229, 188, 0.78);        /* #f2e5bc / bg1 acrylic */
+  --background: #fbf1c7;
+  --foreground: #3c3836;
+  --card: rgba(242, 229, 188, 0.78);
   --card-foreground: #3c3836;
-  --popover: rgba(235, 219, 178, 0.92);      /* #ebdbb2 / bg2 */
+  --popover: rgba(235, 219, 178, 0.92);
   --popover-foreground: #3c3836;
-  --primary: #79740e;                        /* Gruvbox Green */
+  --primary: #79740e;
   --primary-foreground: #fbf1c7;
-  --secondary: #458588;                      /* Gruvbox Blue */
+  --secondary: #458588;
   --secondary-foreground: #fbf1c7;
-  --muted: rgba(213, 196, 161, 0.5);         /* #d5c4a1 / bg3 */
-  --muted-foreground: #7c6f64;               /* #7c6f64 / gray */
-  --accent: #d65d0e;                         /* Gruvbox Orange */
+  --muted: rgba(213, 196, 161, 0.5);
+  --muted-foreground: #7c6f64;
+  --accent: #d65d0e;
   --accent-foreground: #fbf1c7;
-  --destructive: #cc241d;                    /* Gruvbox Red */
+  --destructive: #cc241d;
   --border: rgba(60, 56, 54, 0.15);
   --input: rgba(60, 56, 54, 0.12);
   --ring: #79740e;
-  --chart-1: #79740e;                        /* Green */
-  --chart-2: #458588;                        /* Blue */
-  --chart-3: #d65d0e;                        /* Orange */
-  --chart-4: #cc241d;                        /* Red */
-  --chart-5: #b57614;                        /* Yellow */
+  --chart-1: #79740e;
+  --chart-2: #458588;
+  --chart-3: #d65d0e;
+  --chart-4: #cc241d;
+  --chart-5: #b57614;
   --radius: 1rem;
 }
 
 .dark, :root {
-  /* Gruvbox Dark Warm Material Base */
-  --background: #282828;                     /* Gruvbox bg0 #282828 */
-  --foreground: #ebdbb2;                     /* Gruvbox fg #ebdbb2 */
-  --card: rgba(40, 40, 40, 0.72);           /* Gruvbox bg0 Liquid Acrylic Frosted Glass */
+  --background: #282828;
+  --foreground: #ebdbb2;
+  --card: rgba(40, 40, 40, 0.72);
   --card-foreground: #ebdbb2;
-  --popover: rgba(50, 48, 47, 0.92);         /* Gruvbox bg0_s #32302f */
+  --popover: rgba(50, 48, 47, 0.92);
   --popover-foreground: #ebdbb2;
-  --primary: #b8bb26;                        /* Gruvbox Bright Green #b8bb26 */
+  --primary: #b8bb26;
   --primary-foreground: #282828;
-  --secondary: #83a598;                      /* Gruvbox Bright Blue #83a598 */
+  --secondary: #83a598;
   --secondary-foreground: #282828;
-  --muted: rgba(80, 73, 69, 0.5);            /* Gruvbox bg2 #504945 */
-  --muted-foreground: #a89984;               /* Gruvbox gray #a89984 */
-  --accent: #fe8019;                         /* Gruvbox Bright Orange #fe8019 */
+  --muted: rgba(80, 73, 69, 0.5);
+  --muted-foreground: #a89984;
+  --accent: #fe8019;
   --accent-foreground: #282828;
-  --destructive: #fb4934;                    /* Gruvbox Bright Red #fb4934 */
-  --border: rgba(168, 153, 132, 0.16);      /* Gruvbox subtle border */
+  --destructive: #fb4934;
+  --border: rgba(168, 153, 132, 0.16);
   --input: rgba(168, 153, 132, 0.12);
   --ring: #b8bb26;
-  --chart-1: #b8bb26;                        /* Green */
-  --chart-2: #83a598;                        /* Blue */
-  --chart-3: #fe8019;                        /* Orange */
-  --chart-4: #fb4934;                        /* Red */
-  --chart-5: #fabd2f;                        /* Bright Yellow #fabd2f */
+  --chart-1: #b8bb26;
+  --chart-2: #83a598;
+  --chart-3: #fe8019;
+  --chart-4: #fb4934;
+  --chart-5: #fabd2f;
   --radius: 1rem;
 }
 
@@ -114,7 +112,7 @@
   }
 }
 
-/* Gruvbox Liquid Acrylic Glassmorphism */
+/* Liquid Acrylic Glassmorphism */
 .liquid-glass-card {
   position: relative;
   isolation: isolate;
@@ -147,7 +145,7 @@
   box-shadow: inset 0 1px 0 0 rgba(235, 219, 178, 0.06);
 }
 
-/* Ambient Glowing Aura Background Spheres (Gruvbox Tints) */
+/* Ambient Glowing Aura Background Spheres */
 .ambient-glow-orb {
   position: fixed;
   border-radius: 9999px;
@@ -185,33 +183,33 @@
 .animate-eq-3 { animation: eq-bounce-3 0.9s ease-in-out infinite 0.2s; }
 .animate-eq-4 { animation: eq-bounce-4 0.6s ease-in-out infinite 0.15s; }
 
-/* Subtle Gruvbox Hardware Grid */
+/* Subtle Hardware Grid */
 .terminal-grid-bg {
   background-image: radial-gradient(circle at 1px 1px, rgba(235, 219, 178, 0.04) 1px, transparent 0);
   background-size: 28px 28px;
 }
 
-/* Custom Gruvbox Scrollbar */
-.gruvbox-scrollbar {
+/* Custom Sleek Scrollbar */
+.custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(168, 153, 132, 0.3) rgba(40, 40, 40, 0.4);
 }
 
-.gruvbox-scrollbar::-webkit-scrollbar {
+.custom-scrollbar::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 
-.gruvbox-scrollbar::-webkit-scrollbar-track {
+.custom-scrollbar::-webkit-scrollbar-track {
   background: rgba(40, 40, 40, 0.3);
   border-radius: 9999px;
 }
 
-.gruvbox-scrollbar::-webkit-scrollbar-thumb {
+.custom-scrollbar::-webkit-scrollbar-thumb {
   background: rgba(168, 153, 132, 0.28);
   border-radius: 9999px;
 }
 
-.gruvbox-scrollbar::-webkit-scrollbar-thumb:hover {
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(184, 187, 38, 0.6);
 }

@@ -48,7 +48,7 @@ export function DiscoverSection({ isDemo }: DiscoverSectionProps) {
             <span className="w-24 text-right shrink-0">Released</span>
           </div>
 
-          <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1 space-y-1">
+          <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
             {albums.map((album, idx: number) => {
               const albumCover =
                 album?.images?.[0]?.url ||
@@ -142,7 +142,7 @@ export function DiscoverSection({ isDemo }: DiscoverSectionProps) {
             <span className="w-16 text-right shrink-0">Tracks</span>
           </div>
 
-          <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1 space-y-1">
+          <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
             {featuredPlaylists.map((pl, idx: number) => {
               const playlistCover =
                 pl?.images?.[0]?.url ||

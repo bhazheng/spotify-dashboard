@@ -38,7 +38,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#282828] text-foreground flex flex-col font-sans selection:bg-primary/25 selection:text-foreground relative overflow-x-hidden terminal-grid-bg">
-      {/* Gruvbox Ambient Lighting Orbs */}
+      {/* Ambient Lighting Orbs */}
       <div className="ambient-glow-orb ambient-glow-amber w-[450px] h-[450px] -top-32 -left-32 opacity-20" />
       <div className="ambient-glow-orb ambient-glow-aqua w-[500px] h-[500px] top-1/3 -right-48 opacity-18" />
       <div className="ambient-glow-orb ambient-glow-green w-[400px] h-[400px] bottom-24 left-1/4 opacity-15" />
@@ -79,7 +79,7 @@ export default function DashboardPage() {
                       variant="outline"
                       className="border-primary/40 bg-primary/10 text-primary font-mono text-[9px] font-bold uppercase"
                     >
-                      Gruvbox Glass
+                      Audio OS
                     </Badge>
                   </div>
                   <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground font-mono">
@@ -156,7 +156,7 @@ export default function DashboardPage() {
               <NowPlayingBar isDemo={isDemo && !isLoggedIn} />
             </motion.div>
           ) : (
-            /* State 2: Modern Gruvbox Acrylic Login Gate */
+            /* State 2: Modern Liquid Acrylic Login Gate */
             <motion.div
               key="login-gate"
               initial={{ opacity: 0, scale: 0.96 }}
@@ -177,7 +177,7 @@ export default function DashboardPage() {
                       spotify://analytics
                     </h1>
                     <p className="text-xs sm:text-sm font-mono text-muted-foreground max-w-md mx-auto leading-relaxed">
-                      A warm Gruvbox liquid acrylic dashboard for your personal Spotify listening history and real-time audio telemetry.
+                      A high-precision liquid acrylic audio dashboard for your personal Spotify listening history and real-time audio telemetry.
                     </p>
                   </div>
 
@@ -237,7 +237,7 @@ export default function DashboardPage() {
       {/* Craft Footer */}
       <footer className="border-t border-[rgba(168,153,132,0.18)] py-5 mt-auto bg-[#282828]/70 backdrop-blur-xl relative z-10">
         <div className="max-w-7xl mx-auto px-4 text-center text-[10px] sm:text-[11px] font-mono text-muted-foreground space-y-1">
-          <p>Spotify Analytics Dashboard • Gruvbox Liquid Acrylic Design System</p>
+          <p>Spotify Analytics Dashboard • Liquid Acrylic Design System</p>
           <p className="opacity-75 text-[9px]">
             Responsive across Mobile (375px+), Tablet (768px+), and Desktop (1024px+).
           </p>

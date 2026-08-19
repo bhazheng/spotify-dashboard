@@ -10,9 +10,9 @@ export interface MockUserProfile {
 }
 
 export const MOCK_USER: MockUserProfile = {
-  id: "gruvbox_listener",
+  id: "studio_listener",
   display_name: "Retro Vinyl",
-  email: "retro@spotify-gruvbox.dev",
+  email: "listener@spotify-analytics.dev",
   followers: { total: 1420 },
   product: "premium",
   images: [
@@ -267,7 +267,7 @@ export const MOCK_PLAYLISTS = [
   },
   {
     id: "p2",
-    name: "Coding in Gruvbox",
+    name: "Late Night Studio Focus",
     tracks: { total: 112 },
     images: [
       {

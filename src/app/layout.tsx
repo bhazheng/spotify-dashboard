@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Spotify Gruvbox Data Dashboard",
-  description: "Deep music analytics and audio feature visualization in Gruvbox style.",
+  title: "Spotify Analytics Dashboard",
+  description: "Deep music analytics and real-time audio telemetry visualization.",
 };
 
 export default function RootLayout({

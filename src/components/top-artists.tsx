@@ -72,7 +72,7 @@ export function TopArtists({ isDemo }: TopArtistsProps) {
           <span className="w-16 text-right shrink-0">Popularity</span>
         </div>
 
-        <div className="max-h-[490px] overflow-y-auto pr-1 gruvbox-scrollbar mt-1">
+        <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1">
           <AnimatePresence mode="wait">
             <motion.div
               key={timeRange}
