@@ -68,14 +68,16 @@ export function useAudioFeatures(isDemo = false) {
         return MOCK_AUDIO_FEATURES;
       }
 
-      const trackIds = topTracks.map((t) => t.id).slice(0, 20).join(",");
+      const trackIds = topTracks.map((t) => t.id).filter(Boolean).slice(0, 20).join(",");
+      if (!trackIds) return MOCK_AUDIO_FEATURES;
+
       try {
-        const data = await spotifyFetch<{ audio_features: SpotifyApi.AudioFeaturesObject[] }>(
-          `/audio-features?ids=${trackIds}`,
+        const data = await spotifyFetch<{ audio_features: (SpotifyApi.AudioFeaturesObject | null)[] }>(
+          `/audio-features?ids=${encodeURIComponent(trackIds)}`,
           accessToken
         );
 
-        const features = data.audio_features.filter(Boolean);
+        const features = (data.audio_features || []).filter((f): f is SpotifyApi.AudioFeaturesObject => f !== null && f !== undefined);
         if (features.length === 0) return MOCK_AUDIO_FEATURES;
 
         const count = features.length;

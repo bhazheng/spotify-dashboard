@@ -44,11 +44,11 @@ export async function spotifyFetch<T>(
   }
 
   if (!res.ok) {
-    let errorMessage = `Spotify API error: ${res.statusText}`;
+    let errorMessage = `Spotify API error: ${res.status} ${res.statusText}`;
     try {
       const errorJson = await res.json();
       if (errorJson.error?.message) {
-        errorMessage = errorJson.error.message;
+        errorMessage = `Spotify API error (${res.status}): ${errorJson.error.message}`;
       }
     } catch {
       // ignore json parse error
