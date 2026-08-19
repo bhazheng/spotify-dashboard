@@ -72,7 +72,18 @@ function AudioTasteRadar({
 export function AudioFeaturesConsole() {
   const { data, isLoading } = useAudioFeatures();
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <Card className="liquid-glass-card border border-white/10 rounded-2xl p-6 shadow-xl flex items-center justify-center min-h-[200px]">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          <p className="text-xs font-mono text-muted-foreground">
+            Calibrating acoustic velocity radar & telemetry channels...
+          </p>
+        </div>
+      </Card>
+    );
+  }
 
   const channels = [
     {
