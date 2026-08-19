@@ -12,12 +12,14 @@ import { SpotifySearchBox } from "@/components/spotify-search-box";
 import { RecommendationsView } from "@/components/recommendations-view";
 import { DiscoverSection } from "@/components/discover-section";
 import { NowPlayingBar } from "@/components/now-playing-bar";
+import { GenreCloud } from "@/components/genre-cloud";
+import { SectionDock } from "@/components/section-dock";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { MOCK_USER } from "@/lib/mock-data";
 import { useCurrentUser } from "@/lib/api-hooks";
-import { Sparkles, LogIn, Disc, AudioWaveform } from "lucide-react";
+import { Sparkles, LogIn, AudioWaveform } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 export default function DashboardPage() {
@@ -38,6 +40,9 @@ export default function DashboardPage() {
         onToggleDemo={() => setIsDemo(!isDemo)}
       />
 
+      {/* Floating Section Dock on Wide Viewports */}
+      {(isLoggedIn || isDemo) && <SectionDock />}
+
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 md:py-8 space-y-5 sm:space-y-7 pb-24 sm:pb-28">
         <AnimatePresence mode="wait">
           {/* State 1: Logged In OR Demo Preview Active */}
@@ -51,30 +56,43 @@ export default function DashboardPage() {
               className="space-y-5 sm:space-y-7"
             >
               {/* 1. Live Catalog Search Discovery (/v1/search) */}
-              <SpotifySearchBox isDemo={isDemo && !isLoggedIn} />
+              <div id="section-search">
+                <SpotifySearchBox isDemo={isDemo && !isLoggedIn} />
+              </div>
 
               {/* 2. Algorithmic Recommendations (/v1/recommendations) */}
-              <RecommendationsView isDemo={isDemo && !isLoggedIn} />
+              <div id="section-recommendations">
+                <RecommendationsView isDemo={isDemo && !isLoggedIn} />
+              </div>
 
-              {/* 3. Audio Features Bento Grid (/v1/audio-features) */}
-              <AudioFeaturesBento isDemo={isDemo && !isLoggedIn} />
+              {/* 3. Audio Features Bento Grid & Taste Radar (/v1/audio-features) */}
+              <div id="section-audio-features">
+                <AudioFeaturesBento isDemo={isDemo && !isLoggedIn} />
+              </div>
 
               {/* 4. Top Items Sections (/v1/me/top/tracks & /v1/me/top/artists) */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
+              <div id="section-top-items" className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
                 <TopTracks isDemo={isDemo && !isLoggedIn} />
                 <TopArtists isDemo={isDemo && !isLoggedIn} />
               </div>
 
-              {/* 5. Library & Saved Songs & Following (/v1/me/tracks & /v1/me/following) */}
-              <LibraryAndSaved isDemo={isDemo && !isLoggedIn} />
+              {/* 5. Sound Palette & Genre Spectrum */}
+              <div id="section-genres">
+                <GenreCloud isDemo={isDemo && !isLoggedIn} />
+              </div>
 
-              {/* 6. Browse Discovery: New Releases & Featured Playlists (/v1/browse/*) */}
+              {/* 6. Library & Saved Songs & Following (/v1/me/tracks & /v1/me/following) */}
+              <div id="section-library">
+                <LibraryAndSaved isDemo={isDemo && !isLoggedIn} />
+              </div>
+
+              {/* 7. Browse Discovery: New Releases & Featured Playlists (/v1/browse/*) */}
               <DiscoverSection isDemo={isDemo && !isLoggedIn} />
 
-              {/* 7. History & Playlists (/v1/me/player/recently-played & /v1/me/playlists) */}
+              {/* 8. History & Playlists (/v1/me/player/recently-played & /v1/me/playlists) */}
               <HistoryAndPlaylists isDemo={isDemo && !isLoggedIn} />
 
-              {/* 8. Sticky Live Playback Control Bar (/v1/me/player & playback state) */}
+              {/* 9. Sticky Live Playback Control Bar (/v1/me/player & playback state) */}
               <NowPlayingBar isDemo={isDemo && !isLoggedIn} />
             </motion.div>
           ) : (

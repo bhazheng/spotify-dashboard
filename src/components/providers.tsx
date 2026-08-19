@@ -6,6 +6,7 @@ import { SessionProvider } from "next-auth/react";
 import React, { useState } from "react";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AudioPreviewProvider } from "@/lib/audio-preview-context";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -28,9 +29,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
       <QueryClientProvider client={queryClient}>
-        <TooltipProvider delay={150}>
-          {children}
-        </TooltipProvider>
+        <AudioPreviewProvider>
+          <TooltipProvider delay={150}>
+            {children}
+          </TooltipProvider>
+        </AudioPreviewProvider>
         <ReactQueryDevtools initialIsOpen={false} />
       </QueryClientProvider>
     </SessionProvider>
