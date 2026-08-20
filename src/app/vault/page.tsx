@@ -5,6 +5,7 @@ import { Navbar } from "@/components/navbar";
 import { VaultUploader, VaultStats } from "@/components/vault-uploader";
 import { ObsessionChart } from "@/components/obsession-chart";
 import { SkipPredictor } from "@/components/skip-predictor";
+import { TfjsPredictor } from "@/components/tfjs-predictor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, Clock, CalendarDays, Disc3, User } from "lucide-react";
@@ -205,6 +206,9 @@ export default function VaultPage() {
 
               {/* The Skip Predictor (Behavioral ML) */}
               <SkipPredictor historyData={stats.rawHistoryData} />
+
+              {/* TensorFlow.js Neural Network Forecast */}
+              <TfjsPredictor historyData={stats.rawHistoryData} />
 
               <div className="flex justify-center pt-6">
                 <Badge
