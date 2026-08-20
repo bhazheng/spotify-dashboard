@@ -390,7 +390,7 @@ export default function VaultPage() {
                         <span className="w-16 text-right shrink-0">Plays</span>
                       </div>
                       {stats.topTracks.slice(0, 100).map((track, idx) => (
-                        <div key={track.name} className="flex items-center gap-3 py-2.5 px-2 border-b border-border/10 liquid-glass-row group hover:text-accent">
+                        <div key={`${track.name}::${track.artist}`} className="flex items-center gap-3 py-2.5 px-2 border-b border-border/10 liquid-glass-row group hover:text-accent">
                           <span className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-accent shrink-0 hidden xs:inline-block">
                             {idx + 1}
                           </span>
