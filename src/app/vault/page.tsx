@@ -8,6 +8,7 @@ import { SkipPredictor } from "@/components/skip-predictor";
 import { TfjsPredictor } from "@/components/tfjs-predictor";
 import { VaultEnrichmentEngine } from "@/components/vault-enrichment-engine";
 import { VaultEnrichedTracks } from "@/components/vault-enriched-tracks";
+import { ArtistDeepDive } from "@/components/artist-deep-dive";
 import { getVaultDB, getStatsByDateRange } from "@/lib/vault-db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -417,6 +418,15 @@ export default function VaultPage() {
 
               {/* Data Enrichment (Live API Merge) */}
               <VaultEnrichedTracks topTracks={stats.topTracks} />
+
+              {/* Artist Deep Dive Panel */}
+              {selectedArtistForChart && (
+                <ArtistDeepDive 
+                  artistName={selectedArtistForChart} 
+                  isDataInDatabase={stats.isDataInDatabase} 
+                  dateRange={dateRange} 
+                />
+              )}
 
               {/* ML Time Series Chart */}
               {selectedArtistForChart && (

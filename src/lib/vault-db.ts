@@ -302,6 +302,7 @@ export async function getAllValidPlaysFromDB() {
 }
 
 export * from './vault-db-queries';
+export * from './vault-db-artist-dive';
 
 /**
  * Clears the vault databases
