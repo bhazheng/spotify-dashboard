@@ -1,10 +1,13 @@
 "use client";
 
 import React from "react";
-import { Search, Disc3, Heart, Sparkles, Compass, ListMusic } from "lucide-react";
+import { Search, Disc3, Heart, Sparkles, Compass, ListMusic, Database } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useRouter } from "next/navigation";
 
 export function SectionDock() {
+  const router = useRouter();
+  
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
@@ -39,6 +42,22 @@ export function SectionDock() {
           </Tooltip>
         );
       })}
+      
+      {/* Separator */}
+      <div className="h-px bg-white/10 w-6 mx-auto my-1" />
+
+      {/* Vault Link */}
+      <Tooltip>
+        <TooltipTrigger
+          onClick={() => router.push('/vault')}
+          className="h-8 w-8 rounded-xl flex items-center justify-center text-muted-foreground hover:text-[#fabd2f] hover:bg-[#fabd2f]/10 transition-all hover:scale-110 active:scale-95"
+        >
+          <Database className="h-4 w-4" />
+        </TooltipTrigger>
+        <TooltipContent side="left" className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
+          Local Data Vault
+        </TooltipContent>
+      </Tooltip>
     </div>
   );
 }
