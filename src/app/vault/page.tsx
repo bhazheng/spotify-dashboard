@@ -419,30 +419,19 @@ export default function VaultPage() {
               {/* Data Enrichment (Live API Merge) */}
               <VaultEnrichedTracks topTracks={stats.topTracks} />
 
-              {/* Artist Deep Dive Panel */}
-              {selectedArtistForChart && (
-                <ArtistDeepDive 
-                  artistName={selectedArtistForChart} 
-                  isDataInDatabase={stats.isDataInDatabase} 
-                  dateRange={dateRange} 
-                />
-              )}
-
-              {/* ML Time Series Chart */}
-              {selectedArtistForChart && (
-                <div className="pt-2">
-                  <ObsessionChart 
-                    artistName={selectedArtistForChart} 
-                    isDataInDatabase={stats.isDataInDatabase} 
-                  />
-                </div>
-              )}
-
               {/* The Skip Predictor (Behavioral ML) */}
               <SkipPredictor isDataInDatabase={stats.isDataInDatabase} />
 
               {/* TensorFlow.js Neural Network Forecast */}
               <TfjsPredictor isDataInDatabase={stats.isDataInDatabase} />
+
+              {/* Artist Deep Dive Panel (Modal) */}
+              <ArtistDeepDive 
+                artistName={selectedArtistForChart} 
+                isDataInDatabase={stats.isDataInDatabase} 
+                dateRange={dateRange}
+                onClose={() => setSelectedArtistForChart(null)}
+              />
 
               <div className="flex justify-center pt-6">
                 <Badge
