@@ -3,7 +3,7 @@
 import React, { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import JSZip from "jszip";
-import { Upload, FileArchive, Loader2, Database, AlertCircle } from "lucide-react";
+import { Upload, FileArchive, Loader2, Database, AlertCircle, Info, ExternalLink } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -153,7 +153,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="p-0 pt-4">
+      <CardContent className="p-0 pt-4 space-y-4">
         <AnimatePresence mode="wait">
           {error && (
             <motion.div
@@ -204,6 +204,29 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
             </div>
           )}
         </AnimatePresence>
+
+        {/* Tutorial: How to get data */}
+        {!isProcessing && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="p-4 sm:p-5 rounded-lg border border-white/10 bg-black/10 flex flex-col gap-3"
+          >
+            <h4 className="text-xs font-mono font-bold text-foreground flex items-center gap-1.5">
+              <Info className="h-3.5 w-3.5 text-secondary" />
+              How to get your Spotify Data (ZIP)
+            </h4>
+            <ol className="list-decimal list-inside text-[10px] sm:text-[11px] font-mono text-muted-foreground space-y-1.5 ml-1 marker:text-secondary/70">
+              <li>
+                Go to your <a href="https://www.spotify.com/id-id/account/privacy/" target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-0.5">Spotify Account Privacy <ExternalLink className="h-2.5 w-2.5" /></a> settings.
+              </li>
+              <li>Scroll down to <strong>"Download your data"</strong> section.</li>
+              <li>Select <strong>"Extended streaming history"</strong> (do not choose Account data) and click "Request Data".</li>
+              <li>Check your email inbox and click "Confirm" to verify the request.</li>
+              <li>Wait for Spotify to process it (usually takes a few days). They will email you a link to download the <code>.zip</code> file.</li>
+            </ol>
+          </motion.div>
+        )}
       </CardContent>
     </Card>
   );
