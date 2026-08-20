@@ -301,6 +301,8 @@ export async function getAllValidPlaysFromDB() {
   return allPlays;
 }
 
+export * from './vault-db-queries';
+
 /**
  * Clears the vault databases
  */

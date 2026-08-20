@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Navbar } from "@/components/navbar";
 import { VaultUploader, VaultStats } from "@/components/vault-uploader";
 import { ObsessionChart } from "@/components/obsession-chart";
@@ -8,9 +8,10 @@ import { SkipPredictor } from "@/components/skip-predictor";
 import { TfjsPredictor } from "@/components/tfjs-predictor";
 import { VaultEnrichmentEngine } from "@/components/vault-enrichment-engine";
 import { VaultEnrichedTracks } from "@/components/vault-enriched-tracks";
+import { getVaultDB, getStatsByDateRange } from "@/lib/vault-db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Clock, CalendarDays, Disc3, User } from "lucide-react";
+import { Trophy, Clock, CalendarDays, Disc3, User, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 function formatDuration(ms: number) {
@@ -22,6 +23,81 @@ function formatDuration(ms: number) {
 export default function VaultPage() {
   const [stats, setStats] = useState<VaultStats | null>(null);
   const [selectedArtistForChart, setSelectedArtistForChart] = useState<string | null>(null);
+  
+  // Date Range State
+  const [dateRange, setDateRange] = useState<{ start: number, end: number } | null>(null);
+  const [availableYears, setAvailableYears] = useState<number[]>([]);
+  const [isQuerying, setIsQuerying] = useState(false);
+
+  // Check if we already have data in IndexedDB on mount
+  useEffect(() => {
+    let isMounted = true;
+    const checkExistingData = async () => {
+      try {
+        const db = await getVaultDB();
+        const tx = db.transaction('plays', 'readonly');
+        const store = tx.objectStore('plays');
+        const count = await store.count();
+        
+        if (count > 0) {
+          // Find min and max dates
+          const index = store.index('by-timestamp');
+          let minCursor = await index.openCursor(null, 'next');
+          let maxCursor = await index.openCursor(null, 'prev');
+          
+          if (minCursor && maxCursor) {
+            const minTime = minCursor.value.timestamp;
+            const maxTime = maxCursor.value.timestamp;
+            
+            const minYear = new Date(minTime).getFullYear();
+            const maxYear = new Date(maxTime).getFullYear();
+            
+            const years = [];
+            for (let y = minYear; y <= maxYear; y++) years.push(y);
+            
+            if (isMounted) {
+              setAvailableYears(years);
+              // By default, show "All Time"
+              setDateRange({ start: minTime, end: maxTime });
+            }
+          }
+        }
+      } catch (e) {
+        console.error("Error checking DB:", e);
+      }
+    };
+    checkExistingData();
+    return () => { isMounted = false; };
+  }, []);
+
+  // When dateRange changes, re-run the aggregation query
+  useEffect(() => {
+    if (!dateRange) return;
+    
+    let isMounted = true;
+    const runQuery = async () => {
+      setIsQuerying(true);
+      try {
+        const newStats = await getStatsByDateRange(dateRange.start, dateRange.end);
+        if (isMounted) {
+          setStats({
+            ...newStats,
+            isDataInDatabase: true
+          });
+          // Reset selected artist if they're no longer in top list
+          setSelectedArtistForChart(null);
+        }
+      } catch (err) {
+        console.error("Aggregation Error", err);
+      } finally {
+        if (isMounted) setIsQuerying(false);
+      }
+    };
+    
+    // Add small timeout so UI can render "loading" state
+    const timer = setTimeout(runQuery, 100);
+    return () => { isMounted = false; clearTimeout(timer); };
+  }, [dateRange]);
 
   // When stats load, default the chart to the #1 all-time artist
   React.useEffect(() => {
@@ -62,8 +138,57 @@ export default function VaultPage() {
               animate={{ opacity: 1, y: 0 }}
               className="space-y-6 sm:space-y-8"
             >
-              {/* Top Level Summary Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Data Range Filter Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-4 p-3 bg-black/10 border border-white/5 rounded-xl liquid-glass">
+                <div className="flex items-center gap-2">
+                  <CalendarDays className="h-4 w-4 text-primary" />
+                  <span className="text-xs font-mono font-bold">Time Window:</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge 
+                    variant={!dateRange || (availableYears.length > 0 && new Date(dateRange.end).getFullYear() - new Date(dateRange.start).getFullYear() > 5) ? "default" : "outline"}
+                    className={`cursor-pointer font-mono text-[10px] ${(!dateRange || (availableYears.length > 0 && new Date(dateRange.end).getFullYear() - new Date(dateRange.start).getFullYear() > 5)) ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border-white/10 hover:bg-white/5"}`}
+                    onClick={() => {
+                      if (availableYears.length > 0) {
+                        setDateRange({ 
+                          start: new Date(`${availableYears[0]}-01-01`).getTime(), 
+                          end: new Date(`${availableYears[availableYears.length - 1]}-12-31`).getTime() 
+                        });
+                      }
+                    }}
+                  >
+                    ALL TIME
+                  </Badge>
+                  {availableYears.map(year => {
+                    const isSelected = dateRange && new Date(dateRange.start).getFullYear() === year && new Date(dateRange.end).getFullYear() === year;
+                    return (
+                      <Badge 
+                        key={year}
+                        variant={isSelected ? "default" : "outline"}
+                        className={`cursor-pointer font-mono text-[10px] ${isSelected ? "bg-secondary text-secondary-foreground hover:bg-secondary/90" : "border-white/10 hover:bg-white/5"}`}
+                        onClick={() => {
+                          setDateRange({
+                            start: new Date(`${year}-01-01`).getTime(),
+                            end: new Date(`${year}-12-31T23:59:59.999Z`).getTime()
+                          });
+                        }}
+                      >
+                        {year}
+                      </Badge>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {isQuerying ? (
+                <div className="flex flex-col items-center justify-center p-20 gap-4">
+                  <Loader2 className="h-8 w-8 text-primary animate-spin" />
+                  <p className="text-xs font-mono text-muted-foreground animate-pulse">Running IndexedDB Aggregation Query...</p>
+                </div>
+              ) : (
+                <div className="space-y-6 sm:space-y-8">
+                  {/* Top Level Summary Cards */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <Card className="liquid-glass border-none">
                   <CardContent className="p-4 sm:p-5 flex flex-col gap-1">
                     <span className="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1.5">
@@ -221,15 +346,21 @@ export default function VaultPage() {
               <div className="flex justify-center pt-6">
                 <Badge
                   variant="outline"
-                  className="border-primary/40 bg-primary/10 text-primary cursor-pointer hover:bg-primary/20"
-                  onClick={() => {
+                  className="border-destructive/40 bg-destructive/10 text-destructive cursor-pointer hover:bg-destructive/20 px-4 py-2"
+                  onClick={async () => {
+                    const { clearVaultDB } = await import('@/lib/vault-db');
+                    await clearVaultDB();
                     setStats(null);
                     setSelectedArtistForChart(null);
+                    setDateRange(null);
+                    setAvailableYears([]);
                   }}
                 >
-                  Analyze another file
+                  Clear Database & Upload New ZIP
                 </Badge>
               </div>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
