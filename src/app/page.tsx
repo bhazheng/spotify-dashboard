@@ -3,6 +3,7 @@
 import React from "react";
 import { useSession, signIn } from "next-auth/react";
 import { Navbar } from "@/components/navbar";
+import { UserProfileCard } from "@/components/user-profile-card";
 import { TopArtists } from "@/components/top-artists";
 import { TopTracks } from "@/components/top-tracks";
 import { HistoryAndPlaylists } from "@/components/history-and-playlists";
@@ -54,47 +55,52 @@ export default function DashboardPage() {
               {/* Hero Overview Header */}
               <div
                 id="section-overview"
-                className="liquid-glass-card rounded-2xl p-4 sm:p-6 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="flex flex-col gap-4 sm:gap-6"
               >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs text-primary font-bold uppercase tracking-wider">
-                      Live Telemetry Deck
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className="border-primary/40 bg-primary/10 text-primary font-mono text-[9px] font-bold uppercase"
-                    >
-                      Audio OS
-                    </Badge>
+                <div className="liquid-glass-card rounded-2xl p-4 sm:p-6 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs text-primary font-bold uppercase tracking-wider">
+                        Live Telemetry Deck
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className="border-primary/40 bg-primary/10 text-primary font-mono text-[9px] font-bold uppercase"
+                      >
+                        Audio OS
+                      </Badge>
+                    </div>
+                    <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground font-mono">
+                      Spotify Listening Analytics
+                    </h1>
+                    <p className="text-xs sm:text-sm font-mono text-muted-foreground">
+                      Real-time top charts, sound spectrum distribution, and listening history.
+                    </p>
                   </div>
-                  <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground font-mono">
-                    Spotify Listening Analytics
-                  </h1>
-                  <p className="text-xs sm:text-sm font-mono text-muted-foreground">
-                    Real-time top charts, sound spectrum distribution, and listening history.
-                  </p>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <div className="liquid-glass-card rounded-xl px-3 py-2 border border-white/10 text-right">
-                    <span className="text-[9px] font-mono text-muted-foreground uppercase block">
-                      Audio Engine
-                    </span>
-                    <span className="text-xs font-mono font-bold text-primary flex items-center gap-1.5 justify-end">
-                      <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-                      Ready (30s)
-                    </span>
-                  </div>
-                  <div className="liquid-glass-card rounded-xl px-3 py-2 border border-white/10 text-right">
-                    <span className="text-[9px] font-mono text-muted-foreground uppercase block">
-                      Data Mode
-                    </span>
-                    <span className="text-xs font-mono font-bold text-foreground">
-                      Live PKCE
-                    </span>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="liquid-glass-card rounded-xl px-3 py-2 border border-white/10 text-right">
+                      <span className="text-[9px] font-mono text-muted-foreground uppercase block">
+                        Audio Engine
+                      </span>
+                      <span className="text-xs font-mono font-bold text-primary flex items-center gap-1.5 justify-end">
+                        <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+                        Ready (30s)
+                      </span>
+                    </div>
+                    <div className="liquid-glass-card rounded-xl px-3 py-2 border border-white/10 text-right">
+                      <span className="text-[9px] font-mono text-muted-foreground uppercase block">
+                        Data Mode
+                      </span>
+                      <span className="text-xs font-mono font-bold text-foreground">
+                        Live PKCE
+                      </span>
+                    </div>
                   </div>
                 </div>
+                
+                {/* Spotify Web API User Profile Data */}
+                <UserProfileCard user={currentUserProfile || null} />
               </div>
 
               {/* 1. Live Catalog Search Discovery (/v1/search) */}
