@@ -17,8 +17,10 @@ import {
   Menu,
   X,
   Radio,
+  Database,
 } from "lucide-react";
 import { signIn, signOut, useSession } from "next-auth/react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 
 interface NavbarProps {
@@ -82,6 +84,13 @@ export function Navbar({ user }: NavbarProps) {
             >
               Overview
             </button>
+            <Link
+              href="/vault"
+              className="px-2.5 py-1 text-xs font-mono text-muted-foreground hover:text-primary rounded-lg transition-colors flex items-center gap-1"
+            >
+              <Database className="h-3 w-3" />
+              Vault
+            </Link>
             <button
               onClick={() => scrollTo("section-search")}
               className="px-2.5 py-1 text-xs font-mono text-muted-foreground hover:text-foreground rounded-lg transition-colors flex items-center gap-1"
@@ -277,6 +286,13 @@ export function Navbar({ user }: NavbarProps) {
                     <Radio className="h-3.5 w-3.5 text-primary" />
                     Overview
                   </button>
+                  <Link
+                    href="/vault"
+                    className="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
+                  >
+                    <Database className="h-3.5 w-3.5 text-[#fabd2f]" />
+                    Vault
+                  </Link>
                   <button
                     onClick={() => scrollTo("section-search")}
                     className="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
