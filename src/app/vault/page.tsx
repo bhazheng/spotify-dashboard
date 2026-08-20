@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Navbar } from "@/components/navbar";
 import { VaultUploader, VaultStats } from "@/components/vault-uploader";
 import { ObsessionChart } from "@/components/obsession-chart";
+import { SkipPredictor } from "@/components/skip-predictor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, Clock, CalendarDays, Disc3, User } from "lucide-react";
@@ -201,6 +202,9 @@ export default function VaultPage() {
                   />
                 </div>
               )}
+
+              {/* The Skip Predictor (Behavioral ML) */}
+              <SkipPredictor historyData={stats.rawHistoryData} />
 
               <div className="flex justify-center pt-6">
                 <Badge
