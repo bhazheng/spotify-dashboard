@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Navbar } from "@/components/navbar";
 import { VaultUploader, VaultStats } from "@/components/vault-uploader";
+import { ObsessionChart } from "@/components/obsession-chart";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, Clock, CalendarDays, Disc3, User } from "lucide-react";
@@ -16,6 +17,14 @@ function formatDuration(ms: number) {
 
 export default function VaultPage() {
   const [stats, setStats] = useState<VaultStats | null>(null);
+  const [selectedArtistForChart, setSelectedArtistForChart] = useState<string | null>(null);
+
+  // When stats load, default the chart to the #1 all-time artist
+  React.useEffect(() => {
+    if (stats && stats.topArtists.length > 0 && !selectedArtistForChart) {
+      setSelectedArtistForChart(stats.topArtists[0].name);
+    }
+  }, [stats, selectedArtistForChart]);
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-primary/20 terminal-grid-bg relative">
@@ -118,8 +127,16 @@ export default function VaultPage() {
                         <span className="w-16 text-right shrink-0 hidden sm:inline-block">Hours</span>
                       </div>
                       {stats.topArtists.slice(0, 100).map((artist, idx) => (
-                        <div key={artist.name} className="flex items-center gap-3 py-2.5 px-2 border-b border-border/10 liquid-glass-row group hover:text-primary">
-                          <span className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-primary shrink-0 hidden xs:inline-block">
+                        <div 
+                          key={artist.name} 
+                          onClick={() => setSelectedArtistForChart(artist.name)}
+                          className={`flex items-center gap-3 py-2.5 px-2 border-b border-border/10 liquid-glass-row group cursor-pointer transition-colors ${
+                            selectedArtistForChart === artist.name ? "bg-primary/10 text-primary border-primary/20" : "hover:text-primary"
+                          }`}
+                        >
+                          <span className={`w-4 text-center font-mono text-xs shrink-0 hidden xs:inline-block ${
+                            selectedArtistForChart === artist.name ? "text-primary" : "text-muted-foreground group-hover:text-primary"
+                          }`}>
                             {idx + 1}
                           </span>
                           <span className="flex-1 min-w-0 font-mono text-xs sm:text-sm font-semibold truncate">
@@ -175,11 +192,24 @@ export default function VaultPage() {
                 </Card>
               </div>
 
+              {/* ML Time Series Chart */}
+              {selectedArtistForChart && (
+                <div className="pt-2">
+                  <ObsessionChart 
+                    artistName={selectedArtistForChart} 
+                    historyData={stats.rawHistoryData} 
+                  />
+                </div>
+              )}
+
               <div className="flex justify-center pt-6">
                 <Badge
                   variant="outline"
                   className="border-primary/40 bg-primary/10 text-primary cursor-pointer hover:bg-primary/20"
-                  onClick={() => setStats(null)}
+                  onClick={() => {
+                    setStats(null);
+                    setSelectedArtistForChart(null);
+                  }}
                 >
                   Analyze another file
                 </Badge>
