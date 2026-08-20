@@ -6,6 +6,7 @@ import { VaultUploader, VaultStats } from "@/components/vault-uploader";
 import { ObsessionChart } from "@/components/obsession-chart";
 import { SkipPredictor } from "@/components/skip-predictor";
 import { TfjsPredictor } from "@/components/tfjs-predictor";
+import { VaultEnrichedTracks } from "@/components/vault-enriched-tracks";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, Clock, CalendarDays, Disc3, User } from "lucide-react";
@@ -209,6 +210,9 @@ export default function VaultPage() {
 
               {/* TensorFlow.js Neural Network Forecast */}
               <TfjsPredictor historyData={stats.rawHistoryData} />
+
+              {/* Data Enrichment (Live API Merge) */}
+              <VaultEnrichedTracks topTracks={stats.topTracks} />
 
               <div className="flex justify-center pt-6">
                 <Badge

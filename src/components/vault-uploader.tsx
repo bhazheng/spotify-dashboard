@@ -13,7 +13,7 @@ export interface VaultStats {
   firstPlayDate: string;
   lastPlayDate: string;
   topArtists: Array<{ name: string; plays: number; ms: number }>;
-  topTracks: Array<{ name: string; artist: string; plays: number; ms: number }>;
+  topTracks: Array<{ name: string; artist: string; plays: number; ms: number; uri?: string }>;
   rawHistoryData: any[]; // We pass back the raw array for the obsession chart
 }
 
@@ -48,7 +48,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
       let maxDate = new Date("1970-01-01").getTime();
 
       const artistMap: Record<string, { plays: number; ms: number }> = {};
-      const trackMap: Record<string, { artist: string; plays: number; ms: number }> = {};
+      const trackMap: Record<string, { artist: string; plays: number; ms: number; uri?: string }> = {};
       
       const allValidPlays: any[] = []; // Store for the timeline chart
 
@@ -79,9 +79,13 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
           artistMap[artistName].plays++;
           artistMap[artistName].ms += item.ms_played;
 
-          if (!trackMap[trackKey]) trackMap[trackKey] = { artist: artistName, plays: 0, ms: 0 };
+          if (!trackMap[trackKey]) trackMap[trackKey] = { artist: artistName, plays: 0, ms: 0, uri: item.spotify_track_uri };
           trackMap[trackKey].plays++;
           trackMap[trackKey].ms += item.ms_played;
+          // Capture URI if it was missing initially (some records might not have it)
+          if (!trackMap[trackKey].uri && item.spotify_track_uri) {
+            trackMap[trackKey].uri = item.spotify_track_uri;
+          }
         });
       }
 
