@@ -11,8 +11,9 @@ import { VaultEnrichedTracks } from "@/components/vault-enriched-tracks";
 import { ArtistDeepDive } from "@/components/artist-deep-dive";
 import { getVaultDB, getStatsByDateRange } from "@/lib/vault-db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Clock, CalendarDays, Disc3, User, Loader2, Calendar } from "lucide-react";
+import { Trophy, Clock, CalendarDays, Disc3, User, Loader2, Calendar, Trash2 } from "lucide-react";
 import { format, parseISO, isValid } from "date-fns";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -146,13 +147,37 @@ export default function VaultPage() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 pb-24 sm:pb-28">
-        <div className="space-y-2">
-          <h1 className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-primary">
-            Lifetime Data Vault
-          </h1>
-          <p className="text-sm font-mono text-muted-foreground">
-            Analyze your complete Spotify history locally. No data leaves your browser.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-primary">
+              Lifetime Data Vault
+            </h1>
+            <p className="text-sm font-mono text-muted-foreground">
+              Analyze your complete Spotify history locally. No data leaves your browser.
+            </p>
+          </div>
+          
+          {/* Top Level Clear DB Button */}
+          {stats && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-destructive/40 bg-destructive/5 hover:bg-destructive/10 text-destructive font-mono text-[10px] sm:text-xs shrink-0 h-8 sm:h-9"
+              onClick={async () => {
+                if (window.confirm("Are you sure you want to delete all local history data from this browser?")) {
+                  const { clearVaultDB } = await import('@/lib/vault-db');
+                  await clearVaultDB();
+                  setStats(null);
+                  setSelectedArtistForChart(null);
+                  setDateRange(null);
+                  setAvailableYears([]);
+                }
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+              Wipe Local Database
+            </Button>
+          )}
         </div>
 
         <AnimatePresence mode="wait">
