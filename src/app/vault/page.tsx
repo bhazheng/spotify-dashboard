@@ -28,6 +28,9 @@ export default function VaultPage() {
   const [dateRange, setDateRange] = useState<{ start: number, end: number } | null>(null);
   const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [isQuerying, setIsQuerying] = useState(false);
+  
+  // Sort By State
+  const [sortBy, setSortBy] = useState<"plays" | "ms">("ms");
 
   // Check if we already have data in IndexedDB on mount
   useEffect(() => {
@@ -78,7 +81,7 @@ export default function VaultPage() {
     const runQuery = async () => {
       setIsQuerying(true);
       try {
-        const newStats = await getStatsByDateRange(dateRange.start, dateRange.end);
+        const newStats = await getStatsByDateRange(dateRange.start, dateRange.end, sortBy);
         if (isMounted) {
           setStats({
             ...newStats,
@@ -97,7 +100,7 @@ export default function VaultPage() {
     // Add small timeout so UI can render "loading" state
     const timer = setTimeout(runQuery, 100);
     return () => { isMounted = false; clearTimeout(timer); };
-  }, [dateRange]);
+  }, [dateRange, sortBy]);
 
   // When stats load, default the chart to the #1 all-time artist
   React.useEffect(() => {
@@ -139,44 +142,69 @@ export default function VaultPage() {
               className="space-y-6 sm:space-y-8"
             >
               {/* Data Range Filter Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-4 p-3 bg-black/10 border border-white/5 rounded-xl liquid-glass">
-                <div className="flex items-center gap-2">
-                  <CalendarDays className="h-4 w-4 text-primary" />
-                  <span className="text-xs font-mono font-bold">Time Window:</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge 
-                    variant={!dateRange || (availableYears.length > 0 && new Date(dateRange.end).getFullYear() - new Date(dateRange.start).getFullYear() > 5) ? "default" : "outline"}
-                    className={`cursor-pointer font-mono text-[10px] ${(!dateRange || (availableYears.length > 0 && new Date(dateRange.end).getFullYear() - new Date(dateRange.start).getFullYear() > 5)) ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border-white/10 hover:bg-white/5"}`}
-                    onClick={() => {
-                      if (availableYears.length > 0) {
-                        setDateRange({ 
-                          start: new Date(`${availableYears[0]}-01-01`).getTime(), 
-                          end: new Date(`${availableYears[availableYears.length - 1]}-12-31`).getTime() 
-                        });
-                      }
-                    }}
-                  >
-                    ALL TIME
-                  </Badge>
-                  {availableYears.map(year => {
-                    const isSelected = dateRange && new Date(dateRange.start).getFullYear() === year && new Date(dateRange.end).getFullYear() === year;
-                    return (
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-3 bg-black/10 border border-white/5 rounded-xl liquid-glass">
+                <div className="flex flex-col gap-3 w-full">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2 w-24">
+                      <CalendarDays className="h-4 w-4 text-primary" />
+                      <span className="text-xs font-mono font-bold">Window:</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 flex-1">
                       <Badge 
-                        key={year}
-                        variant={isSelected ? "default" : "outline"}
-                        className={`cursor-pointer font-mono text-[10px] ${isSelected ? "bg-secondary text-secondary-foreground hover:bg-secondary/90" : "border-white/10 hover:bg-white/5"}`}
+                        variant={!dateRange || (availableYears.length > 0 && new Date(dateRange.end).getFullYear() - new Date(dateRange.start).getFullYear() > 5) ? "default" : "outline"}
+                        className={`cursor-pointer font-mono text-[10px] ${(!dateRange || (availableYears.length > 0 && new Date(dateRange.end).getFullYear() - new Date(dateRange.start).getFullYear() > 5)) ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border-white/10 hover:bg-white/5"}`}
                         onClick={() => {
-                          setDateRange({
-                            start: new Date(`${year}-01-01`).getTime(),
-                            end: new Date(`${year}-12-31T23:59:59.999Z`).getTime()
-                          });
+                          if (availableYears.length > 0) {
+                            setDateRange({ 
+                              start: new Date(`${availableYears[0]}-01-01`).getTime(), 
+                              end: new Date(`${availableYears[availableYears.length - 1]}-12-31`).getTime() 
+                            });
+                          }
                         }}
                       >
-                        {year}
+                        ALL TIME
                       </Badge>
-                    );
-                  })}
+                      {availableYears.map(year => {
+                        const isSelected = dateRange && new Date(dateRange.start).getFullYear() === year && new Date(dateRange.end).getFullYear() === year;
+                        return (
+                          <Badge 
+                            key={year}
+                            variant={isSelected ? "default" : "outline"}
+                            className={`cursor-pointer font-mono text-[10px] ${isSelected ? "bg-secondary text-secondary-foreground hover:bg-secondary/90" : "border-white/10 hover:bg-white/5"}`}
+                            onClick={() => {
+                              setDateRange({
+                                start: new Date(`${year}-01-01`).getTime(),
+                                end: new Date(`${year}-12-31T23:59:59.999Z`).getTime()
+                              });
+                            }}
+                          >
+                            {year}
+                          </Badge>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2 w-24">
+                      <Disc3 className="h-4 w-4 text-accent" />
+                      <span className="text-xs font-mono font-bold">Sort By:</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 bg-black/20 p-1 rounded-lg border border-white/5">
+                      <button
+                        onClick={() => setSortBy("ms")}
+                        className={`px-3 py-1 text-[10px] font-mono rounded-md transition-colors ${sortBy === "ms" ? "bg-accent text-accent-foreground font-bold" : "text-muted-foreground hover:text-foreground"}`}
+                      >
+                        Time Listened (Minutes)
+                      </button>
+                      <button
+                        onClick={() => setSortBy("plays")}
+                        className={`px-3 py-1 text-[10px] font-mono rounded-md transition-colors ${sortBy === "plays" ? "bg-accent text-accent-foreground font-bold" : "text-muted-foreground hover:text-foreground"}`}
+                      >
+                        Play Count (Volume)
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 

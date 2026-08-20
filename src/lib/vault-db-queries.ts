@@ -5,7 +5,7 @@ import { getVaultDB } from "./vault-db";
  * This function performs aggregation (Top Artists, Top Tracks, Total Stats) 
  * over the specified time window efficiently using IndexedDB cursors.
  */
-export async function getStatsByDateRange(startTimestamp: number, endTimestamp: number) {
+export async function getStatsByDateRange(startTimestamp: number, endTimestamp: number, sortBy: "plays" | "ms" = "ms") {
   const db = await getVaultDB();
   const tx = db.transaction(['plays', 'tracks'], 'readonly');
   const playStore = tx.objectStore('plays');
@@ -73,13 +73,13 @@ export async function getStatsByDateRange(startTimestamp: number, endTimestamp: 
   // Sort and pick Top 100 Artists
   const topArtists = Array.from(artistMap.entries())
     .map(([name, stats]) => ({ name, ...stats }))
-    .sort((a, b) => b.ms - a.ms)
+    .sort((a, b) => sortBy === "plays" ? b.plays - a.plays : b.ms - a.ms)
     .slice(0, 100);
 
   // Sort and pick Top 100 Tracks
   const topTracks = Array.from(trackMap.entries())
     .map(([key, stats]) => ({ name: key.split("::")[0], ...stats }))
-    .sort((a, b) => b.ms - a.ms)
+    .sort((a, b) => sortBy === "plays" ? b.plays - a.plays : b.ms - a.ms)
     .slice(0, 100);
 
   return {
