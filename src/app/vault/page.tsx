@@ -11,7 +11,8 @@ import { VaultEnrichedTracks } from "@/components/vault-enriched-tracks";
 import { getVaultDB, getStatsByDateRange } from "@/lib/vault-db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Clock, CalendarDays, Disc3, User, Loader2 } from "lucide-react";
+import { Trophy, Clock, CalendarDays, Disc3, User, Loader2, Calendar } from "lucide-react";
+import { format, parseISO, isValid } from "date-fns";
 import { motion, AnimatePresence } from "motion/react";
 
 function formatDuration(ms: number) {
@@ -31,6 +32,10 @@ export default function VaultPage() {
   
   // Sort By State
   const [sortBy, setSortBy] = useState<"plays" | "ms">("ms");
+  
+  // Custom Date inputs
+  const [customStart, setCustomStart] = useState<string>("");
+  const [customEnd, setCustomEnd] = useState<string>("");
 
   // Check if we already have data in IndexedDB on mount
   useEffect(() => {
@@ -102,6 +107,22 @@ export default function VaultPage() {
     return () => { isMounted = false; clearTimeout(timer); };
   }, [dateRange, sortBy]);
 
+  // Apply custom date range
+  const handleApplyCustomDate = () => {
+    if (!customStart || !customEnd) return;
+    const start = parseISO(customStart);
+    const end = parseISO(customEnd);
+    
+    if (isValid(start) && isValid(end)) {
+      // Ensure end time is at the end of the selected day
+      const endTimestamp = new Date(end.setHours(23, 59, 59, 999)).getTime();
+      setDateRange({
+        start: start.getTime(),
+        end: endTimestamp
+      });
+    }
+  };
+
   // When stats load, default the chart to the #1 all-time artist
   React.useEffect(() => {
     if (stats && stats.topArtists.length > 0 && !selectedArtistForChart) {
@@ -142,12 +163,13 @@ export default function VaultPage() {
               className="space-y-6 sm:space-y-8"
             >
               {/* Data Range Filter Bar */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-3 bg-black/10 border border-white/5 rounded-xl liquid-glass">
-                <div className="flex flex-col gap-3 w-full">
+              <div className="flex flex-col gap-4 p-4 bg-black/10 border border-white/5 rounded-xl liquid-glass">
+                {/* Top Row: Quick Year Filters */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex items-center gap-2 w-24">
                       <CalendarDays className="h-4 w-4 text-primary" />
-                      <span className="text-xs font-mono font-bold">Window:</span>
+                      <span className="text-xs font-mono font-bold">Years:</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 flex-1">
                       <Badge 
@@ -160,6 +182,8 @@ export default function VaultPage() {
                               end: new Date(`${availableYears[availableYears.length - 1]}-12-31`).getTime() 
                             });
                           }
+                          setCustomStart("");
+                          setCustomEnd("");
                         }}
                       >
                         ALL TIME
@@ -176,6 +200,8 @@ export default function VaultPage() {
                                 start: new Date(`${year}-01-01`).getTime(),
                                 end: new Date(`${year}-12-31T23:59:59.999Z`).getTime()
                               });
+                              setCustomStart("");
+                              setCustomEnd("");
                             }}
                           >
                             {year}
@@ -185,26 +211,63 @@ export default function VaultPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-2 w-24">
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 sm:w-auto w-24">
                       <Disc3 className="h-4 w-4 text-accent" />
-                      <span className="text-xs font-mono font-bold">Sort By:</span>
+                      <span className="text-xs font-mono font-bold sm:hidden">Sort:</span>
                     </div>
                     <div className="flex items-center gap-1.5 bg-black/20 p-1 rounded-lg border border-white/5">
                       <button
                         onClick={() => setSortBy("ms")}
                         className={`px-3 py-1 text-[10px] font-mono rounded-md transition-colors ${sortBy === "ms" ? "bg-accent text-accent-foreground font-bold" : "text-muted-foreground hover:text-foreground"}`}
                       >
-                        Time Listened (Minutes)
+                        Time Listened
                       </button>
                       <button
                         onClick={() => setSortBy("plays")}
                         className={`px-3 py-1 text-[10px] font-mono rounded-md transition-colors ${sortBy === "plays" ? "bg-accent text-accent-foreground font-bold" : "text-muted-foreground hover:text-foreground"}`}
                       >
-                        Play Count (Volume)
+                        Play Count
                       </button>
                     </div>
                   </div>
+                </div>
+
+                {/* Bottom Row: Custom Date Picker */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-3 border-t border-white/5">
+                  <div className="flex items-center gap-2 w-24 shrink-0">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-xs font-mono font-bold text-muted-foreground">Custom:</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input 
+                      type="date" 
+                      className="bg-black/30 border border-white/10 rounded-md px-2 py-1 text-xs font-mono text-foreground focus:outline-none focus:border-primary/50"
+                      value={customStart}
+                      onChange={(e) => setCustomStart(e.target.value)}
+                    />
+                    <span className="text-xs font-mono text-muted-foreground">to</span>
+                    <input 
+                      type="date" 
+                      className="bg-black/30 border border-white/10 rounded-md px-2 py-1 text-xs font-mono text-foreground focus:outline-none focus:border-primary/50"
+                      value={customEnd}
+                      onChange={(e) => setCustomEnd(e.target.value)}
+                    />
+                    <button
+                      disabled={!customStart || !customEnd}
+                      onClick={handleApplyCustomDate}
+                      className="px-3 py-1 bg-white/5 hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed border border-white/10 rounded-md text-[10px] font-mono font-bold transition-colors ml-1"
+                    >
+                      Apply Range
+                    </button>
+                  </div>
+                  
+                  {/* Current Active Range Label */}
+                  {dateRange && (
+                    <div className="text-[9px] font-mono text-muted-foreground ml-auto bg-black/20 px-2 py-1 rounded border border-white/5">
+                      Active: {format(dateRange.start, "MMM d, yyyy")} - {format(dateRange.end, "MMM d, yyyy")}
+                    </div>
+                  )}
                 </div>
               </div>
 
