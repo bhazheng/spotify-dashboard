@@ -48,7 +48,7 @@ export default function VaultPage() {
         const store = tx.objectStore('plays');
         const count = await store.count();
         
-        if (count > 0) {
+        if (count > 0 && isMounted) {
           // Find min and max dates
           const index = store.index('by-timestamp');
           let minCursor = await index.openCursor(null, 'next');
@@ -64,11 +64,21 @@ export default function VaultPage() {
             const years = [];
             for (let y = minYear; y <= maxYear; y++) years.push(y);
             
-            if (isMounted) {
-              setAvailableYears(years);
-              // By default, show "All Time"
-              setDateRange({ start: minTime, end: maxTime });
-            }
+            setAvailableYears(years);
+            
+            // Set stats to a loading state to bypass the Uploader screen immediately
+            setStats({
+              totalPlays: 0,
+              totalMsPlayed: 0,
+              firstPlayDate: new Date(minTime).toISOString(),
+              lastPlayDate: new Date(maxTime).toISOString(),
+              topArtists: [],
+              topTracks: [],
+              isDataInDatabase: true
+            } as any);
+
+            // This will trigger the second useEffect to run the actual aggregation
+            setDateRange({ start: minTime, end: maxTime });
           }
         }
       } catch (e) {
