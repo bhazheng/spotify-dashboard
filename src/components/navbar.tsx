@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -76,58 +76,22 @@ export function Navbar({ user }: NavbarProps) {
         </div>
 
         {/* Center: Desktop Navigation Quick Links (>= 1024px) */}
-        {isLoggedIn && (
-          <nav className="hidden lg:flex items-center gap-1 p-1 bg-white/5 border border-white/10 rounded-xl">
-            <button
-              onClick={() => scrollTo("section-overview")}
-              className="px-2.5 py-1 text-xs font-mono text-muted-foreground hover:text-foreground rounded-lg transition-colors"
-            >
-              Overview
-            </button>
-            <Link
-              href="/vault"
-              className="px-2.5 py-1 text-xs font-mono text-muted-foreground hover:text-primary rounded-lg transition-colors flex items-center gap-1"
-            >
-              <Database className="h-3 w-3" />
-              Vault
-            </Link>
-            <button
-              onClick={() => scrollTo("section-search")}
-              className="px-2.5 py-1 text-xs font-mono text-muted-foreground hover:text-foreground rounded-lg transition-colors flex items-center gap-1"
-            >
-              <Search className="h-3 w-3" />
-              Search
-            </button>
-            <button
-              onClick={() => scrollTo("section-genres")}
-              className="px-2.5 py-1 text-xs font-mono text-muted-foreground hover:text-accent rounded-lg transition-colors flex items-center gap-1"
-            >
-              <Tags className="h-3 w-3" />
-              Genres
-            </button>
-            <button
-              onClick={() => scrollTo("section-top-items")}
-              className="px-2.5 py-1 text-xs font-mono text-muted-foreground hover:text-primary rounded-lg transition-colors flex items-center gap-1"
-            >
-              <Disc3 className="h-3 w-3" />
-              Charts
-            </button>
-            <button
-              onClick={() => scrollTo("section-library")}
-              className="px-2.5 py-1 text-xs font-mono text-muted-foreground hover:text-destructive rounded-lg transition-colors flex items-center gap-1"
-            >
-              <Heart className="h-3 w-3" />
-              Library
-            </button>
-            <button
-              onClick={() => scrollTo("section-playlists")}
-              className="px-2.5 py-1 text-xs font-mono text-muted-foreground hover:text-secondary rounded-lg transition-colors flex items-center gap-1"
-            >
-              <ListMusic className="h-3 w-3" />
-              Playlists
-            </button>
-          </nav>
-        )}
+        <nav className="hidden lg:flex items-center gap-1 p-1 bg-white/5 border border-white/10 rounded-xl">
+          <Link
+            href="/"
+            className="px-3 py-1.5 text-xs font-mono text-muted-foreground hover:text-primary rounded-lg transition-colors flex items-center gap-1.5"
+          >
+            <Radio className="h-3.5 w-3.5" />
+            Live API Dashboard
+          </Link>
+          <Link
+            href="/vault"
+            className="px-3 py-1.5 text-xs font-mono text-muted-foreground hover:text-[#fabd2f] rounded-lg transition-colors flex items-center gap-1.5"
+          >
+            <Database className="h-3.5 w-3.5" />
+            Offline Data Vault
+          </Link>
+        </nav>
 
         {/* Right: Desktop Controls (>= 640px) */}
         <div className="hidden sm:flex items-center gap-2.5 shrink-0">
@@ -143,7 +107,7 @@ export function Navbar({ user }: NavbarProps) {
                   </Badge>
                 </div>
                 <p className="text-[10px] text-muted-foreground font-mono truncate">
-                  {product} • {country}
+                  {product} â€¢ {country}
                 </p>
               </div>
 
@@ -241,7 +205,7 @@ export function Navbar({ user }: NavbarProps) {
                       </Badge>
                     </div>
                     <p className="text-[10px] text-muted-foreground font-mono truncate mt-0.5">
-                      Tier: {product} • Country: {country}
+                      Tier: {product} â€¢ Country: {country}
                     </p>
                   </div>
                 </div>
@@ -273,64 +237,27 @@ export function Navbar({ user }: NavbarProps) {
             )}
 
             {/* Quick Section Jump Links */}
-            {isLoggedIn && (
-              <div className="space-y-1 pt-1">
-                <span className="text-[9px] font-mono uppercase tracking-wider text-muted-foreground font-bold px-1 block mb-1">
-                  Dashboard Sections
-                </span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    onClick={() => scrollTo("section-overview")}
-                    className="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
-                  >
-                    <Radio className="h-3.5 w-3.5 text-primary" />
-                    Overview
-                  </button>
-                  <Link
-                    href="/vault"
-                    className="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
-                  >
-                    <Database className="h-3.5 w-3.5 text-[#fabd2f]" />
-                    Vault
-                  </Link>
-                  <button
-                    onClick={() => scrollTo("section-search")}
-                    className="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
-                  >
-                    <Search className="h-3.5 w-3.5 text-accent" />
-                    Catalog Search
-                  </button>
-                  <button
-                    onClick={() => scrollTo("section-genres")}
-                    className="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
-                  >
-                    <Tags className="h-3.5 w-3.5 text-secondary" />
-                    Sound Spectrum
-                  </button>
-                  <button
-                    onClick={() => scrollTo("section-top-items")}
-                    className="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
-                  >
-                    <Disc3 className="h-3.5 w-3.5 text-primary" />
-                    Top Charts
-                  </button>
-                  <button
-                    onClick={() => scrollTo("section-library")}
-                    className="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
-                  >
-                    <Heart className="h-3.5 w-3.5 text-destructive" />
-                    Liked Songs
-                  </button>
-                  <button
-                    onClick={() => scrollTo("section-playlists")}
-                    className="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
-                  >
-                    <ListMusic className="h-3.5 w-3.5 text-[#fabd2f]" />
-                    Playlists
-                  </button>
-                </div>
+            <div className="space-y-1 pt-1">
+              <span className="text-[9px] font-mono uppercase tracking-wider text-muted-foreground font-bold px-1 block mb-1">
+                App Navigation
+              </span>
+              <div className="grid grid-cols-1 gap-1.5">
+                <Link
+                  href="/"
+                  className="flex items-center gap-3 p-3 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
+                >
+                  <Radio className="h-4 w-4 text-primary" />
+                  Live API Dashboard
+                </Link>
+                <Link
+                  href="/vault"
+                  className="flex items-center gap-3 p-3 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
+                >
+                  <Database className="h-4 w-4 text-[#fabd2f]" />
+                  Offline Data Vault
+                </Link>
               </div>
-            )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
