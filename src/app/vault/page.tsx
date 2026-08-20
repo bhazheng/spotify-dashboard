@@ -6,6 +6,7 @@ import { VaultUploader, VaultStats } from "@/components/vault-uploader";
 import { ObsessionChart } from "@/components/obsession-chart";
 import { SkipPredictor } from "@/components/skip-predictor";
 import { TfjsPredictor } from "@/components/tfjs-predictor";
+import { VaultEnrichmentEngine } from "@/components/vault-enrichment-engine";
 import { VaultEnrichedTracks } from "@/components/vault-enriched-tracks";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -195,24 +196,27 @@ export default function VaultPage() {
                 </Card>
               </div>
 
+              {/* Background Enrichment Engine */}
+              <VaultEnrichmentEngine />
+
+              {/* Data Enrichment (Live API Merge) */}
+              <VaultEnrichedTracks topTracks={stats.topTracks} />
+
               {/* ML Time Series Chart */}
               {selectedArtistForChart && (
                 <div className="pt-2">
                   <ObsessionChart 
                     artistName={selectedArtistForChart} 
-                    historyData={stats.rawHistoryData} 
+                    isDataInDatabase={stats.isDataInDatabase} 
                   />
                 </div>
               )}
 
               {/* The Skip Predictor (Behavioral ML) */}
-              <SkipPredictor historyData={stats.rawHistoryData} />
+              <SkipPredictor isDataInDatabase={stats.isDataInDatabase} />
 
               {/* TensorFlow.js Neural Network Forecast */}
-              <TfjsPredictor historyData={stats.rawHistoryData} />
-
-              {/* Data Enrichment (Live API Merge) */}
-              <VaultEnrichedTracks topTracks={stats.topTracks} />
+              <TfjsPredictor isDataInDatabase={stats.isDataInDatabase} />
 
               <div className="flex justify-center pt-6">
                 <Badge

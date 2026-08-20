@@ -4,11 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Brain, Cpu, TrendingUp } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 
+import { getVaultDB, getAllValidPlaysFromDB } from "@/lib/vault-db";
+
 interface TfjsPredictorProps {
-  historyData: any[];
+  isDataInDatabase: boolean;
 }
 
-export function TfjsPredictor({ historyData }: TfjsPredictorProps) {
+export function TfjsPredictor({ isDataInDatabase }: TfjsPredictorProps) {
   const [isTraining, setIsTraining] = useState(false);
   const [epochsRun, setEpochsRun] = useState(0);
   const [currentLoss, setCurrentLoss] = useState<number | null>(null);
@@ -18,15 +20,17 @@ export function TfjsPredictor({ historyData }: TfjsPredictorProps) {
   const chartRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!historyData || historyData.length === 0) return;
+    if (!isDataInDatabase) return;
 
-    // We only want to run the heavy training once per data upload
     let isMounted = true;
     
     const trainAndPredict = async () => {
       setIsTraining(true);
       setEpochsRun(0);
       
+      // Fetch history data efficiently from IndexedDB
+      const historyData = await getAllValidPlaysFromDB();
+
       // 1. Data Preparation (Aggregating plays per month)
       const monthlyCounts: Record<string, number> = {};
       
@@ -150,9 +154,9 @@ export function TfjsPredictor({ historyData }: TfjsPredictorProps) {
     return () => {
       isMounted = false;
     };
-  }, [historyData]);
+  }, [isDataInDatabase]);
 
-  if (!historyData || historyData.length === 0) return null;
+  if (!isDataInDatabase) return null;
 
   return (
     <Card className="liquid-glass border-none overflow-hidden mt-6">

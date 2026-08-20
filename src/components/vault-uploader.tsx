@@ -7,6 +7,8 @@ import { Upload, FileArchive, Loader2, Database, AlertCircle } from "lucide-reac
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { motion, AnimatePresence } from "motion/react";
 
+import { getVaultDB, ingestHistoryChunk, clearVaultDB } from "@/lib/vault-db";
+
 export interface VaultStats {
   totalPlays: number;
   totalMsPlayed: number;
@@ -14,7 +16,7 @@ export interface VaultStats {
   lastPlayDate: string;
   topArtists: Array<{ name: string; plays: number; ms: number }>;
   topTracks: Array<{ name: string; artist: string; plays: number; ms: number; uri?: string }>;
-  rawHistoryData: any[]; // We pass back the raw array for the obsession chart
+  isDataInDatabase: boolean;
 }
 
 export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultStats) => void }) {
@@ -42,6 +44,9 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
 
       setProgressText(`Found ${historyFiles.length} history chunks. Parsing data...`);
 
+      setProgressText("Clearing old vault database...");
+      await clearVaultDB();
+
       let totalPlays = 0;
       let totalMsPlayed = 0;
       let minDate = new Date("2099-01-01").getTime();
@@ -49,20 +54,20 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
 
       const artistMap: Record<string, { plays: number; ms: number }> = {};
       const trackMap: Record<string, { artist: string; plays: number; ms: number; uri?: string }> = {};
-      
-      const allValidPlays: any[] = []; // Store for the timeline chart
 
       for (let i = 0; i < historyFiles.length; i++) {
-        setProgressText(`Parsing chunk ${i + 1} of ${historyFiles.length}...`);
+        setProgressText(`Parsing and saving chunk ${i + 1} of ${historyFiles.length} to IndexedDB...`);
         const jsonString = await historyFiles[i].async("string");
         const chunkData = JSON.parse(jsonString);
 
+        // Save chunk securely to local IndexedDB (sharding)
+        await ingestHistoryChunk(chunkData);
+
+        // Calculate top-level stats for the UI
         chunkData.forEach((item: any) => {
           if (!item.ts || !item.master_metadata_album_artist_name || !item.master_metadata_track_name) return;
           // Filter minimum 30 seconds play to count as a "real" play
           if (item.ms_played < 30000) return;
-          
-          allValidPlays.push(item);
 
           totalPlays++;
           totalMsPlayed += item.ms_played;
@@ -108,7 +113,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
         lastPlayDate: maxDate === new Date("1970-01-01").getTime() ? "Unknown" : new Date(maxDate).toISOString(),
         topArtists,
         topTracks,
-        rawHistoryData: allValidPlays,
+        isDataInDatabase: true, // Signal to other components to read from IDB
       };
 
       setIsProcessing(false);

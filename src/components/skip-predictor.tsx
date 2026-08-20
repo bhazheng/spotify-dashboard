@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BrainCircuit, PlayCircle, SkipForward } from "lucide-react";
 import {
@@ -14,90 +14,101 @@ import {
 } from "recharts";
 import { Button } from "@/components/ui/button";
 
+import { getVaultDB, getAllValidPlaysFromDB } from "@/lib/vault-db";
+
 interface SkipPredictorProps {
-  historyData: any[];
+  isDataInDatabase: boolean;
 }
 
-export function SkipPredictor({ historyData }: SkipPredictorProps) {
+export function SkipPredictor({ isDataInDatabase }: SkipPredictorProps) {
   const [minPlaysThreshold, setMinPlaysThreshold] = useState(20);
+  const [analysisData, setAnalysisData] = useState<any>(null);
 
   // Analyze the skip patterns
-  const analysisData = useMemo(() => {
-    if (!historyData || historyData.length === 0) return null;
+  useEffect(() => {
+    if (!isDataInDatabase) return;
 
-    // Map: ArtistName -> { total: number, skipped: number }
-    const artistStats: Record<string, { total: number; skipped: number }> = {};
-    // Map: Hour (0-23) -> { total: number, skipped: number }
-    const hourStats: Record<number, { total: number; skipped: number }> = {};
+    let isMounted = true;
 
-    historyData.forEach((item) => {
-      // 1. Determine if it was a skip
-      // A skip is defined as reason_end === "fwdbtn" OR played less than 30 seconds
-      // Note: we might have filtered out <30s in the root parser, so we rely mainly on fwdbtn or short ms_played
-      const isSkip = item.reason_end === "fwdbtn" || item.ms_played < 30000;
+    const runAnalysis = async () => {
+      const historyData = await getAllValidPlaysFromDB();
+      if (!historyData || historyData.length === 0) return;
 
-      const artist = item.master_metadata_album_artist_name;
-      const date = new Date(item.ts);
-      const hour = date.getHours();
+      // Map: ArtistName -> { total: number, skipped: number }
+      const artistStats: Record<string, { total: number; skipped: number }> = {};
+      // Map: Hour (0-23) -> { total: number, skipped: number }
+      const hourStats: Record<number, { total: number; skipped: number }> = {};
 
-      // Artist tracking
-      if (artist) {
-        if (!artistStats[artist]) artistStats[artist] = { total: 0, skipped: 0 };
-        artistStats[artist].total++;
-        if (isSkip) artistStats[artist].skipped++;
-      }
+      historyData.forEach((item) => {
+        const isSkip = item.reason_end === "fwdbtn" || item.ms_played < 30000;
 
-      // Time tracking
-      if (!isNaN(hour)) {
-        if (!hourStats[hour]) hourStats[hour] = { total: 0, skipped: 0 };
-        hourStats[hour].total++;
-        if (isSkip) hourStats[hour].skipped++;
-      }
-    });
+        const artist = item.master_metadata_album_artist_name;
+        const date = new Date(item.ts);
+        const hour = date.getHours();
 
-    // Calculate Skip Percentages for Artists (Top 10 most skipped, min X plays)
-    const artistInsights = Object.entries(artistStats)
-      .filter(([_, stats]) => stats.total >= minPlaysThreshold)
-      .map(([name, stats]) => ({
-        name,
-        total: stats.total,
-        skipped: stats.skipped,
-        completed: stats.total - stats.skipped,
-        skipRate: (stats.skipped / stats.total) * 100,
-        completionRate: ((stats.total - stats.skipped) / stats.total) * 100,
-      }))
-      .sort((a, b) => b.skipRate - a.skipRate)
-      .slice(0, 10); // Top 10 most likely to be skipped
+        if (artist) {
+          if (!artistStats[artist]) artistStats[artist] = { total: 0, skipped: 0 };
+          artistStats[artist].total++;
+          if (isSkip) artistStats[artist].skipped++;
+        }
 
-    const mostCompletedArtists = Object.entries(artistStats)
-      .filter(([_, stats]) => stats.total >= minPlaysThreshold)
-      .map(([name, stats]) => ({
-        name,
-        total: stats.total,
-        skipped: stats.skipped,
-        completed: stats.total - stats.skipped,
-        skipRate: (stats.skipped / stats.total) * 100,
-        completionRate: ((stats.total - stats.skipped) / stats.total) * 100,
-      }))
-      .sort((a, b) => b.completionRate - a.completionRate)
-      .slice(0, 5); // Top 5 never skipped
+        if (!isNaN(hour)) {
+          if (!hourStats[hour]) hourStats[hour] = { total: 0, skipped: 0 };
+          hourStats[hour].total++;
+          if (isSkip) hourStats[hour].skipped++;
+        }
+      });
 
-    // Calculate Skip Percentages by Hour
-    const timeInsights = Object.entries(hourStats)
-      .map(([hourStr, stats]) => {
-        const hour = parseInt(hourStr, 10);
-        const ampm = hour >= 12 ? 'PM' : 'AM';
-        const displayHour = hour % 12 || 12;
-        return {
-          hour,
-          label: `${displayHour} ${ampm}`,
+      const artistInsights = Object.entries(artistStats)
+        .filter(([_, stats]) => stats.total >= minPlaysThreshold)
+        .map(([name, stats]) => ({
+          name,
+          total: stats.total,
+          skipped: stats.skipped,
+          completed: stats.total - stats.skipped,
           skipRate: (stats.skipped / stats.total) * 100,
-        };
-      })
-      .sort((a, b) => a.hour - b.hour);
+          completionRate: ((stats.total - stats.skipped) / stats.total) * 100,
+        }))
+        .sort((a, b) => b.skipRate - a.skipRate)
+        .slice(0, 10);
 
-    return { artistInsights, mostCompletedArtists, timeInsights };
-  }, [historyData, minPlaysThreshold]);
+      const mostCompletedArtists = Object.entries(artistStats)
+        .filter(([_, stats]) => stats.total >= minPlaysThreshold)
+        .map(([name, stats]) => ({
+          name,
+          total: stats.total,
+          skipped: stats.skipped,
+          completed: stats.total - stats.skipped,
+          skipRate: (stats.skipped / stats.total) * 100,
+          completionRate: ((stats.total - stats.skipped) / stats.total) * 100,
+        }))
+        .sort((a, b) => b.completionRate - a.completionRate)
+        .slice(0, 5);
+
+      const timeInsights = Object.entries(hourStats)
+        .map(([hourStr, stats]) => {
+          const hour = parseInt(hourStr, 10);
+          const ampm = hour >= 12 ? 'PM' : 'AM';
+          const displayHour = hour % 12 || 12;
+          return {
+            hour,
+            label: `${displayHour} ${ampm}`,
+            skipRate: (stats.skipped / stats.total) * 100,
+          };
+        })
+        .sort((a, b) => a.hour - b.hour);
+
+      if (isMounted) {
+        setAnalysisData({ artistInsights, mostCompletedArtists, timeInsights });
+      }
+    };
+
+    runAnalysis();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isDataInDatabase, minPlaysThreshold]);
 
   if (!analysisData || analysisData.artistInsights.length === 0) return null;
 

@@ -153,6 +153,39 @@ export async function updateEnrichedTracks(apiTracks: any[]) {
 }
 
 /**
+ * Retrieves all play history records from the database efficiently.
+ * This replaces passing the massive array around in RAM.
+ */
+export async function getAllValidPlaysFromDB() {
+  const db = await getVaultDB();
+  const tx = db.transaction(['plays', 'tracks'], 'readonly');
+  const playStore = tx.objectStore('plays');
+  const trackStore = tx.objectStore('tracks');
+  
+  const allPlays = [];
+  let cursor = await playStore.openCursor();
+  
+  while (cursor) {
+    const play = cursor.value;
+    const track = await trackStore.get(play.trackUri);
+    
+    if (track) {
+      allPlays.push({
+        ts: new Date(play.timestamp).toISOString(),
+        ms_played: play.msPlayed,
+        master_metadata_album_artist_name: track.artist,
+        master_metadata_track_name: track.name,
+        reason_end: play.reasonEnd,
+        platform: play.platform
+      });
+    }
+    cursor = await cursor.continue();
+  }
+  
+  return allPlays;
+}
+
+/**
  * Clears the vault databases
  */
 export async function clearVaultDB() {

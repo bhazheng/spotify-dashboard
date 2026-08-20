@@ -1,54 +1,70 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Activity } from "lucide-react";
+import { getAllValidPlaysFromDB } from "@/lib/vault-db";
 
 interface ObsessionChartProps {
   artistName: string;
-  historyData: any[]; // The raw chunk data combined
+  isDataInDatabase: boolean;
 }
 
-export function ObsessionChart({ artistName, historyData }: ObsessionChartProps) {
+export function ObsessionChart({ artistName, isDataInDatabase }: ObsessionChartProps) {
+  const [chartData, setChartData] = useState<any[]>([]);
+
   // Aggregate data by month-year
-  const chartData = useMemo(() => {
-    if (!historyData || historyData.length === 0) return [];
+  useEffect(() => {
+    if (!isDataInDatabase || !artistName) return;
 
-    const monthlyCounts: Record<string, number> = {};
+    let isMounted = true;
 
-    historyData.forEach((item) => {
-      if (item.master_metadata_album_artist_name !== artistName) return;
-      if (item.ms_played < 30000) return; // Ignore skips
+    const processData = async () => {
+      const historyData = await getAllValidPlaysFromDB();
+      if (!historyData || historyData.length === 0) return;
 
-      // Extract "YYYY-MM"
-      const date = new Date(item.ts);
-      if (isNaN(date.getTime())) return;
+      const monthlyCounts: Record<string, number> = {};
 
-      const yearMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-      
-      if (!monthlyCounts[yearMonth]) {
-        monthlyCounts[yearMonth] = 0;
-      }
-      monthlyCounts[yearMonth]++;
-    });
+      historyData.forEach((item) => {
+        if (item.master_metadata_album_artist_name !== artistName) return;
+        if (item.ms_played < 30000) return; // Ignore skips
 
-    // Convert to sorted array
-    const sorted = Object.keys(monthlyCounts)
-      .sort()
-      .map((key) => {
-        // Format to something like "Jan '24" for the X Axis
-        const [yyyy, mm] = key.split("-");
-        const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        const label = `${monthNames[parseInt(mm, 10) - 1]} '${yyyy.substring(2)}`;
+        // Extract "YYYY-MM"
+        const date = new Date(item.ts);
+        if (isNaN(date.getTime())) return;
+
+        const yearMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
         
-        return {
-          rawDate: key,
-          dateLabel: label,
-          plays: monthlyCounts[key],
-        };
+        if (!monthlyCounts[yearMonth]) {
+          monthlyCounts[yearMonth] = 0;
+        }
+        monthlyCounts[yearMonth]++;
       });
 
-    return sorted;
-  }, [historyData, artistName]);
+      // Convert to sorted array
+      const sorted = Object.keys(monthlyCounts)
+        .sort()
+        .map((key) => {
+          // Format to something like "Jan '24" for the X Axis
+          const [yyyy, mm] = key.split("-");
+          const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+          const label = `${monthNames[parseInt(mm, 10) - 1]} '${yyyy.substring(2)}`;
+          
+          return {
+            rawDate: key,
+            dateLabel: label,
+            plays: monthlyCounts[key],
+          };
+        });
+
+      if (isMounted) setChartData(sorted);
+    };
+
+    processData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isDataInDatabase, artistName]);
 
   if (chartData.length === 0) return null;
 
