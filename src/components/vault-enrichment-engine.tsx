@@ -1,155 +1,96 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Database, DownloadCloud, Loader2, Sparkles, CheckCircle2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { getTracksForEnrichment, updateEnrichedTracks, getVaultDB } from "@/lib/vault-db";
-import { spotifyFetch } from "@/lib/spotify";
 
+/**
+ * Pure Headless Background Enrichment Worker.
+ * Automatically runs silently in the background when a user is signed in,
+ * batch-syncing missing album covers and audio previews in chunks of 50
+ * without rendering any UI card or blocking the user experience.
+ */
 export function VaultEnrichmentEngine() {
   const { data: session } = useSession();
-  const [isEnriching, setIsEnriching] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [stats, setStats] = useState({ pending: 0, completed: 0, total: 0 });
-
-  // Check how many tracks need enrichment
-  const checkEnrichmentStatus = useCallback(async () => {
-    try {
-      const db = await getVaultDB();
-      const tx = db.transaction('tracks', 'readonly');
-      
-      // We have to count them
-      let pendingCount = 0;
-      let completedCount = 0;
-      
-      let cursor = await tx.store.openCursor();
-      while (cursor) {
-        if (cursor.value.needsEnrichment === 1) pendingCount++;
-        else if (cursor.value.id.startsWith('spotify:track:')) completedCount++;
-        cursor = await cursor.continue();
-      }
-      
-      setStats({
-        pending: pendingCount,
-        completed: completedCount,
-        total: pendingCount + completedCount
-      });
-      
-      if (pendingCount + completedCount > 0) {
-        setProgress((completedCount / (pendingCount + completedCount)) * 100);
-      }
-    } catch (err) {
-      console.error("Error checking enrichment status", err);
-    }
-  }, []);
+  const isEnrichingRef = useRef(false);
 
   useEffect(() => {
-    // Initial check
-    checkEnrichmentStatus();
-  }, [checkEnrichmentStatus]);
+    if (!session?.user) return;
 
-  const startEnrichmentBatch = async () => {
-    if (!session?.accessToken || isEnriching || stats.pending === 0) return;
-    
-    setIsEnriching(true);
+    let isMounted = true;
 
-    try {
-      // Loop until all pending are processed or we hit an error/limit
-      let currentPending = stats.pending;
-      
-      while (currentPending > 0) {
-        // 1. Get a batch of 50 (Spotify API max limit per request)
-        const batch = await getTracksForEnrichment(50);
-        if (batch.length === 0) break;
+    const runSilentBackgroundEnrichment = async () => {
+      if (isEnrichingRef.current) return;
+      isEnrichingRef.current = true;
 
-        // 2. Extract IDs
-        const ids = batch.map(t => t.id.replace("spotify:track:", "")).join(",");
+      try {
+        // Small initial 3-second delay to let initial dashboard render finish smoothly
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        if (!isMounted) return;
 
-        // 3. Call Spotify API using standardized backoff & rate-limiting client
-        const data = await spotifyFetch<any>(`/tracks?ids=${ids}`, session.accessToken);
-        
-        // 4. Update IndexedDB
-        if (data?.tracks) {
-          await updateEnrichedTracks(data.tracks);
+        let hasMore = true;
+        let consecutiveErrors = 0;
+
+        while (hasMore && isMounted && consecutiveErrors < 3) {
+          // 1. Get next batch of 50 tracks needing enrichment from local DB
+          const batch = await getTracksForEnrichment(50);
+          if (batch.length === 0) {
+            hasMore = false;
+            break;
+          }
+
+          const trackIds = batch.map((t) => t.id);
+
+          // 2. Call backend server-side enrichment endpoint with auto-refreshed token
+          const res = await fetch("/api/vault/enrich", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ trackIds }),
+          });
+
+          if (res.status === 401 || res.status === 429) {
+            // Auth expired or rate limited, stop background loop gracefully
+            break;
+          }
+
+          if (!res.ok) {
+            consecutiveErrors++;
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            continue;
+          }
+
+          consecutiveErrors = 0;
+          const data = await res.json();
+
+          // 3. Save resolved Spotify album art and preview URLs into IndexedDB
+          if (data?.tracks && data.tracks.length > 0) {
+            await updateEnrichedTracks(data.tracks);
+          }
+
+          // 4. Check if more tracks need enrichment
+          const db = await getVaultDB();
+          const tx = db.transaction("tracks", "readonly");
+          const pendingKeys = await tx.store.index("by-enrichment").getAllKeys(IDBKeyRange.only(1), 1);
+          hasMore = pendingKeys.length > 0;
+
+          // Controlled 500ms pacing between batches to respect Spotify API limits
+          await new Promise((resolve) => setTimeout(resolve, 500));
         }
-
-        // 5. Update UI state
-        await checkEnrichmentStatus();
-        
-        // Re-evaluate pending for the loop condition
-        const db = await getVaultDB();
-        const tx = db.transaction('tracks', 'readonly');
-        const pendingKeys = await tx.store.index('by-enrichment').getAllKeys(IDBKeyRange.only(1));
-        currentPending = pendingKeys.length;
-
-        // Small delay to be nice to the API even if not rate limited
-        await new Promise(resolve => setTimeout(resolve, 500));
+      } catch (err) {
+        console.warn("[VaultEnrichmentEngine] Silent background sync paused:", err);
+      } finally {
+        isEnrichingRef.current = false;
       }
+    };
 
-    } catch (err) {
-      console.error("Enrichment stopped due to error:", err);
-    } finally {
-      setIsEnriching(false);
-      checkEnrichmentStatus();
-    }
-  };
+    runSilentBackgroundEnrichment();
 
-  if (!session?.user) return null; // Hide if not logged in
-  if (stats.total === 0) return null; // Hide if no data in DB
+    return () => {
+      isMounted = false;
+      isEnrichingRef.current = false;
+    };
+  }, [session?.user]);
 
-  return (
-    <Card className="liquid-glass border-none overflow-hidden mt-6">
-      <CardHeader className="p-4 sm:p-5 border-b border-white/5 bg-black/10">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <CardTitle className="text-sm sm:text-base font-mono flex items-center gap-2 text-primary">
-              <Database className="h-4 w-4" />
-              <span>Background Data Enrichment</span>
-            </CardTitle>
-            <CardDescription className="text-[10px] sm:text-[11px] font-mono mt-1">
-              Fills your offline history with official album art and audio previews.
-            </CardDescription>
-          </div>
-          
-          <Button 
-            size="sm" 
-            variant="outline"
-            disabled={isEnriching || stats.pending === 0}
-            onClick={startEnrichmentBatch}
-            className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 font-mono text-xs h-8"
-          >
-            {isEnriching ? (
-              <><Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> Syncing...</>
-            ) : stats.pending === 0 ? (
-              <><CheckCircle2 className="h-3.5 w-3.5 mr-2" /> Fully Synced</>
-            ) : (
-              <><DownloadCloud className="h-3.5 w-3.5 mr-2" /> Sync {stats.pending} Tracks</>
-            )}
-          </Button>
-        </div>
-      </CardHeader>
-      
-      <CardContent className="p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="h-3 w-3 text-secondary" />
-            <span>{stats.completed.toLocaleString()} Enriched</span>
-          </div>
-          <span>{progress.toFixed(1)}%</span>
-        </div>
-        
-        <Progress value={progress} className="h-1.5 bg-black/40" />
-        
-        {isEnriching && (
-          <p className="text-[9px] font-mono text-muted-foreground animate-pulse text-center pt-1">
-            Running in batches of 50 to respect API rate limits...
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  );
+  // Pure headless component: renders nothing to the DOM
+  return null;
 }
-
