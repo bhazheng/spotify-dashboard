@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState, useRef } from "react";
 import * as tf from "@tensorflow/tfjs";
@@ -248,14 +248,14 @@ export function TfjsPredictor({ isDataInDatabase, dateRange }: TfjsPredictorProp
             <button
               onClick={() => setMetricMode("ms")}
               disabled={isTraining}
-              className={"px-3 py-1.5 text-[10px] font-mono rounded-md transition-colors flex items-center gap-1.5 " + (metricMode === "ms" ? "bg-accent text-accent-foreground font-bold" : "text-muted-foreground hover:text-foreground disabled:opacity-50")}
+              className={"px-3 py-1.5 text-[10px] font-mono rounded-md transition-all flex items-center gap-1.5 " + (metricMode === "ms" ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5 disabled:opacity-50")}
             >
               <Clock className="h-3 w-3" /> Time Listened (Hrs)
             </button>
             <button
               onClick={() => setMetricMode("plays")}
               disabled={isTraining}
-              className={"px-3 py-1.5 text-[10px] font-mono rounded-md transition-colors flex items-center gap-1.5 " + (metricMode === "plays" ? "bg-accent text-accent-foreground font-bold" : "text-muted-foreground hover:text-foreground disabled:opacity-50")}
+              className={"px-3 py-1.5 text-[10px] font-mono rounded-md transition-all flex items-center gap-1.5 " + (metricMode === "plays" ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5 disabled:opacity-50")}
             >
               <Disc3 className="h-3 w-3" /> Play Count
             </button>
@@ -360,3 +360,4 @@ export function TfjsPredictor({ isDataInDatabase, dateRange }: TfjsPredictorProp
     </Card>
   );
 }
+

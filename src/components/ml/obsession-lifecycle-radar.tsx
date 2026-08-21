@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,8 +49,8 @@ export function ObsessionLifecycleRadar({ isDataInDatabase, dateRange }: Obsessi
                 onClick={() => setFilterStage(stage)}
                 className={`text-[10px] font-mono px-2.5 py-1 rounded-md transition-colors ${
                   filterStage === stage
-                    ? "bg-primary text-primary-foreground font-bold"
-                    : "bg-black/30 text-muted-foreground hover:text-foreground"
+                    ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary"
+                    : "bg-black/30 text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent"
                 }`}
               >
                 {stage.replace("_", " ")}
@@ -128,3 +128,4 @@ export function ObsessionLifecycleRadar({ isDataInDatabase, dateRange }: Obsessi
     </Card>
   );
 }
+

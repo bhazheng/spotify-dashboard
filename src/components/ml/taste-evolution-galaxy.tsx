@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -79,8 +79,8 @@ export function TasteEvolutionGalaxy({ isDataInDatabase, dateRange }: TasteEvolu
                       onClick={() => setSelectedYear(year)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all border flex items-center gap-1.5 ${
                         isSelected
-                          ? "bg-secondary text-secondary-foreground border-secondary font-bold shadow-md shadow-secondary/20"
-                          : "bg-black/20 text-muted-foreground border-white/5 hover:border-white/20 hover:text-foreground"
+                          ? "bg-primary text-primary-foreground border-primary font-bold shadow-sm shadow-primary/25"
+                          : "bg-black/20 text-muted-foreground border-white/5 hover:border-white/20 hover:text-foreground hover:bg-white/5"
                       }`}
                     >
                       <span>{year}</span>
@@ -122,3 +122,4 @@ export function TasteEvolutionGalaxy({ isDataInDatabase, dateRange }: TasteEvolu
     </Card>
   );
 }
+

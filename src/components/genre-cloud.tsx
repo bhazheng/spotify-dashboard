@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -110,18 +110,13 @@ export function GenreCloud() {
                 <button
                   key={t.id}
                   onClick={() => setTimeRange(t.id)}
-                  className={`relative px-2.5 py-1 text-[10px] font-mono rounded-lg transition-colors ${
-                    active ? "text-accent font-bold" : "text-muted-foreground hover:text-foreground"
+                  className={`relative px-3 py-1 text-[10px] font-mono rounded-lg transition-all ${
+                    active 
+                      ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" 
+                      : "text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent"
                   }`}
                 >
-                  {active && (
-                    <motion.div
-                      layoutId="activeGenreTimeRange"
-                      className="absolute inset-0 bg-accent/20 border border-accent/40 rounded-lg"
-                      transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                    />
-                  )}
-                  <span className="relative z-10">{t.label}</span>
+                  <span>{t.label}</span>
                 </button>
               );
             })}
@@ -247,7 +242,7 @@ export function GenreCloud() {
                         )}
                         <span className="capitalize">{item.name}</span>
                         <span className="text-[9px] opacity-85 font-mono font-bold bg-black/30 px-1.5 py-0.5 rounded-md border border-white/10">
-                          {item.count}x • {item.percent}%
+                          {item.count}x â€¢ {item.percent}%
                         </span>
                       </Badge>
                     </motion.div>
@@ -268,3 +263,4 @@ export function GenreCloud() {
     </Card>
   );
 }
+

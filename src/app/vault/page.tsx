@@ -246,16 +246,16 @@ export default function VaultPage() {
                       </Button>
                     </div>
 
-                    <div className="flex items-center bg-black/40 border border-white/10 rounded-lg p-0.5">
+                    <div className="flex items-center bg-black/40 border border-white/10 rounded-lg p-1">
                       <button
                         onClick={() => setSortBy("ms")}
-                        className={"px-2.5 py-1 text-[10px] font-mono rounded-md transition-colors " + (sortBy === "ms" ? "bg-primary text-primary-foreground font-bold" : "text-muted-foreground hover:text-foreground")}
+                        className={"px-3 py-1.5 text-[10px] font-mono rounded-md transition-all " + (sortBy === "ms" ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
                       >
                         Hours
                       </button>
                       <button
                         onClick={() => setSortBy("plays")}
-                        className={"px-2.5 py-1 text-[10px] font-mono rounded-md transition-colors " + (sortBy === "plays" ? "bg-primary text-primary-foreground font-bold" : "text-muted-foreground hover:text-foreground")}
+                        className={"px-3 py-1.5 text-[10px] font-mono rounded-md transition-all " + (sortBy === "plays" ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
                       >
                         Plays
                       </button>

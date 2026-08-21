@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -57,13 +57,13 @@ export function DiscoveryVsComfortZone({ dateRange }: DiscoveryVsComfortZoneProp
             <div className="flex items-center bg-black/40 border border-white/10 rounded-lg p-1 shrink-0">
               <button
                 onClick={() => setTargetType("tracks")}
-                className={`px-3 py-1.5 text-[10px] font-mono rounded-md transition-colors flex items-center gap-1.5 ${targetType === "tracks" ? "bg-secondary text-secondary-foreground font-bold" : "text-muted-foreground hover:text-foreground"}`}
+                className={`px-3 py-1.5 text-[10px] font-mono rounded-md transition-all flex items-center gap-1.5 ${targetType === "tracks" ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5"}`}
               >
                 <Disc3 className="h-3 w-3" /> By Tracks
               </button>
               <button
                 onClick={() => setTargetType("artists")}
-                className={`px-3 py-1.5 text-[10px] font-mono rounded-md transition-colors flex items-center gap-1.5 ${targetType === "artists" ? "bg-secondary text-secondary-foreground font-bold" : "text-muted-foreground hover:text-foreground"}`}
+                className={`px-3 py-1.5 text-[10px] font-mono rounded-md transition-all flex items-center gap-1.5 ${targetType === "artists" ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5"}`}
               >
                 <User className="h-3 w-3" /> By Artists
               </button>
@@ -153,3 +153,4 @@ export function DiscoveryVsComfortZone({ dateRange }: DiscoveryVsComfortZoneProp
     </Card>
   );
 }
+

@@ -51,13 +51,13 @@ export function TrackDurationSpectrum({ dateRange }: TrackDurationSpectrumProps)
           <div className="flex items-center bg-black/40 border border-white/10 rounded-lg p-1 shrink-0">
             <button
               onClick={() => setMetricMode("plays")}
-              className={`px-3 py-1.5 text-[10px] font-mono rounded-md transition-colors flex items-center gap-1.5 ${metricMode === "plays" ? "bg-secondary text-secondary-foreground font-bold" : "text-muted-foreground hover:text-foreground"}`}
+              className={`px-3 py-1.5 text-[10px] font-mono rounded-md transition-all flex items-center gap-1.5 ${metricMode === "plays" ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5"}`}
             >
               <Disc3 className="h-3 w-3" /> Plays
             </button>
             <button
               onClick={() => setMetricMode("hours")}
-              className={`px-3 py-1.5 text-[10px] font-mono rounded-md transition-colors flex items-center gap-1.5 ${metricMode === "hours" ? "bg-secondary text-secondary-foreground font-bold" : "text-muted-foreground hover:text-foreground"}`}
+              className={`px-3 py-1.5 text-[10px] font-mono rounded-md transition-all flex items-center gap-1.5 ${metricMode === "hours" ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5"}`}
             >
               <Clock className="h-3 w-3" /> Hours
             </button>

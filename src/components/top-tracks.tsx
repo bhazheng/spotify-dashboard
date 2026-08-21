@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,18 +50,13 @@ export function TopTracks() {
                 <button
                   key={t.id}
                   onClick={() => setTimeRange(t.id)}
-                  className={`relative px-2.5 py-1 text-[10px] font-mono rounded-lg transition-colors ${
-                    active ? "text-primary font-bold" : "text-muted-foreground hover:text-foreground"
+                  className={`relative px-3 py-1 text-[10px] font-mono rounded-lg transition-all ${
+                    active 
+                      ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" 
+                      : "text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent"
                   }`}
                 >
-                  {active && (
-                    <motion.div
-                      layoutId="activeTopTrackRange"
-                      className="absolute inset-0 bg-primary/20 border border-primary/40 rounded-lg"
-                      transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                    />
-                  )}
-                  <span className="relative z-10">{t.label}</span>
+                  <span>{t.label}</span>
                 </button>
               );
             })}
@@ -176,3 +171,4 @@ export function TopTracks() {
     </Card>
   );
 }
+
