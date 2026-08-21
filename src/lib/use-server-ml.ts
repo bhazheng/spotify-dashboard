@@ -1,0 +1,98 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { getAllValidPlaysFromDB } from "@/lib/vault-db";
+import { DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
+
+// Module-level in-memory cache for ultra-fast instant UI rendering (< 1ms)
+const clientMLCache = new Map<string, any>();
+
+// In-flight single-flight map to de-duplicate concurrent requests
+const inFlightMLRequests = new Map<string, Promise<any>>();
+
+export function useServerMLModel<T>(
+  modelName: "kmeans" | "markov" | "skip" | "taste" | "obsession" | "anomaly" | "migration",
+  isDataInDatabase: boolean,
+  dateRange?: DateRangeFilter | null,
+  params?: any
+) {
+  const timezone: ClientTimezoneInfo = {
+    offsetMinutes: typeof window !== "undefined" ? new Date().getTimezoneOffset() : 0,
+    timeZone: typeof window !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC",
+  };
+
+  const cacheKey = `${modelName}_${dateRange ? `${dateRange.start}-${dateRange.end}` : "all"}_tz${timezone.offsetMinutes}_${JSON.stringify(params || {})}`;
+  const [data, setData] = useState<T | null>(() => clientMLCache.get(cacheKey) || null);
+  const [loading, setLoading] = useState<boolean>(!clientMLCache.has(cacheKey));
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isDataInDatabase) return;
+
+    let isMounted = true;
+
+    if (clientMLCache.has(cacheKey)) {
+      setData(clientMLCache.get(cacheKey));
+      setLoading(false);
+      return;
+    }
+
+    const runModelOnServer = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        if (!inFlightMLRequests.has(cacheKey)) {
+          const promise = (async () => {
+            const plays = await getAllValidPlaysFromDB();
+
+            const res = await fetch("/api/vault/ml", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                model: modelName,
+                plays,
+                dateRange,
+                timezone,
+                params,
+              }),
+            });
+
+            if (!res.ok) {
+              throw new Error(`Server ML returned ${res.status}`);
+            }
+
+            const result: T = await res.json();
+            clientMLCache.set(cacheKey, result);
+            return result;
+          })();
+
+          inFlightMLRequests.set(cacheKey, promise);
+        }
+
+        const result = await inFlightMLRequests.get(cacheKey)!;
+
+        if (isMounted) {
+          setData(result);
+        }
+      } catch (err: any) {
+        console.error(`[useServerMLModel:${modelName}] Error:`, err);
+        if (isMounted) {
+          setError(err.message || "Failed to load ML model");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+          inFlightMLRequests.delete(cacheKey);
+        }
+      }
+    };
+
+    runModelOnServer();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [modelName, isDataInDatabase, cacheKey]);
+
+  return { data, loading, error };
+}

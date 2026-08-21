@@ -2,7 +2,8 @@
 
 import React from "react";
 import { useSession, signIn } from "next-auth/react";
-import { Navbar } from "@/components/navbar";
+import dynamic from "next/dynamic";
+const Navbar = dynamic(() => import("@/components/navbar").then(m => m.Navbar), { ssr: false });
 import { UserProfileCard } from "@/components/user-profile-card";
 import { TopArtists } from "@/components/top-artists";
 import { TopTracks } from "@/components/top-tracks";
@@ -235,3 +236,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+

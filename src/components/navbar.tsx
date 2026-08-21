@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { signIn, signOut, useSession } from "next-auth/react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 
 interface NavbarProps {
@@ -29,6 +30,7 @@ interface NavbarProps {
 
 export function Navbar({ user }: NavbarProps) {
   const { data: session } = useSession();
+  const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const currentUser = user || (session?.user as any);
   const isLoggedIn = !!session?.user;
@@ -41,13 +43,8 @@ export function Navbar({ user }: NavbarProps) {
   const product = currentUser?.product || "premium";
   const country = currentUser?.country || "US";
 
-  const scrollTo = (id: string) => {
-    setMobileMenuOpen(false);
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
+  const isLiveActive = pathname === "/";
+  const isVaultActive = pathname === "/vault";
 
   return (
     <header className="border-b border-[rgba(168,153,132,0.18)] bg-[#282828]/90 backdrop-blur-2xl sticky top-0 z-40 transition-all">
@@ -63,8 +60,7 @@ export function Navbar({ user }: NavbarProps) {
                 spotify://analytics
               </span>
               <Badge
-                variant="outline"
-                className="hidden xs:inline-flex border-primary/40 bg-primary/10 text-primary text-[8px] sm:text-[9px] uppercase font-mono px-1.5 py-0 shrink-0 font-bold"
+                className="hidden xs:inline-flex bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] sm:text-[9px] uppercase font-mono px-1.5 py-0 shrink-0"
               >
                 PRO
               </Badge>
@@ -79,14 +75,14 @@ export function Navbar({ user }: NavbarProps) {
         <nav className="hidden lg:flex items-center gap-1 p-1 bg-white/5 border border-white/10 rounded-xl">
           <Link
             href="/"
-            className="px-3 py-1.5 text-xs font-mono text-muted-foreground hover:text-primary rounded-lg transition-colors flex items-center gap-1.5"
+            className={"px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 " + (isLiveActive ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
           >
             <Radio className="h-3.5 w-3.5" />
             Live API Dashboard
           </Link>
           <Link
             href="/vault"
-            className="px-3 py-1.5 text-xs font-mono text-muted-foreground hover:text-[#fabd2f] rounded-lg transition-colors flex items-center gap-1.5"
+            className={"px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 " + (isVaultActive ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
           >
             <Database className="h-3.5 w-3.5" />
             Offline Data Vault
@@ -102,12 +98,12 @@ export function Navbar({ user }: NavbarProps) {
                   <span className="text-xs sm:text-sm font-bold font-mono text-foreground truncate max-w-[130px] md:max-w-[180px]">
                     {displayName}
                   </span>
-                  <Badge className="border-primary/40 bg-primary/15 text-primary font-mono text-[8px] px-1 py-0 shrink-0 font-bold">
+                  <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-[8px] px-1.5 py-0 shrink-0">
                     LIVE
                   </Badge>
                 </div>
                 <p className="text-[10px] text-muted-foreground font-mono truncate">
-                  {product} â€¢ {country}
+                  {product} • {country}
                 </p>
               </div>
 
@@ -196,68 +192,55 @@ export function Navbar({ user }: NavbarProps) {
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold font-mono text-foreground truncate">
-                        {displayName}
-                      </span>
-                      <Badge className="border-primary/40 bg-primary/15 text-primary font-mono text-[8px] px-1 py-0 font-bold">
-                        LIVE
-                      </Badge>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground font-mono truncate mt-0.5">
-                      Tier: {product} â€¢ Country: {country}
-                    </p>
+                    <span className="text-xs font-mono font-bold text-foreground block truncate">
+                      {displayName}
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground block">
+                      {product} • {country}
+                    </span>
                   </div>
                 </div>
 
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => signOut()}
-                  className="h-7 px-2 text-[10px] font-mono border-destructive/30 text-destructive hover:bg-destructive/10 rounded-lg shrink-0"
-                >
-                  <LogOut className="h-3 w-3 mr-1" />
-                  Logout
-                </Button>
+                <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-[8px] px-1.5 py-0 shrink-0">
+                  LIVE
+                </Badge>
               </div>
-            ) : (
-              <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-center space-y-2">
-                <p className="text-xs font-mono text-muted-foreground">
-                  Connect your Spotify account to sync live listening data.
-                </p>
+            ) : null}
+
+            {/* Mobile Nav Links */}
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className={"p-2.5 rounded-lg text-xs font-mono transition-all flex items-center justify-center gap-1.5 " + (isLiveActive ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "bg-white/5 text-muted-foreground hover:text-foreground")}
+              >
+                <Radio className="h-3.5 w-3.5" />
+                Live Dashboard
+              </Link>
+              <Link
+                href="/vault"
+                onClick={() => setMobileMenuOpen(false)}
+                className={"p-2.5 rounded-lg text-xs font-mono transition-all flex items-center justify-center gap-1.5 " + (isVaultActive ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "bg-white/5 text-muted-foreground hover:text-foreground")}
+              >
+                <Database className="h-3.5 w-3.5" />
+                Offline Vault
+              </Link>
+            </div>
+
+            {/* Sign Out on Mobile */}
+            {isLoggedIn && (
+              <div className="pt-2 border-t border-white/5 flex justify-end">
                 <Button
+                  variant="ghost"
                   size="sm"
-                  onClick={() => signIn("spotify")}
-                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs font-semibold h-8 rounded-lg"
+                  onClick={() => signOut()}
+                  className="text-muted-foreground hover:text-destructive text-xs font-mono h-8"
                 >
-                  <LogIn className="h-3.5 w-3.5 mr-1.5" />
-                  Connect with Spotify
+                  <LogOut className="h-3.5 w-3.5 mr-1.5" />
+                  Sign Out
                 </Button>
               </div>
             )}
-
-            {/* Quick Section Jump Links */}
-            <div className="space-y-1 pt-1">
-              <span className="text-[9px] font-mono uppercase tracking-wider text-muted-foreground font-bold px-1 block mb-1">
-                App Navigation
-              </span>
-              <div className="grid grid-cols-1 gap-1.5">
-                <Link
-                  href="/"
-                  className="flex items-center gap-3 p-3 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
-                >
-                  <Radio className="h-4 w-4 text-primary" />
-                  Live API Dashboard
-                </Link>
-                <Link
-                  href="/vault"
-                  className="flex items-center gap-3 p-3 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-mono text-foreground border border-white/5 transition-colors"
-                >
-                  <Database className="h-4 w-4 text-[#fabd2f]" />
-                  Offline Data Vault
-                </Link>
-              </div>
-            </div>
           </motion.div>
         )}
       </AnimatePresence>

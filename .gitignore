@@ -41,3 +41,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+
+# Cloudflare Wrangler state and secrets
+.wrangler/
+worker/.wrangler/
+
+# Large Raw Spotify History Datasets & Extracts
+spotify_data_extract/
+*.zip
+Streaming_History_Audio_*.json
+endsong_*.json
+

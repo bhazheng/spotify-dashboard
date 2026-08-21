@@ -1,0 +1,16 @@
+{
+  "name": "spotify-vault-worker",
+  "version": "1.0.0",
+  "description": "Cloudflare Worker backend with D1 SQL and R2 Storage",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "wrangler dev",
+    "init:db": "wrangler d1 execute spotify-vault-db --local --file=./schema.sql",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20240909.0",
+    "typescript": "^5.0.0",
+    "wrangler": "^3.75.0"
+  }
+}

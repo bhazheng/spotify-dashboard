@@ -7,6 +7,7 @@ import { Database, DownloadCloud, Loader2, Sparkles, CheckCircle2 } from "lucide
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { getTracksForEnrichment, updateEnrichedTracks, getVaultDB } from "@/lib/vault-db";
+import { spotifyFetch } from "@/lib/spotify";
 
 export function VaultEnrichmentEngine() {
   const { data: session } = useSession();
@@ -26,7 +27,7 @@ export function VaultEnrichmentEngine() {
       
       let cursor = await tx.store.openCursor();
       while (cursor) {
-        if (cursor.value.needsEnrichment) pendingCount++;
+        if (cursor.value.needsEnrichment === 1) pendingCount++;
         else if (cursor.value.id.startsWith('spotify:track:')) completedCount++;
         cursor = await cursor.continue();
       }
@@ -67,27 +68,11 @@ export function VaultEnrichmentEngine() {
         // 2. Extract IDs
         const ids = batch.map(t => t.id.replace("spotify:track:", "")).join(",");
 
-        // 3. Call Spotify API
-        const res = await fetch(`https://api.spotify.com/v1/tracks?ids=${ids}`, {
-          headers: {
-            Authorization: `Bearer ${session.accessToken}`,
-          },
-        });
-
-        if (res.status === 429) {
-          // Rate limited! We must wait.
-          const retryAfter = res.headers.get("Retry-After") || "5";
-          console.warn(`Rate limited. Waiting ${retryAfter} seconds...`);
-          await new Promise(resolve => setTimeout(resolve, parseInt(retryAfter) * 1000));
-          continue; // Try again
-        }
-
-        if (!res.ok) throw new Error(`API Error: ${res.status}`);
-
-        const data = await res.json();
+        // 3. Call Spotify API using standardized backoff & rate-limiting client
+        const data = await spotifyFetch<any>(`/tracks?ids=${ids}`, session.accessToken);
         
         // 4. Update IndexedDB
-        if (data.tracks) {
+        if (data?.tracks) {
           await updateEnrichedTracks(data.tracks);
         }
 
@@ -97,7 +82,7 @@ export function VaultEnrichmentEngine() {
         // Re-evaluate pending for the loop condition
         const db = await getVaultDB();
         const tx = db.transaction('tracks', 'readonly');
-        const pendingKeys = await tx.store.index('by-enrichment').getAllKeys(IDBKeyRange.only(true));
+        const pendingKeys = await tx.store.index('by-enrichment').getAllKeys(IDBKeyRange.only(1));
         currentPending = pendingKeys.length;
 
         // Small delay to be nice to the API even if not rate limited
@@ -167,3 +152,4 @@ export function VaultEnrichmentEngine() {
     </Card>
   );
 }
+

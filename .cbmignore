@@ -1,0 +1,12 @@
+# Ignore large raw Spotify history data files from Codebase Knowledge Graph
+spotify_data_extract/
+*.json.zst
+*.json.zstd
+Streaming_History_Audio_*.json
+endsong_*.json
+*.zip
+.wrangler/
+worker/.wrangler/
+.next/
+node_modules/
+.pnpm-store/

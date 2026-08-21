@@ -1,0 +1,172 @@
+"use client";
+
+import React from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Search, Loader2, Sparkles, AlertCircle, Disc3, ExternalLink, Flame } from "lucide-react";
+import { useServerMLModel } from "@/lib/use-server-ml";
+import { Artifact } from "@/server/ml/anomaly-rediscovery-service";
+import { DateRangeFilter } from "@/shared/types";
+
+export function AnomalyRediscoveryEngine({
+  isDataInDatabase,
+  dateRange,
+}: {
+  isDataInDatabase: boolean;
+  dateRange?: DateRangeFilter | null;
+}) {
+  const { data, loading: isProcessing } = useServerMLModel<Artifact[]>(
+    "anomaly",
+    isDataInDatabase,
+    dateRange
+  );
+
+  if (!isDataInDatabase) return null;
+
+  const artifacts = data || [];
+
+  return (
+    <Card className="liquid-glass border-none h-full relative overflow-hidden group">
+      <CardHeader className="pb-3 border-b border-white/5 bg-black/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base sm:text-lg font-mono text-secondary flex items-center gap-2">
+              <Search className="h-5 w-5 text-secondary" />
+              <span>Anomaly Rediscovery Engine</span>
+              <Badge variant="outline" className="text-[9px] font-mono border-secondary/30 text-secondary">
+                Backend Outlier Isolation
+              </Badge>
+            </CardTitle>
+            <CardDescription className="text-xs font-mono mt-1">
+              Excavating high-obsession tracks you once heavily looped but abruptly abandoned.
+            </CardDescription>
+          </div>
+
+          {artifacts.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Badge className="bg-secondary/20 text-secondary border-secondary/30 font-mono text-xs">
+                <Sparkles className="h-3 w-3 mr-1" /> {artifacts.length} Abandoned Gems Detected
+              </Badge>
+            </div>
+          )}
+        </div>
+      </CardHeader>
+
+      <CardContent className="p-4 sm:p-6">
+        {isProcessing && !data ? (
+          <div className="h-[240px] flex flex-col items-center justify-center gap-3">
+            <Loader2 className="h-7 w-7 text-secondary animate-spin" />
+            <span className="text-xs font-mono text-muted-foreground animate-pulse">
+              Running Isolation anomaly detection algorithms on backend...
+            </span>
+          </div>
+        ) : artifacts.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[500px] overflow-y-auto custom-scrollbar pr-1">
+            {artifacts.map((art, idx) => {
+              const spotifyId = art.uri ? art.uri.replace("spotify:track:", "") : "";
+
+              return (
+                <div
+                  key={art.trackName + art.artistName + idx}
+                  className="p-3.5 rounded-xl bg-black/25 border border-white/5 hover:border-secondary/40 hover:bg-white/5 transition-all duration-300 flex flex-col justify-between gap-3 group relative overflow-hidden"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    {/* Album Art Frame */}
+                    <div className="h-12 w-12 rounded-lg bg-black/50 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center relative shadow-sm">
+                      {art.albumImageUrl ? (
+                        <img
+                          src={art.albumImageUrl}
+                          alt={art.trackName}
+                          className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <Disc3 className="h-6 w-6 text-secondary/40" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-1">
+                        <h5 className="font-mono text-xs sm:text-sm font-bold text-foreground truncate group-hover:text-secondary transition-colors">
+                          {art.trackName}
+                        </h5>
+                        <Badge
+                          className={`text-[8px] font-mono shrink-0 px-1.5 py-0 ${
+                            art.status === "COLD_TURKEY"
+                              ? "bg-rose-500/20 text-rose-400 border-rose-500/30"
+                              : art.status === "BURIED_TREASURE"
+                              ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
+                              : "bg-secondary/20 text-secondary border-secondary/30"
+                          }`}
+                        >
+                          {(art.status || "BURIED_TREASURE").replace("_", " ")}
+                        </Badge>
+                      </div>
+                      <p className="font-mono text-[10px] text-muted-foreground truncate mt-0.5">
+                        {art.artistName}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Metrics Row */}
+                  <div className="grid grid-cols-2 gap-2 text-[9px] font-mono p-2 rounded-lg bg-black/30 border border-white/5">
+                    <div className="flex items-center gap-1.5 text-muted-foreground">
+                      <Flame className="h-3 w-3 text-amber-400 shrink-0" />
+                      <span>
+                        Peak ({art.peakPeriod}): <strong className="text-foreground">{art.peakPlays}x</strong>
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-muted-foreground">
+                      <AlertCircle className="h-3 w-3 text-rose-400 shrink-0" />
+                      <span>
+                        Recent: <strong className="text-rose-400">{art.recentPlays}x</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Dropoff Progress Bar & Action */}
+                  <div className="space-y-2 pt-1">
+                    <div className="flex justify-between text-[9px] font-mono">
+                      <span className="text-muted-foreground">Dropoff Rate</span>
+                      <span className="text-secondary font-bold">{art.dropoffPct}% Abandoned</span>
+                    </div>
+                    <div className="w-full bg-black/40 h-1 rounded-full overflow-hidden">
+                      <div
+                        className="bg-secondary h-full rounded-full transition-all duration-300"
+                        style={{ width: `${art.dropoffPct}%` }}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[9px] font-mono text-muted-foreground">
+                        {art.totalPlays} total plays ({art.totalHours}h)
+                      </span>
+                      {spotifyId ? (
+                        <a
+                          href={`https://open.spotify.com/track/${spotifyId}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 bg-secondary/20 hover:bg-secondary hover:text-secondary-foreground text-secondary text-[9px] font-mono px-2 py-1 rounded transition-colors font-bold"
+                        >
+                          <span>Rediscover</span>
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="h-[220px] flex flex-col items-center justify-center gap-2 p-6 text-center">
+            <Search className="h-8 w-8 text-muted-foreground/30 mb-2" />
+            <p className="text-xs font-mono font-bold text-muted-foreground">No buried artifacts found.</p>
+            <p className="text-[10px] font-mono text-muted-foreground/60 max-w-sm">
+              You maintain a remarkably consistent relationship with your top tracks in this period.
+            </p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

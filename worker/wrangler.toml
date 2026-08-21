@@ -1,0 +1,14 @@
+name = "spotify-vault-worker"
+main = "src/index.ts"
+compatibility_date = "2024-09-01"
+
+# Local & Remote Binding Cloudflare D1
+[[d1_databases]]
+binding = "DB"
+database_name = "spotify-vault-db"
+database_id = "local-spotify-vault-db-id"
+
+# Local & Remote Binding Cloudflare R2
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "spotify-vault-storage"

@@ -1,5 +1,6 @@
 import { handlers } from "@/auth";
 import { NextRequest } from "next/server";
+export const dynamic = 'force-dynamic';
 
 async function fixResponse(res: Response): Promise<Response> {
   const location = res.headers.get("location");
@@ -68,6 +69,7 @@ export async function POST(req: NextRequest) {
   const res = await handlers.POST(req);
   return fixResponse(res);
 }
+
 
 
 
