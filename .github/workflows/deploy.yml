@@ -159,6 +159,36 @@ jobs:
         working-directory: worker
         run: pnpm install --frozen-lockfile=false
 
+      - name: Provision D1 Database ID & Setup Bindings
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CUSTOM_D1_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+        run: |
+          if [ -n "$CUSTOM_D1_ID" ]; then
+            echo "Injecting provided D1 Database ID from Secrets..."
+            sed -i "s/database_id = .*/database_id = \"$CUSTOM_D1_ID\"/" worker/wrangler.toml
+          else
+            echo "Querying or creating D1 Database on Cloudflare..."
+            # Try to get database id or create if not exists
+            D1_OUTPUT=$(npx wrangler d1 list --json 2>/dev/null || true)
+            D1_ID=$(echo "$D1_OUTPUT" | grep -o '"uuid":"[^"]*' | grep -o '[^"]*$' | head -n 1)
+            if [ -n "$D1_ID" ]; then
+              echo "Found existing Cloudflare D1 Database ID: $D1_ID"
+              sed -i "s/database_id = .*/database_id = \"$D1_ID\"/" worker/wrangler.toml
+            else
+              echo "Creating new D1 database spotify-vault-db..."
+              NEW_D1_OUT=$(npx wrangler d1 create spotify-vault-db 2>&1 || true)
+              NEW_D1_ID=$(echo "$NEW_D1_OUT" | grep -o '[a-f0-9]\{8\}-[a-f0-9]\{4\}-[a-f0-9]\{4\}-[a-f0-9]\{4\}-[a-f0-9]\{12\}' | head -n 1)
+              if [ -n "$NEW_D1_ID" ]; then
+                echo "Created D1 with ID: $NEW_D1_ID"
+                sed -i "s/database_id = .*/database_id = \"$NEW_D1_ID\"/" worker/wrangler.toml
+              fi
+            fi
+          fi
+          cat worker/wrangler.toml
+
       - name: Deploy Worker via Wrangler
         uses: cloudflare/wrangler-action@v3
         env:
