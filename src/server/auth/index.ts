@@ -1,4 +1,4 @@
-import NextAuth, { customFetch } from "next-auth";
+import NextAuth from "next-auth";
 import Spotify from "next-auth/providers/spotify";
 
 const scopes = [
@@ -52,7 +52,7 @@ async function refreshAccessToken(token: any) {
       refreshToken: data.refresh_token ?? token.refreshToken,
     };
   } catch (error) {
-    console.error("Error refreshing access token", error);
+    console.error("[NextAuth] Error refreshing access token", error);
     return {
       ...token,
       error: "RefreshAccessTokenError",
@@ -68,24 +68,8 @@ export const authConfig = {
       clientId,
       clientSecret,
       authorization: `https://accounts.spotify.com/authorize?scope=${encodeURIComponent(scopes)}`,
-      checks: ["none"],
-      [customFetch]: async (input: any, init: any) => {
-        const options = init ? { ...init } : {};
-        if (options.body) {
-          if (typeof options.body === "string") {
-            options.body = options.body
-              .replace(/localhost%3A3000/g, "127.0.0.1%3A3000")
-              .replace(/localhost:3000/g, "127.0.0.1:3000");
-          } else if (options.body instanceof URLSearchParams) {
-            options.body = options.body
-              .toString()
-              .replace(/localhost%3A3000/g, "127.0.0.1%3A3000")
-              .replace(/localhost:3000/g, "127.0.0.1:3000");
-          }
-        }
-        return fetch(input, options);
-      },
-    } as any),
+      checks: ["state"],
+    }),
   ],
   callbacks: {
     async jwt({ token, account, user }: any) {
@@ -121,6 +105,7 @@ export const authConfig = {
   },
   pages: {
     signIn: "/",
+    error: "/",
   },
 };
 
