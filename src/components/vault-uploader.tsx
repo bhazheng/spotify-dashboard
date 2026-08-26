@@ -16,16 +16,13 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  CheckCircle2,
-  Mail,
-  FileText,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "motion/react";
 
-import { getVaultDB, ingestHistoryChunk, clearVaultDB, getGlobalTrackMap, invalidateTrackCache, getVaultInitialData, getStatsByDateRange } from "@/lib/vault-db";
+import { ingestHistoryChunk, clearVaultDB, getGlobalTrackMap, invalidateTrackCache, getVaultInitialData, getStatsByDateRange } from "@/lib/vault-db";
 import { checkCloudHealth, batchIngestToCloudD1, backupZipToCloudR2 } from "@/lib/cloud-vault";
 
 export interface VaultStats {
@@ -46,7 +43,6 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
   const [progressText, setProgressText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isCloudAvailable, setIsCloudAvailable] = useState<boolean | null>(null);
-  const [syncToCloud, setSyncToCloud] = useState(true);
   const [showTutorial, setShowTutorial] = useState(false);
 
   // Check if Cloudflare Worker local or remote is reachable on mount
@@ -86,42 +82,39 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
         );
       }
 
-      setProgressText(`Found ${historyFiles.length} history chunks. Clearing local database & cache...`);
+      setProgressText(`Found ${historyFiles.length} history files. Clearing local database & cache...`);
       invalidateTrackCache();
       await clearVaultDB();
 
-      // Step 1: Backup Raw ZIP archive directly to Cloudflare R2 Bucket (User-Partitioned)
-      if (syncToCloud && isCloudAvailable) {
-        setProgressText("Uploading raw ZIP backup to Cloudflare R2 Object Storage...");
-        try {
-          await backupZipToCloudR2(file, userId);
-        } catch (r2Err) {
-          console.warn("R2 backup upload warning:", r2Err);
-        }
+      // Step 1: Upload Raw Master Archive to Cloudflare R2 via API
+      setProgressText("Backing up master ZIP archive to Cloudflare R2 Object Storage...");
+      try {
+        await backupZipToCloudR2(file, userId);
+      } catch (r2Err) {
+        console.warn("[VaultUploader] R2 backup upload warning:", r2Err);
       }
 
-      // Step 2: Ingest directly into local IndexedDB and Cloudflare D1
+      // Step 2: Stream Raw Chunks directly to Server REST API for Server-Side Preprocessing & D1 Ingestion
       for (let i = 0; i < historyFiles.length; i++) {
-        setProgressText(`Writing chunk ${i + 1} of ${historyFiles.length} directly to Database...`);
+        setProgressText(`Uploading chunk ${i + 1} of ${historyFiles.length} to Server (Preprocessing & D1 SQL Ingest)...`);
         const jsonString = await historyFiles[i].async("string");
         const chunkData = JSON.parse(jsonString);
 
-        // A: Local IndexedDB (Instant offline storage)
-        await ingestHistoryChunk(chunkData);
+        if (Array.isArray(chunkData) && chunkData.length > 0) {
+          // A: Instant offline local storage in IndexedDB
+          await ingestHistoryChunk(chunkData);
 
-        // B: Cloudflare D1 SQL (Safe sub-batches of 50 per user)
-        if (syncToCloud && isCloudAvailable) {
-          setProgressText(`Syncing chunk ${i + 1}/${historyFiles.length} to Cloudflare D1 SQL...`);
+          // B: Server-Side Preprocessing & Sanitization via REST API to Cloudflare D1
           try {
             await batchIngestToCloudD1(chunkData, userId);
           } catch (d1Err) {
-            console.warn("D1 batch ingest error:", d1Err);
+            console.warn("[VaultUploader] D1 batch ingest error:", d1Err);
           }
         }
       }
 
       // Step 3: Warm up memory cache & compute initial stats in 1 native pass
-      setProgressText("Warming up memory cache for ultra-fast query execution...");
+      setProgressText("Warming up memory cache for instant query execution...");
       await getGlobalTrackMap();
 
       setProgressText("Aggregating statistics...");
@@ -209,7 +202,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
               <div className="flex flex-col items-center gap-3">
                 <Loader2 className="h-10 w-10 text-primary animate-spin" />
                 <p className="text-sm font-mono text-foreground font-semibold">{progressText}</p>
-                <p className="text-xs font-mono text-muted-foreground">Processing 10 years of streaming logs...</p>
+                <p className="text-xs font-mono text-muted-foreground">Server-side preprocessing &amp; database ingestion in progress...</p>
               </div>
             ) : (
               <>

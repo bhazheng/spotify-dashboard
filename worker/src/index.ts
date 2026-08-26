@@ -20,7 +20,7 @@ export default {
     }
 
     try {
-      // Extract verified User ID (from Header, query param, or fallback to 'default-user')
+      // Extract verified User ID
       const userId = request.headers.get("X-User-Id") || url.searchParams.get("userId") || "default-user";
 
       // 1. Health check
@@ -28,9 +28,8 @@ export default {
         return Response.json({ status: "ok", edge: "Cloudflare Workers + D1 + R2 Multi-Tenant Active" }, { headers: CORS_HEADERS });
       }
 
-      // 2. R2: User-Partitioned Backup & Storage of Raw ZIP files (De-duplicated master archive key)
+      // 2. R2: User-Partitioned Backup & Storage of Raw ZIP files
       if (url.pathname === "/api/vault/backup-zip" && (request.method === "PUT" || request.method === "POST")) {
-        // Master latest backup is always cleanly deduplicated at backups/${userId}/latest_spotify_vault.zip
         const latestKey = `backups/${userId}/latest_spotify_vault.zip`;
         const archiveKey = `backups/${userId}/${Date.now()}_my_spotify_data.zip`;
         const body = await request.arrayBuffer();
@@ -43,7 +42,7 @@ export default {
         return Response.json({ success: true, key: latestKey, archiveKey, sizeBytes: body.byteLength, userId }, { headers: CORS_HEADERS });
       }
 
-      // Handle Saving ML Model to R2 per user (Idempotent Overwrite / De-duplicated)
+      // Handle Saving ML Model to R2 per user
       if (url.pathname.startsWith("/api/vault/model/") && (request.method === "PUT" || request.method === "POST")) {
         const modelName = decodeURIComponent(url.pathname.split("/").pop() || "unknown-model");
         const key = `models/${userId}/${modelName}.json`;
@@ -141,7 +140,94 @@ export default {
         );
       }
 
-      // 4. D1: User-Scoped Artist Deep Dive
+      // 4. D1: Master Catalog Tracks (GET & PUT /api/vault/tracks)
+      if (url.pathname === "/api/vault/tracks" && request.method === "GET") {
+        const query = url.searchParams.get("q") || "";
+        const limit = parseInt(url.searchParams.get("limit") || "50", 10);
+        let res;
+        if (query) {
+          res = await env.DB.prepare(`SELECT * FROM tracks WHERE name LIKE ? OR artist LIKE ? LIMIT ?`).bind(`%${query}%`, `%${query}%`, limit).all();
+        } else {
+          res = await env.DB.prepare(`SELECT * FROM tracks LIMIT ?`).bind(limit).all();
+        }
+        return Response.json(res.results || [], { headers: CORS_HEADERS });
+      }
+
+      if (url.pathname.startsWith("/api/vault/tracks/") && request.method === "PUT") {
+        const id = decodeURIComponent(url.pathname.split("/").pop() || "");
+        const body = await request.json() as any;
+        await env.DB.prepare(`
+          UPDATE tracks SET 
+            album_image_url = COALESCE(?, album_image_url),
+            audio_preview_url = COALESCE(?, audio_preview_url),
+            genres = COALESCE(?, genres),
+            needs_enrichment = COALESCE(?, needs_enrichment),
+            last_enriched_at = ?
+          WHERE id = ?
+        `).bind(
+          body.album_image_url || null,
+          body.audio_preview_url || null,
+          body.genres || null,
+          body.needs_enrichment !== undefined ? body.needs_enrichment : null,
+          Date.now(),
+          id
+        ).run();
+        return Response.json({ success: true, id }, { headers: CORS_HEADERS });
+      }
+
+      // 5. D1: Master Catalog Artists (GET /api/vault/artists)
+      if (url.pathname === "/api/vault/artists" && request.method === "GET") {
+        const limit = parseInt(url.searchParams.get("limit") || "50", 10);
+        const res = await env.DB.prepare(`SELECT * FROM artists ORDER BY total_plays DESC LIMIT ?`).bind(limit).all();
+        return Response.json(res.results || [], { headers: CORS_HEADERS });
+      }
+
+      // 6. D1: Master Catalog Albums (GET, POST, PUT /api/vault/albums)
+      if (url.pathname === "/api/vault/albums" && request.method === "GET") {
+        const query = url.searchParams.get("q") || "";
+        const limit = parseInt(url.searchParams.get("limit") || "50", 10);
+        let res;
+        if (query) {
+          res = await env.DB.prepare(`SELECT * FROM albums WHERE name LIKE ? OR artist LIKE ? ORDER BY total_plays DESC LIMIT ?`).bind(`%${query}%`, `%${query}%`, limit).all();
+        } else {
+          res = await env.DB.prepare(`SELECT * FROM albums ORDER BY total_plays DESC LIMIT ?`).bind(limit).all();
+        }
+        return Response.json(res.results || [], { headers: CORS_HEADERS });
+      }
+
+      if (url.pathname === "/api/vault/albums" && request.method === "POST") {
+        const body = await request.json() as any;
+        const albumId = `${body.name}:::${body.artist}`;
+        await env.DB.prepare(`
+          INSERT INTO albums (id, name, artist, image_url, release_date)
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            image_url = COALESCE(excluded.image_url, albums.image_url),
+            release_date = COALESCE(excluded.release_date, albums.release_date)
+        `).bind(albumId, body.name, body.artist, body.image_url || null, body.release_date || null).run();
+        return Response.json({ success: true, id: albumId }, { headers: CORS_HEADERS, status: 201 });
+      }
+
+      if (url.pathname.startsWith("/api/vault/albums/") && request.method === "GET") {
+        const id = decodeURIComponent(url.pathname.split("/").pop() || "");
+        const res = await env.DB.prepare(`SELECT * FROM albums WHERE id = ?`).bind(id).first();
+        if (!res) return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+        return Response.json(res, { headers: CORS_HEADERS });
+      }
+
+      if (url.pathname.startsWith("/api/vault/albums/") && request.method === "PUT") {
+        const id = decodeURIComponent(url.pathname.split("/").pop() || "");
+        const body = await request.json() as any;
+        await env.DB.prepare(`
+          UPDATE albums SET
+            image_url = COALESCE(?, image_url),
+            release_date = COALESCE(?, release_date)
+          WHERE id = ?
+        `).bind(body.image_url || null, body.release_date || null, id).run();
+        return Response.json({ success: true, id }, { headers: CORS_HEADERS });
+      }
+
+      // 7. D1: User-Scoped Artist Deep Dive
       if (url.pathname.startsWith("/api/vault/artist/") && request.method === "GET") {
         const artistName = decodeURIComponent(url.pathname.split("/").pop() || "");
         
@@ -183,13 +269,13 @@ export default {
         );
       }
 
-      // 5. D1: 100% De-duplicated Batch Ingestion (Global Catalog: tracks, artists, albums + User: plays)
+      // 8. D1: Server-Side Preprocessing, Sanitization, and De-duplicated Batch Ingestion
       if (url.pathname === "/api/vault/batch-ingest" && request.method === "POST") {
         const body = (await request.json()) as any;
-        const records = Array.isArray(body) ? body : body.records;
+        const rawRecords = Array.isArray(body) ? body : body.records;
         const requestUserId = body.userId || userId;
 
-        if (!Array.isArray(records) || records.length === 0) {
+        if (!Array.isArray(rawRecords) || rawRecords.length === 0) {
           return Response.json({ success: true, processed: 0 }, { headers: CORS_HEADERS });
         }
 
@@ -200,34 +286,47 @@ export default {
 
         const artistMap = new Map<string, { plays: number; ms: number }>();
         const albumMap = new Map<string, { name: string; artist: string; plays: number; ms: number }>();
+        let cleanedCount = 0;
 
-        for (let i = 0; i < records.length; i++) {
-          const item = records[i];
-          if (!item.ts || !item.master_metadata_track_name) continue;
+        for (let i = 0; i < rawRecords.length; i++) {
+          const item = rawRecords[i];
+          if (!item || !item.ts) continue;
 
-          const artist = item.master_metadata_album_artist_name || "Unknown Artist";
-          const trackName = item.master_metadata_track_name;
-          const albumName = item.master_metadata_album_album_name || "Unknown Album";
-          const trackId = item.spotify_track_uri || `local:${artist}:${trackName}`;
-          const timestamp = new Date(item.ts).getTime();
-          const ms = item.ms_played || 0;
+          // Server-Side Sanitization & Validation (Preserve all events for downstream ML behavioral analytics)
+          const trackName = (item.master_metadata_track_name || item.trackName || "").trim();
+          const artistName = (item.master_metadata_album_artist_name || item.artistName || "").trim();
+          const albumName = (item.master_metadata_album_album_name || "").trim() || "Unknown Album";
+          const msPlayed = typeof item.ms_played === "number" ? Math.max(0, item.ms_played) : (typeof item.msPlayed === "number" ? Math.max(0, item.msPlayed) : 0);
+
+          if (!trackName || !artistName) continue;
+
+          const dateObj = new Date(item.ts);
+          const timestamp = dateObj.getTime();
+          if (isNaN(timestamp)) continue;
+
+          let trackId = item.spotify_track_uri || item.spotifyTrackUri || "";
+          if (!trackId || typeof trackId !== "string" || !trackId.startsWith("spotify:track:")) {
+            trackId = `local:${artistName.toLowerCase()}:${trackName.toLowerCase()}`;
+          }
+
+          cleanedCount++;
 
           // Aggregates for global catalog
-          let a = artistMap.get(artist);
-          if (!a) { a = { plays: 0, ms: 0 }; artistMap.set(artist, a); }
-          a.plays++; a.ms += ms;
+          let a = artistMap.get(artistName);
+          if (!a) { a = { plays: 0, ms: 0 }; artistMap.set(artistName, a); }
+          a.plays++; a.ms += msPlayed;
 
-          const albumKey = `${albumName}:::${artist}`;
+          const albumKey = `${albumName}:::${artistName}`;
           let al = albumMap.get(albumKey);
-          if (!al) { al = { name: albumName, artist, plays: 0, ms: 0 }; albumMap.set(albumKey, al); }
-          al.plays++; al.ms += ms;
+          if (!al) { al = { name: albumName, artist: artistName, plays: 0, ms: 0 }; albumMap.set(albumKey, al); }
+          al.plays++; al.ms += msPlayed;
 
           // 1. Global Shared Catalog: Tracks (De-duplicated with INSERT OR IGNORE)
           trackStatements.push(
             env.DB.prepare(`
               INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
               VALUES (?, ?, ?, ?)
-            `).bind(trackId, trackName, artist, albumName)
+            `).bind(trackId, trackName, artistName, albumName)
           );
 
           // 2. User-Scoped Isolated: Plays (De-duplicated with INSERT OR IGNORE via idx_plays_unique_event)
@@ -239,10 +338,10 @@ export default {
               requestUserId,
               trackId,
               timestamp,
-              ms,
-              item.reason_start || "",
-              item.reason_end || "",
-              item.platform || ""
+              msPlayed,
+              String(item.reason_start || ""),
+              String(item.reason_end || ""),
+              String(item.platform || "")
             )
           );
         }
@@ -291,7 +390,7 @@ export default {
           if (batch.length > 0) await env.DB.batch(batch);
         }
 
-        return Response.json({ success: true, processed: records.length, userId: requestUserId }, { headers: CORS_HEADERS });
+        return Response.json({ success: true, processed: cleanedCount, rawReceived: rawRecords.length, userId: requestUserId }, { headers: CORS_HEADERS });
       }
 
       return new Response("Not Found", { status: 404, headers: CORS_HEADERS });

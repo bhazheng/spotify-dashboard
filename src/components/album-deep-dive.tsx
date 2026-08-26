@@ -45,11 +45,19 @@ export function AlbumDeepDive({ selectedAlbum, isDataInDatabase, dateRange, onCl
 
     let isMounted = true;
 
+    // 100% Server-Side Execution via REST API (/api/vault/album-dive)
     const fetchAlbumData = async () => {
       setIsLoading(true);
       try {
-        const plays = await getAllValidPlaysFromDB();
+        const rawPlays = await getAllValidPlaysFromDB();
         const accessToken = (session as any)?.accessToken;
+
+        // Filter only plays for this album to send a minimal payload to server
+        const albumPlays = rawPlays.filter(
+          (p) =>
+            p.master_metadata_album_album_name?.toLowerCase() === selectedAlbum.name.toLowerCase() &&
+            p.master_metadata_album_artist_name?.toLowerCase() === selectedAlbum.artist.toLowerCase()
+        );
 
         const res = await fetch("/api/vault/album-dive", {
           method: "POST",
@@ -57,7 +65,7 @@ export function AlbumDeepDive({ selectedAlbum, isDataInDatabase, dateRange, onCl
           body: JSON.stringify({
             albumName: selectedAlbum.name,
             artistName: selectedAlbum.artist,
-            plays,
+            plays: albumPlays,
             dateRange,
             accessToken,
           }),
@@ -70,7 +78,7 @@ export function AlbumDeepDive({ selectedAlbum, isDataInDatabase, dateRange, onCl
           }
         }
       } catch (err) {
-        console.error("Failed to load album deep dive:", err);
+        console.error("Failed to load server album deep dive:", err);
       } finally {
         if (isMounted) setIsLoading(false);
       }

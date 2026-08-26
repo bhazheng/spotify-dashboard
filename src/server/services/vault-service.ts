@@ -1,6 +1,6 @@
 import { VaultStats, DateRangeFilter } from "@/shared/types";
 
-const CLOUD_API_URL = process.env.NEXT_PUBLIC_CLOUD_API_URL || "http://127.0.0.1:8787";
+const CLOUD_API_URL = process.env.NEXT_PUBLIC_WORKER_URL || process.env.NEXT_PUBLIC_CLOUD_API_URL || "http://127.0.0.1:8787";
 
 export class VaultService {
   /**
@@ -8,7 +8,10 @@ export class VaultService {
    */
   static async checkCloudHealth(): Promise<boolean> {
     try {
-      const res = await fetch(`${CLOUD_API_URL}/api/health`, { method: "GET" });
+      const res = await fetch(`${CLOUD_API_URL}/api/health`, {
+        method: "GET",
+        signal: AbortSignal.timeout(3000),
+      });
       return res.ok;
     } catch {
       return false;
@@ -21,11 +24,15 @@ export class VaultService {
   static async getD1Stats(
     startTimestamp: number = 0,
     endTimestamp: number = Date.now(),
-    sortBy: "plays" | "ms" = "ms"
+    sortBy: "plays" | "ms" = "ms",
+    userId: string = "default-user"
   ): Promise<any | null> {
     try {
-      const url = `${CLOUD_API_URL}/api/vault/stats?start=${startTimestamp}&end=${endTimestamp}&sortBy=${sortBy}`;
-      const res = await fetch(url, { method: "GET" });
+      const url = `${CLOUD_API_URL}/api/vault/stats?start=${startTimestamp}&end=${endTimestamp}&sortBy=${sortBy}&userId=${encodeURIComponent(userId)}`;
+      const res = await fetch(url, {
+        method: "GET",
+        headers: { "X-User-Id": userId },
+      });
       if (!res.ok) return null;
       return await res.json();
     } catch (e) {
@@ -37,11 +44,17 @@ export class VaultService {
   /**
    * Query artist deep dive details from Local/Remote D1 SQL
    */
-  static async getD1ArtistDetail(artistName: string): Promise<any | null> {
+  static async getD1ArtistDetail(
+    artistName: string,
+    userId: string = "default-user"
+  ): Promise<any | null> {
     try {
       const encoded = encodeURIComponent(artistName);
-      const url = `${CLOUD_API_URL}/api/vault/artist/${encoded}`;
-      const res = await fetch(url, { method: "GET" });
+      const url = `${CLOUD_API_URL}/api/vault/artist/${encoded}?userId=${encodeURIComponent(userId)}`;
+      const res = await fetch(url, {
+        method: "GET",
+        headers: { "X-User-Id": userId },
+      });
       if (!res.ok) return null;
       return await res.json();
     } catch (e) {
@@ -53,13 +66,22 @@ export class VaultService {
   /**
    * Batch ingest playback records into Local/Remote D1
    */
-  static async syncChunkToD1(records: any[]): Promise<boolean> {
+  static async syncChunkToD1(
+    records: any[],
+    userId: string = "default-user"
+  ): Promise<boolean> {
     try {
       const url = `${CLOUD_API_URL}/api/vault/batch-ingest`;
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(records),
+        headers: {
+          "Content-Type": "application/json",
+          "X-User-Id": userId,
+        },
+        body: JSON.stringify({
+          userId,
+          records,
+        }),
       });
       return res.ok;
     } catch (e) {
@@ -71,12 +93,18 @@ export class VaultService {
   /**
    * Push encrypted zip backup or raw artifact to Local/Remote Cloudflare R2
    */
-  static async backupZipToR2(zipBlob: Blob): Promise<{ success: boolean; key?: string }> {
+  static async backupZipToR2(
+    zipBlob: Blob | ArrayBuffer,
+    userId: string = "default-user"
+  ): Promise<{ success: boolean; key?: string }> {
     try {
-      const url = `${CLOUD_API_URL}/api/vault/backup-zip`;
+      const url = `${CLOUD_API_URL}/api/vault/backup-zip?userId=${encodeURIComponent(userId)}`;
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/zip" },
+        headers: {
+          "Content-Type": "application/zip",
+          "X-User-Id": userId,
+        },
         body: zipBlob,
       });
       if (!res.ok) return { success: false };
@@ -90,13 +118,20 @@ export class VaultService {
   /**
    * Save trained ML model weights to Local/Remote R2
    */
-  static async saveModelToR2(modelName: string, modelBlob: ArrayBuffer): Promise<boolean> {
+  static async saveModelToR2(
+    modelName: string,
+    modelBlob: ArrayBuffer,
+    userId: string = "default-user"
+  ): Promise<boolean> {
     try {
       const encoded = encodeURIComponent(modelName);
-      const url = `${CLOUD_API_URL}/api/vault/model/${encoded}`;
+      const url = `${CLOUD_API_URL}/api/vault/model/${encoded}?userId=${encodeURIComponent(userId)}`;
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/octet-stream" },
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-User-Id": userId,
+        },
         body: modelBlob,
       });
       return res.ok;
@@ -109,11 +144,17 @@ export class VaultService {
   /**
    * Load trained ML model weights from Local/Remote R2
    */
-  static async loadModelFromR2(modelName: string): Promise<ArrayBuffer | null> {
+  static async loadModelFromR2(
+    modelName: string,
+    userId: string = "default-user"
+  ): Promise<ArrayBuffer | null> {
     try {
       const encoded = encodeURIComponent(modelName);
-      const url = `${CLOUD_API_URL}/api/vault/model/${encoded}`;
-      const res = await fetch(url, { method: "GET" });
+      const url = `${CLOUD_API_URL}/api/vault/model/${encoded}?userId=${encodeURIComponent(userId)}`;
+      const res = await fetch(url, {
+        method: "GET",
+        headers: { "X-User-Id": userId },
+      });
       if (!res.ok) return null;
       return await res.arrayBuffer();
     } catch (e) {

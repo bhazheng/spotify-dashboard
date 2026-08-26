@@ -238,7 +238,7 @@ export async function ingestHistoryChunk(chunkData: any[]) {
   const playPuts: Promise<any>[] = [];
 
   for (const item of chunkData) {
-    if (!item.ts || !item.master_metadata_track_name || item.ms_played < 30000) continue;
+    if (!item.ts || !item.master_metadata_track_name) continue;
 
     const artistName = item.master_metadata_album_artist_name || 'Unknown Artist';
     const trackName = item.master_metadata_track_name;

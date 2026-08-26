@@ -17,7 +17,8 @@ import {
   Laptop,
   Sparkles,
 } from "lucide-react";
-import { getTrackDeepDive, TrackDeepDiveData } from "@/lib/vault-db-track-dive";
+import { TrackDeepDiveData } from "@/lib/vault-db-track-dive";
+import { getAllValidPlaysFromDB } from "@/lib/vault-db";
 import { motion, AnimatePresence } from "motion/react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { useSession } from "next-auth/react";
@@ -45,55 +46,46 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
 
     let isMounted = true;
 
-    // 1. Instant calculation from in-memory RAM (< 2ms, 0MB JSON serialization overhead)
-    const renderInstant = async () => {
+    // 100% Server-Side Execution via REST API (/api/vault/track-dive)
+    const fetchTrackData = async () => {
+      setIsLoading(true);
       try {
-        const result = await getTrackDeepDive(
-          selectedTrack.name,
-          selectedTrack.artist,
-          dateRange?.start,
-          dateRange?.end
+        const rawPlays = await getAllValidPlaysFromDB();
+        const accessToken = (session as any)?.accessToken;
+
+        // Filter only plays for this track to send a minimal payload to server
+        const trackPlays = rawPlays.filter(
+          (p: any) =>
+            p.master_metadata_track_name?.toLowerCase() === selectedTrack.name.toLowerCase() &&
+            p.master_metadata_album_artist_name?.toLowerCase() === selectedTrack.artist.toLowerCase()
         );
 
-        if (isMounted) {
-          setData(result);
-          setIsLoading(false);
-        }
+        const res = await fetch("/api/vault/track-dive", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            trackName: selectedTrack.name,
+            artistName: selectedTrack.artist,
+            plays: trackPlays,
+            dateRange,
+            accessToken,
+          }),
+        });
 
-        // 2. Non-blocking background API fetch to lightweight endpoint if image or preview URL is missing
-        const accessToken = (session as any)?.accessToken;
-        if (accessToken && (!result.albumImageUrl || !result.audioPreviewUrl) && isMounted) {
-          const queryParams = result.spotifyUri
-            ? `id=${encodeURIComponent(result.spotifyUri)}`
-            : `track=${encodeURIComponent(selectedTrack.name)}&artist=${encodeURIComponent(selectedTrack.artist)}`;
-
-          fetch(`/api/spotify/track-preview?${queryParams}`, {
-            headers: { Authorization: `Bearer ${accessToken}` },
-          })
-            .then((res) => res.json())
-            .then((trackObj) => {
-              if (isMounted && trackObj && !trackObj.error) {
-                setData((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        spotifyUri: trackObj.spotifyUri || prev.spotifyUri,
-                        albumImageUrl: trackObj.albumImageUrl || prev.albumImageUrl,
-                        albumName: trackObj.albumName || prev.albumName,
-                        audioPreviewUrl: trackObj.audioPreviewUrl || prev.audioPreviewUrl,
-                      }
-                    : prev
-                );
-              }
-            })
-            .catch(() => {});
+        if (res.ok) {
+          const result = await res.json();
+          if (isMounted) {
+            setData(result);
+          }
         }
       } catch (err) {
-        console.error("Failed to load track deep dive:", err);
+        console.error("Failed to load server track deep dive:", err);
+      } finally {
+        if (isMounted) setIsLoading(false);
       }
     };
 
-    renderInstant();
+    fetchTrackData();
 
     return () => {
       isMounted = false;

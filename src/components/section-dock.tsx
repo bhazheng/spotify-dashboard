@@ -16,6 +16,7 @@ export function SectionDock() {
   };
 
   const sections = [
+    { id: "section-telemetry", label: "Live Telemetry Studio", icon: Sparkles },
     { id: "section-search", label: "Catalog Search", icon: Search },
     { id: "section-recommendations", label: "Smart Discovery", icon: Compass },
     { id: "section-top-items", label: "Top Tracks & Artists", icon: Disc3 },

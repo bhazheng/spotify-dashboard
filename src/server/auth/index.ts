@@ -14,6 +14,8 @@ const scopes = [
   "user-read-playback-position",
   "playlist-read-private",
   "playlist-read-collaborative",
+  "playlist-modify-public",
+  "playlist-modify-private",
 ].join(" ");
 
 const clientId = process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "";

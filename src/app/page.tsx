@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { useSession, signIn } from "next-auth/react";
@@ -14,6 +14,8 @@ import { RecommendationsView } from "@/components/recommendations-view";
 import { DiscoverSection } from "@/components/discover-section";
 import { NowPlayingBar } from "@/components/now-playing-bar";
 import { GenreCloud } from "@/components/genre-cloud";
+import { LiveTasteRadar } from "@/components/live-telemetry/live-taste-radar";
+import { LivePopularityMatrix } from "@/components/live-telemetry/live-popularity-matrix";
 import { SectionDock } from "@/components/section-dock";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -104,23 +106,33 @@ export default function DashboardPage() {
                 <UserProfileCard user={currentUserProfile || null} />
               </div>
 
-              {/* 1. Live Catalog Search Discovery (/v1/search) */}
+              {/* 1. Live Telemetry Studio (Taste Radar & Popularity Matrix) */}
+              <div id="section-telemetry" className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7">
+                <div className="lg:col-span-7">
+                  <LiveTasteRadar />
+                </div>
+                <div className="lg:col-span-5">
+                  <LivePopularityMatrix />
+                </div>
+              </div>
+
+              {/* 2. Live Catalog Search Discovery (/v1/search) */}
               <div id="section-search">
                 <SpotifySearchBox />
               </div>
 
-              {/* 2. Algorithmic Recommendations */}
+              {/* 3. Algorithmic Recommendations */}
               <div id="section-recommendations">
                 <RecommendationsView />
               </div>
 
-              {/* 3. Top Items Sections (/v1/me/top/tracks & /v1/me/top/artists) */}
+              {/* 4. Top Items Sections (/v1/me/top/tracks & /v1/me/top/artists) */}
               <div id="section-top-items" className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
                 <TopTracks />
                 <TopArtists />
               </div>
 
-              {/* 4. Sound Palette & Genre Spectrum */}
+              {/* 5. Sound Palette & Genre Spectrum */}
               <div id="section-genres">
                 <GenreCloud />
               </div>

@@ -76,6 +76,22 @@ export async function backupZipToCloudR2(
   fileBlob: Blob | ArrayBuffer,
   userId: string = "default-user"
 ): Promise<{ success: boolean; key: string }> {
+  // 1. Try internal Next.js REST route
+  try {
+    const formData = new FormData();
+    formData.append("file", fileBlob instanceof Blob ? fileBlob : new Blob([fileBlob]));
+    formData.append("userId", userId);
+
+    const res = await fetch("/api/vault/backup", {
+      method: "POST",
+      body: formData,
+    });
+    if (res.ok) return res.json();
+  } catch {
+    // ignore
+  }
+
+  // 2. Direct Worker endpoint
   const base = CLOUD_API_URL || "";
   const url = `${base}/api/vault/backup-zip?userId=${encodeURIComponent(userId)}`;
   const res = await fetch(url, {
@@ -94,25 +110,24 @@ export async function backupZipToCloudR2(
 
 /**
  * Ingest a batch of streaming history records into Cloudflare D1 database in safe chunks of 50.
+ * Automatically tries internal server route `/api/vault/ingest` first before direct worker fetch.
  */
 export async function batchIngestToCloudD1(
   records: any[],
   userId: string = "default-user"
 ): Promise<{ success: boolean; processed: number }> {
-  const base = CLOUD_API_URL || "";
-  const url = `${base}/api/vault/batch-ingest`;
   const CHUNK_SIZE = 50;
   let totalProcessed = 0;
 
   for (let i = 0; i < records.length; i += CHUNK_SIZE) {
     const chunk = records.slice(i, i + CHUNK_SIZE);
+    let success = false;
+
+    // 1. Try Next.js server-side route
     try {
-      const res = await fetch(url, {
+      const res = await fetch("/api/vault/ingest", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-User-Id": userId,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId,
           records: chunk,
@@ -120,9 +135,32 @@ export async function batchIngestToCloudD1(
       });
       if (res.ok) {
         totalProcessed += chunk.length;
+        success = true;
       }
     } catch {
-      // Non-blocking catch to ensure local IndexedDB ingestion completes without interruption
+      // ignore
+    }
+
+    // 2. Fallback to direct Worker endpoint if Next.js route wasn't reached
+    if (!success && CLOUD_API_URL) {
+      try {
+        const res = await fetch(`${CLOUD_API_URL}/api/vault/batch-ingest`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-User-Id": userId,
+          },
+          body: JSON.stringify({
+            userId,
+            records: chunk,
+          }),
+        });
+        if (res.ok) {
+          totalProcessed += chunk.length;
+        }
+      } catch {
+        // non-blocking
+      }
     }
   }
 

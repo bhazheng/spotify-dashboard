@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tags, Sparkles, Loader2, PieChart, Layers, Disc3 } from "lucide-react";
-import { useTopArtists } from "@/lib/api-hooks";
+import { useLiveGenres } from "@/lib/api-hooks";
 import { motion, AnimatePresence } from "motion/react";
 
 type TimeRange = "short_term" | "medium_term" | "long_term";
@@ -55,198 +55,124 @@ const PALETTE_COLORS = [
 
 export function GenreCloud() {
   const [timeRange, setTimeRange] = useState<TimeRange>("medium_term");
-  const { data: artists = [], isLoading } = useTopArtists(timeRange);
+  const { data: genresResult, isLoading } = useLiveGenres(timeRange);
 
-  // Compute and rank genre frequencies and percentages
-  const { genreStats, totalGenreCount, dominantGenre } = useMemo(() => {
-    const counts: Record<string, number> = {};
-    let total = 0;
-
-    artists.forEach((artist) => {
-      artist.genres?.forEach((genre) => {
-        const clean = genre.toLowerCase().trim();
-        counts[clean] = (counts[clean] || 0) + 1;
-        total += 1;
-      });
-    });
-
-    const sorted = Object.entries(counts)
-      .sort((a, b) => b[1] - a[1])
-      .map(([name, count]) => ({
-        name,
-        count,
-        percent: total > 0 ? Math.round((count / total) * 100) : 0,
-      }));
-
-    return {
-      genreStats: sorted.slice(0, 18),
-      totalGenreCount: Object.keys(counts).length,
-      dominantGenre: sorted[0] || null,
-    };
-  }, [artists]);
-
-  const topFive = genreStats.slice(0, 5);
+  const genres = genresResult?.genres || [];
+  const totalGenreCount = genresResult?.totalGenres || 0;
+  const dominantGenre = genres[0] || null;
 
   return (
     <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-6 shadow-xl overflow-hidden">
       <CardHeader className="p-0 pb-4 border-b border-white/10">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <CardTitle className="text-sm sm:text-base font-mono flex items-center gap-2 text-foreground">
-              <Tags className="h-4 w-4 text-accent" />
-              <span>Top Genres & Sound Spectrum</span>
+              <Tags className="h-4 w-4 text-primary" />
+              <span>Sound Palette &amp; Genre Spectrum</span>
               {isLoading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground ml-1" />}
             </CardTitle>
             <CardDescription className="text-[11px] font-mono text-muted-foreground mt-0.5">
-              Frequency breakdown & categorical distribution across your top {artists.length} artists
+              Micro-genres computed by server from your top artists rotation.
             </CardDescription>
           </div>
 
-          {/* Time Range Filter */}
-          <div className="flex items-center p-1 bg-white/5 border border-white/10 rounded-xl shrink-0">
-            {TIME_RANGES.map((t) => {
-              const active = timeRange === t.id;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => setTimeRange(t.id)}
-                  className={`relative px-3 py-1 text-[10px] font-mono rounded-lg transition-all ${
-                    active 
-                      ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" 
-                      : "text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent"
-                  }`}
-                >
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            {dominantGenre && (
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary font-mono text-[9px] px-2 py-0.5 hidden md:inline-flex capitalize">
+                <Sparkles className="h-3 w-3 mr-1" /> Dominant: {dominantGenre.name}
+              </Badge>
+            )}
+
+            {/* Time Range Filter (Solid Filled Style) */}
+            <div className="flex items-center p-1 bg-white/5 border border-white/10 rounded-xl shrink-0">
+              {TIME_RANGES.map((t) => {
+                const active = timeRange === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setTimeRange(t.id)}
+                    className={`relative px-3 py-1 text-[10px] font-mono rounded-lg transition-all ${
+                      active
+                        ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary"
+                        : "text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent"
+                    }`}
+                  >
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </CardHeader>
 
-      <CardContent className="p-0 pt-4 space-y-5">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={timeRange}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="space-y-4"
-          >
-            {/* Top Spectrum Summary Hero Row */}
-            {dominantGenre && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-1">
-                  <span className="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-primary" />
-                    Dominant Sound Anchor
-                  </span>
-                  <p className="text-sm sm:text-base font-mono font-bold capitalize text-primary truncate">
-                    {dominantGenre.name}
-                  </p>
-                  <span className="text-[10px] font-mono text-muted-foreground">
-                    {dominantGenre.percent}% of primary artist catalog
-                  </span>
-                </div>
+      <CardContent className="p-0 pt-6 space-y-6">
+        {/* Top Dominant Genre Horizontal Spectrum Bar */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground">
+            <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-foreground">
+              <Layers className="h-3.5 w-3.5 text-primary" /> Primary Spectrum Distribution
+            </span>
+            <span>{totalGenreCount} Unique Micro-genres</span>
+          </div>
 
-                <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-1">
-                  <span className="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1.5">
-                    <Layers className="h-3.5 w-3.5 text-secondary" />
-                    Subgenre Diversity
-                  </span>
-                  <p className="text-sm sm:text-base font-mono font-bold text-secondary">
-                    {totalGenreCount} Distinct Styles
-                  </p>
-                  <span className="text-[10px] font-mono text-muted-foreground">
-                    Across {artists.length} mapped creators
-                  </span>
-                </div>
+          {/* Segmented Stacked Spectrum Bar */}
+          <div className="h-3 w-full rounded-full overflow-hidden bg-black/40 border border-white/10 flex p-0.5 gap-0.5">
+            {genres.slice(0, 7).map((genre: any, idx: number) => {
+              const color = PALETTE_COLORS[idx % PALETTE_COLORS.length];
+              return (
+                <motion.div
+                  key={genre.name}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.max(5, genre.pct)}%` }}
+                  transition={{ duration: 0.5, delay: idx * 0.05 }}
+                  className={`h-full rounded-sm ${color.bar}`}
+                  title={`${genre.name}: ${genre.pct}%`}
+                />
+              );
+            })}
+          </div>
+        </div>
 
-                <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-2 flex flex-col justify-between">
-                  <div className="flex items-center justify-between text-[10px] font-mono">
-                    <span className="text-muted-foreground uppercase flex items-center gap-1">
-                      <PieChart className="h-3 w-3 text-accent" />
-                      Top Spectrum Share
-                    </span>
-                    <span className="text-accent font-bold">
-                      Top 5: {topFive.reduce((acc, g) => acc + g.percent, 0)}%
-                    </span>
-                  </div>
+        {/* Dynamic Micro-Genre Pill Cloud */}
+        <div className="space-y-3">
+          <span className="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1">
+            <PieChart className="h-3 w-3 text-accent" /> Active Sub-genres &amp; Tags
+          </span>
 
-                  {/* Multi-segmented distribution bar */}
-                  <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden flex shadow-inner">
-                    {topFive.map((g, idx) => {
-                      const color = PALETTE_COLORS[idx % PALETTE_COLORS.length];
-                      return (
-                        <div
-                          key={g.name}
-                          style={{ width: `${Math.max(4, g.percent)}%` }}
-                          className={`h-full ${color.bar} transition-all duration-500`}
-                          title={`${g.name}: ${g.percent}%`}
-                        />
-                      );
-                    })}
-                  </div>
+          <div className="flex flex-wrap gap-2 max-h-[220px] overflow-y-auto custom-scrollbar p-1">
+            <AnimatePresence mode="popLayout">
+              {genres.map((genre: any, idx: number) => {
+                const color = PALETTE_COLORS[idx % PALETTE_COLORS.length];
 
-                  <div className="flex items-center gap-2 overflow-x-auto text-[9px] font-mono text-muted-foreground pt-0.5 truncate">
-                    {topFive.map((g, idx) => {
-                      const color = PALETTE_COLORS[idx % PALETTE_COLORS.length];
-                      return (
-                        <span key={g.name} className="flex items-center gap-1 shrink-0">
-                          <span className={`h-1.5 w-1.5 rounded-full ${color.bar}`} />
-                          <span className="capitalize">{g.name}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Genre Pills Cloud (Solid Filled Gruvbox Style) */}
-            {genreStats.length > 0 ? (
-              <div className="flex flex-wrap gap-2 pt-1">
-                {genreStats.map((item, idx) => {
-                  const color = PALETTE_COLORS[idx % PALETTE_COLORS.length];
-                  const isTopThree = idx < 3;
-
-                  return (
-                    <motion.div
-                      key={item.name}
-                      initial={{ opacity: 0, scale: 0.92 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.2, delay: idx * 0.015 }}
+                return (
+                  <motion.div
+                    key={genre.name}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    transition={{ duration: 0.2, delay: idx * 0.01 }}
+                  >
+                    <Badge
+                      className={`text-[10px] font-mono capitalize px-2.5 py-1 rounded-lg border font-bold shadow-sm transition-all hover:scale-105 cursor-default ${color.badge}`}
                     >
-                      <Badge
-                        className={`font-mono transition-all cursor-default text-xs py-1.5 px-3 rounded-xl flex items-center gap-2 border font-bold ${color.badge} ${
-                          isTopThree ? "shadow-md scale-105" : "opacity-95"
-                        }`}
-                      >
-                        {isTopThree && (
-                          <span className="text-[8px] font-bold px-1.5 py-0.2 rounded-md bg-black/40 text-white">
-                            #{idx + 1}
-                          </span>
-                        )}
-                        <span className="capitalize">{item.name}</span>
-                        <span className="text-[9px] font-mono font-bold bg-black/20 text-current px-1.5 py-0.5 rounded-md">
-                          {item.count}x • {item.percent}%
-                        </span>
-                      </Badge>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="py-8 text-center space-y-2">
-                <Disc3 className="h-8 w-8 mx-auto text-muted-foreground animate-spin" />
-                <p className="text-xs font-mono text-muted-foreground">
-                  Analyzing artist sound frequencies and generating genre spectrum...
-                </p>
+                      <span>{genre.name}</span>
+                      <span className="ml-1.5 opacity-75 text-[8px] font-normal">
+                        {genre.count}
+                      </span>
+                    </Badge>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+
+            {!isLoading && genres.length === 0 && (
+              <div className="w-full py-8 text-center text-xs font-mono text-muted-foreground">
+                No genre tags recorded in this time range.
               </div>
             )}
-          </motion.div>
-        </AnimatePresence>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

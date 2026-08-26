@@ -13,13 +13,11 @@ export async function GET(req: NextRequest) {
     }
 
     try {
-      const data = await spotifyFetch<{ items: SpotifyApi.PlaylistObjectSimplified[] }>(
-        "/me/playlists?limit=50",
-        token
-      );
-      return NextResponse.json(data?.items || [], {
+      const data = await spotifyFetch<any>("/me/playlists?limit=50", token);
+      const items = Array.isArray(data) ? data : (data?.items || []);
+      return NextResponse.json(items, {
         status: 200,
-        headers: { "Cache-Control": "private, max-age=60" },
+        headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=300" },
       });
     } catch (err: any) {
       console.warn("[/api/spotify/playlists] Warning:", err?.message || err);
