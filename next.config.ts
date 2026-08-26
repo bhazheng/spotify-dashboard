@@ -5,7 +5,9 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts", "date-fns", "motion"],
   },
+  images: {
+    unoptimized: true,
+  },
 };
 
 export default nextConfig;
-
