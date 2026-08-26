@@ -41,22 +41,17 @@ jobs:
         run: |
           echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
 
-      - name: Setup pnpm cache
+      # Official Next.js & PNPM Incremental Build Cache Spec
+      - name: Next.js & Package Manager Cache
         uses: actions/cache@v4
         with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          path: |
+            ${{ env.STORE_PATH }}
+            ${{ github.workspace }}/.next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}
           restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Setup Next.js Turbopack cache
-        uses: actions/cache@v4
-        with:
-          path: .next/cache
-          key: ${{ runner.os }}-next-cache-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ hashFiles('src/**/*.{ts,tsx,js,jsx}') }}
-          restore-keys: |
-            ${{ runner.os }}-next-cache-${{ hashFiles('**/pnpm-lock.yaml') }}-
-            ${{ runner.os }}-next-cache-
+            ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-
+            ${{ runner.os }}-nextjs-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile=false --prefer-offline
@@ -85,6 +80,7 @@ jobs:
               NEW_D1_OUT=$(npx wrangler d1 create spotify-vault-db 2>&1 || true)
               NEW_D1_ID=$(echo "$NEW_D1_OUT" | grep -o '[a-f0-9]\{8\}-[a-f0-9]\{4\}-[a-f0-9]\{4\}-[a-f0-9]\{4\}-[a-f0-9]\{12\}' | head -n 1)
               if [ -n "$NEW_D1_ID" ]; then
+                echo "Created D1 with ID: $NEW_D1_ID"
                 sed -i "s/database_id = .*/database_id = \"$NEW_D1_ID\"/" wrangler.toml
               fi
             fi
@@ -161,9 +157,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-pnpm-worker-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: |
-            ${{ runner.os }}-pnpm-store-
+            ${{ runner.os }}-pnpm-worker-
 
       - name: Install Worker dependencies
         working-directory: worker
