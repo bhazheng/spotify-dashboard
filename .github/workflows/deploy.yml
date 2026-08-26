@@ -100,6 +100,15 @@ jobs:
           NEXT_PUBLIC_WORKER_URL: ${{ secrets.NEXT_PUBLIC_WORKER_URL }}
         run: pnpm run build
 
+      - name: Ensure Pages Project Exists
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          echo "Ensuring Cloudflare Pages project 'spotify-dashboard' exists..."
+          npx wrangler pages project create spotify-dashboard --production-branch=main 2>&1 || true
+
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         env:
@@ -171,7 +180,6 @@ jobs:
             sed -i "s/database_id = .*/database_id = \"$CUSTOM_D1_ID\"/" worker/wrangler.toml
           else
             echo "Querying or creating D1 Database on Cloudflare..."
-            # Try to get database id or create if not exists
             D1_OUTPUT=$(npx wrangler d1 list --json 2>/dev/null || true)
             D1_ID=$(echo "$D1_OUTPUT" | grep -o '"uuid":"[^"]*' | grep -o '[^"]*$' | head -n 1)
             if [ -n "$D1_ID" ]; then
@@ -187,7 +195,6 @@ jobs:
               fi
             fi
           fi
-          cat worker/wrangler.toml
 
       - name: Deploy Worker via Wrangler
         uses: cloudflare/wrangler-action@v3
