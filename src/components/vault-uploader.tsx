@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useEffect } from "react";
 import { useDropzone } from "react-dropzone";
+import { useSession } from "next-auth/react";
 import JSZip from "jszip";
 import {
   Upload,
@@ -25,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "motion/react";
 
 import { getVaultDB, ingestHistoryChunk, clearVaultDB, getGlobalTrackMap, invalidateTrackCache, getVaultInitialData, getStatsByDateRange } from "@/lib/vault-db";
-import { checkCloudHealth, batchIngestToCloudD1 } from "@/lib/cloud-vault";
+import { checkCloudHealth, batchIngestToCloudD1, backupZipToCloudR2 } from "@/lib/cloud-vault";
 
 export interface VaultStats {
   totalPlays: number;
@@ -39,6 +40,8 @@ export interface VaultStats {
 }
 
 export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultStats) => void }) {
+  const { data: session } = useSession();
+  const userId = (session?.user as any)?.id || session?.user?.email || "default-user";
   const [isProcessing, setIsProcessing] = useState(false);
   const [progressText, setProgressText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -87,20 +90,30 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
       invalidateTrackCache();
       await clearVaultDB();
 
-      // Ingest directly into the database in bulk
+      // Step 1: Backup Raw ZIP archive directly to Cloudflare R2 Bucket (User-Partitioned)
+      if (syncToCloud && isCloudAvailable) {
+        setProgressText("Uploading raw ZIP backup to Cloudflare R2 Object Storage...");
+        try {
+          await backupZipToCloudR2(file, userId);
+        } catch (r2Err) {
+          console.warn("R2 backup upload warning:", r2Err);
+        }
+      }
+
+      // Step 2: Ingest directly into local IndexedDB and Cloudflare D1
       for (let i = 0; i < historyFiles.length; i++) {
         setProgressText(`Writing chunk ${i + 1} of ${historyFiles.length} directly to Database...`);
         const jsonString = await historyFiles[i].async("string");
         const chunkData = JSON.parse(jsonString);
 
-        // Step 1: Write directly to local IndexedDB (Fast Bulk Ingest)
+        // A: Local IndexedDB (Instant offline storage)
         await ingestHistoryChunk(chunkData);
 
-        // Step 2: Stream to Cloudflare D1 in safe sub-batches
+        // B: Cloudflare D1 SQL (Safe sub-batches of 50 per user)
         if (syncToCloud && isCloudAvailable) {
           setProgressText(`Syncing chunk ${i + 1}/${historyFiles.length} to Cloudflare D1 SQL...`);
           try {
-            await batchIngestToCloudD1(chunkData);
+            await batchIngestToCloudD1(chunkData, userId);
           } catch (d1Err) {
             console.warn("D1 batch ingest error:", d1Err);
           }

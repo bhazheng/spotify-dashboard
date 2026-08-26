@@ -1,30 +1,31 @@
-﻿"use client";
+"use client";
 
-import React, { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import React, { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Compass, Sparkles, ArrowRight, Loader2 } from "lucide-react";
+import { Compass, Sparkles, Loader2, ArrowRight } from "lucide-react";
 import { useServerMLModel } from "@/lib/use-server-ml";
-import { DateRangeFilter } from "@/shared/types";
+import { MarkovModelSummary, MarkovRecommendation } from "@/server/ml/markov-service";
 
-interface NextTrackRecommenderProps {
-  isDataInDatabase: boolean;
-  dateRange?: DateRangeFilter | null;
+interface MarkovData {
+  summary: MarkovModelSummary;
+  recommendation?: MarkovRecommendation;
+  topTrackList: string[];
 }
 
-export function NextTrackRecommender({ isDataInDatabase, dateRange }: NextTrackRecommenderProps) {
+export function NextTrackRecommender({ isDataInDatabase, dateRange }: { isDataInDatabase: boolean; dateRange?: any }) {
   const [selectedSeed, setSelectedSeed] = useState<string>("");
-  const { data, loading: isLoading } = useServerMLModel<any>("markov", isDataInDatabase, dateRange, { seed: selectedSeed });
 
-  const topTrackList: string[] = data?.topTrackList || [];
-  const recommendation = data?.recommendation;
+  const { data, loading: isLoading } = useServerMLModel<MarkovData>(
+    "markov",
+    isDataInDatabase,
+    dateRange,
+    selectedSeed ? { seedTrack: selectedSeed } : undefined
+  );
+
   const summary = data?.summary;
-
-  useEffect(() => {
-    if (topTrackList.length > 0 && !selectedSeed) {
-      setSelectedSeed(topTrackList[0]);
-    }
-  }, [topTrackList, selectedSeed]);
+  const recommendation = data?.recommendation;
+  const topTrackList = data?.topTrackList || [];
 
   const handleSelectTrack = (track: string) => {
     setSelectedSeed(track);
@@ -41,16 +42,19 @@ export function NextTrackRecommender({ isDataInDatabase, dateRange }: NextTrackR
               <Compass className="h-5 w-5 text-primary" />
               <span>Next-Track Markov Recommender</span>
               <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
-                Backend ML Model
+                Bayesian Transfer Fine-Tuned
               </Badge>
             </CardTitle>
             <CardDescription className="text-xs font-mono mt-1">
-              Computes transition probabilities from session stream sequences.
+              Computes transition probabilities from session stream sequences with adaptive global prior fine-tuning.
             </CardDescription>
           </div>
 
           {summary && (
-            <div className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
+            <div className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground flex-wrap">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
+                {summary.tuningStatus}
+              </Badge>
               <span className="bg-black/30 px-2.5 py-1 rounded border border-white/5">
                 Density: <strong className="text-foreground">{summary.matrixDensity}%</strong>
               </span>
@@ -62,11 +66,11 @@ export function NextTrackRecommender({ isDataInDatabase, dateRange }: NextTrackR
         </div>
       </CardHeader>
 
-      <CardContent className="p-4 sm:p-5 space-y-6">
+      <CardContent className="p-4 sm:p-6 space-y-6">
         {isLoading && !data ? (
-          <div className="h-48 flex flex-col items-center justify-center gap-3">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            <span className="text-xs font-mono text-muted-foreground">Evaluating Markov transition matrices on backend...</span>
+          <div className="flex flex-col items-center justify-center p-12 gap-3">
+            <Loader2 className="h-6 w-6 text-primary animate-spin" />
+            <p className="text-xs font-mono text-muted-foreground">Building Markov sequence transition matrix on backend...</p>
           </div>
         ) : (
           <>
@@ -127,30 +131,25 @@ export function NextTrackRecommender({ isDataInDatabase, dateRange }: NextTrackR
                       onClick={() => handleSelectTrack(`${pred.track}:::${pred.artist}`)}
                       className="group bg-white/5 hover:bg-primary/10 border border-white/5 hover:border-primary/30 rounded-lg p-3 cursor-pointer transition-all flex flex-col justify-between gap-3"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[10px] font-mono text-muted-foreground font-bold w-4">#{idx + 1}</span>
-                          <span className="text-xs sm:text-sm font-mono font-bold truncate group-hover:text-primary transition-colors">
+                      <div>
+                        <div className="flex items-start justify-between gap-1">
+                          <h4 className="font-mono text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
                             {pred.track}
-                          </span>
+                          </h4>
+                          <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-[8px] px-1.5 py-0.5">
+                            {pred.probability}%
+                          </Badge>
                         </div>
-                        <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-[8px] px-1.5 py-0.5">
-                          {pred.probability}% prob
-                        </Badge>
+                        <p className="font-mono text-[10px] text-muted-foreground truncate mt-0.5">{pred.artist}</p>
                       </div>
 
-                      <div className="space-y-1.5">
-                        <div className="w-full bg-black/40 h-1.5 rounded-full overflow-hidden">
-                          <div
-                            className="bg-primary h-full rounded-full transition-all duration-500"
-                            style={{ width: `${Math.min(100, pred.probability * 2)}%` }}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between text-[9px] font-mono text-muted-foreground">
-                          <span>{pred.count} occurrences</span>
-                          <span className="group-hover:translate-x-0.5 transition-transform text-primary flex items-center">
-                            Queue Next <ArrowRight className="h-2.5 w-2.5 ml-0.5" />
-                          </span>
+                      <div className="flex items-center justify-between text-[9px] font-mono text-muted-foreground border-t border-white/5 pt-2">
+                        <span>
+                          Count: <strong className="text-foreground">{pred.count}x</strong>
+                        </span>
+                        <div className="flex items-center gap-1 text-primary group-hover:translate-x-0.5 transition-transform">
+                          <span>Transition</span>
+                          <ArrowRight className="h-2.5 w-2.5" />
                         </div>
                       </div>
                     </div>
@@ -164,5 +163,3 @@ export function NextTrackRecommender({ isDataInDatabase, dateRange }: NextTrackR
     </Card>
   );
 }
-
-

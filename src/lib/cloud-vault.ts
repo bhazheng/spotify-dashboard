@@ -1,7 +1,7 @@
 import { VaultStats } from "@/components/vault-uploader";
 
-// Production fallback: Worker URL from environment variable or local development fallback
-const CLOUD_API_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
+// Production fallback: Worker URL from environment variable, or same-origin fallback
+const CLOUD_API_URL = process.env.NEXT_PUBLIC_WORKER_URL || (typeof window !== "undefined" && window.location.hostname === "localhost" ? "http://127.0.0.1:8787" : "");
 
 export interface CloudStatsResponse extends Omit<VaultStats, "storageTarget"> {
   storageTarget: "indexeddb" | "cloudflare-d1-r2" | "hybrid";
@@ -16,8 +16,9 @@ export interface CloudArtistDetailResponse {
  * Check if the Cloudflare Edge Worker API is alive and reachable.
  */
 export async function checkCloudHealth(): Promise<boolean> {
+  const url = CLOUD_API_URL ? `${CLOUD_API_URL}/api/health` : "/api/vault/health";
   try {
-    const res = await fetch(`${CLOUD_API_URL}/api/health`, {
+    const res = await fetch(url, {
       method: "GET",
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(2500),
@@ -31,15 +32,19 @@ export async function checkCloudHealth(): Promise<boolean> {
 export const isCloudVaultAvailable = checkCloudHealth;
 
 /**
- * Fetch Aggregated Vault Stats directly from Cloudflare D1 SQL.
+ * Fetch Aggregated Vault Stats directly from Cloudflare D1 SQL scoped to current user.
  */
 export async function getCloudVaultStats(
   startTimestamp: number = 0,
   endTimestamp: number = Date.now(),
-  sortBy: "plays" | "ms" = "ms"
+  sortBy: "plays" | "ms" = "ms",
+  userId: string = "default-user"
 ): Promise<CloudStatsResponse> {
-  const url = `${CLOUD_API_URL}/api/vault/stats?start=${startTimestamp}&end=${endTimestamp}&sortBy=${sortBy}`;
-  const res = await fetch(url);
+  const base = CLOUD_API_URL || "";
+  const url = `${base}/api/vault/stats?start=${startTimestamp}&end=${endTimestamp}&sortBy=${sortBy}&userId=${encodeURIComponent(userId)}`;
+  const res = await fetch(url, {
+    headers: { "X-User-Id": userId },
+  });
   if (!res.ok) {
     throw new Error(`Failed to fetch stats from Cloudflare D1: ${res.statusText}`);
   }
@@ -47,11 +52,17 @@ export async function getCloudVaultStats(
 }
 
 /**
- * Fetch Artist deep dive details from Cloudflare D1.
+ * Fetch Artist deep dive details from Cloudflare D1 scoped to user.
  */
-export async function getCloudArtistDeepDive(artistName: string): Promise<CloudArtistDetailResponse> {
-  const url = `${CLOUD_API_URL}/api/vault/artist/${encodeURIComponent(artistName)}`;
-  const res = await fetch(url);
+export async function getCloudArtistDeepDive(
+  artistName: string,
+  userId: string = "default-user"
+): Promise<CloudArtistDetailResponse> {
+  const base = CLOUD_API_URL || "";
+  const url = `${base}/api/vault/artist/${encodeURIComponent(artistName)}`;
+  const res = await fetch(url, {
+    headers: { "X-User-Id": userId },
+  });
   if (!res.ok) {
     throw new Error(`Failed to fetch artist details from Cloudflare D1: ${res.statusText}`);
   }
@@ -59,15 +70,20 @@ export async function getCloudArtistDeepDive(artistName: string): Promise<CloudA
 }
 
 /**
- * Backup master raw ZIP archive to Cloudflare R2 bucket.
+ * Backup master raw ZIP archive to Cloudflare R2 bucket scoped to user folder.
  */
-export async function backupZipToCloudR2(fileBlob: Blob | ArrayBuffer): Promise<{ success: boolean; key: string }> {
-  const url = `${CLOUD_API_URL}/api/vault/backup-zip`;
+export async function backupZipToCloudR2(
+  fileBlob: Blob | ArrayBuffer,
+  userId: string = "default-user"
+): Promise<{ success: boolean; key: string }> {
+  const base = CLOUD_API_URL || "";
+  const url = `${base}/api/vault/backup-zip?userId=${encodeURIComponent(userId)}`;
   const res = await fetch(url, {
     method: "POST",
     body: fileBlob,
     headers: {
       "Content-Type": "application/zip",
+      "X-User-Id": userId,
     },
   });
   if (!res.ok) {
@@ -77,11 +93,15 @@ export async function backupZipToCloudR2(fileBlob: Blob | ArrayBuffer): Promise<
 }
 
 /**
- * Ingest a batch of streaming history records into Cloudflare D1 database in safe chunks of 60.
+ * Ingest a batch of streaming history records into Cloudflare D1 database in safe chunks of 50.
  */
-export async function batchIngestToCloudD1(records: any[]): Promise<{ success: boolean; processed: number }> {
-  const url = `${CLOUD_API_URL}/api/vault/batch-ingest`;
-  const CHUNK_SIZE = 60;
+export async function batchIngestToCloudD1(
+  records: any[],
+  userId: string = "default-user"
+): Promise<{ success: boolean; processed: number }> {
+  const base = CLOUD_API_URL || "";
+  const url = `${base}/api/vault/batch-ingest`;
+  const CHUNK_SIZE = 50;
   let totalProcessed = 0;
 
   for (let i = 0; i < records.length; i += CHUNK_SIZE) {
@@ -89,8 +109,14 @@ export async function batchIngestToCloudD1(records: any[]): Promise<{ success: b
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(chunk),
+        headers: {
+          "Content-Type": "application/json",
+          "X-User-Id": userId,
+        },
+        body: JSON.stringify({
+          userId,
+          records: chunk,
+        }),
       });
       if (res.ok) {
         totalProcessed += chunk.length;
@@ -103,13 +129,19 @@ export async function batchIngestToCloudD1(records: any[]): Promise<{ success: b
   return { success: true, processed: totalProcessed };
 }
 
-export async function saveModelToCloudR2(modelBlob: Blob | ArrayBuffer, modelName: string): Promise<{ success: boolean; key: string }> {
-  const url = `${CLOUD_API_URL}/api/vault/model/${encodeURIComponent(modelName)}`;
+export async function saveModelToCloudR2(
+  modelBlob: Blob | ArrayBuffer,
+  modelName: string,
+  userId: string = "default-user"
+): Promise<{ success: boolean; key: string }> {
+  const base = CLOUD_API_URL || "";
+  const url = `${base}/api/vault/model/${encodeURIComponent(modelName)}`;
   const res = await fetch(url, {
     method: "POST",
     body: modelBlob,
     headers: {
       "Content-Type": "application/octet-stream",
+      "X-User-Id": userId,
     },
   });
   if (!res.ok) {
@@ -118,6 +150,7 @@ export async function saveModelToCloudR2(modelBlob: Blob | ArrayBuffer, modelNam
   return res.json();
 }
 
-export function getModelUrlFromCloudR2(modelName: string): string {
-  return `${CLOUD_API_URL}/api/vault/model/${encodeURIComponent(modelName)}`;
+export function getModelUrlFromCloudR2(modelName: string, userId: string = "default-user"): string {
+  const base = CLOUD_API_URL || "";
+  return `${base}/api/vault/model/${encodeURIComponent(modelName)}?userId=${encodeURIComponent(userId)}`;
 }

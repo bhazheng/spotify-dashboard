@@ -1,3 +1,9 @@
+-- ====================================================================
+-- Cloudflare D1 Database Schema - Multi-User Architecture
+-- Global Shared Catalog (tracks, artists, albums) + User Scoped (plays)
+-- ====================================================================
+
+-- 1. Global Shared Catalog: Tracks
 CREATE TABLE IF NOT EXISTS tracks (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -18,34 +24,21 @@ CREATE TABLE IF NOT EXISTS tracks (
 CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);
 CREATE INDEX IF NOT EXISTS idx_tracks_enrichment ON tracks(needs_enrichment);
 
-CREATE TABLE IF NOT EXISTS plays (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    track_uri TEXT NOT NULL,
-    timestamp INTEGER NOT NULL,
-    ms_played INTEGER NOT NULL,
-    reason_start TEXT,
-    reason_end TEXT,
-    platform TEXT,
-    is_skip INTEGER DEFAULT 0,
-    FOREIGN KEY (track_uri) REFERENCES tracks(id)
-);
-
-CREATE INDEX IF NOT EXISTS idx_plays_timestamp ON plays(timestamp);
-CREATE INDEX IF NOT EXISTS idx_plays_track_uri ON plays(track_uri);
-CREATE INDEX IF NOT EXISTS idx_plays_is_skip ON plays(is_skip);
-
+-- 2. Global Shared Catalog: Artists
 CREATE TABLE IF NOT EXISTS artists (
     name TEXT PRIMARY KEY,
     total_ms_played INTEGER DEFAULT 0,
     total_plays INTEGER DEFAULT 0,
     genres TEXT,
     image_url TEXT,
+    spotify_uri TEXT,
     needs_enrichment INTEGER DEFAULT 1
 );
 
 CREATE INDEX IF NOT EXISTS idx_artists_plays ON artists(total_plays DESC);
 CREATE INDEX IF NOT EXISTS idx_artists_ms ON artists(total_ms_played DESC);
 
+-- 3. Global Shared Catalog: Albums
 CREATE TABLE IF NOT EXISTS albums (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -57,3 +50,21 @@ CREATE TABLE IF NOT EXISTS albums (
 );
 
 CREATE INDEX IF NOT EXISTS idx_albums_artist ON albums(artist);
+
+-- 4. User-Scoped Isolated Table: Plays
+CREATE TABLE IF NOT EXISTS plays (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    track_uri TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    ms_played INTEGER NOT NULL,
+    reason_start TEXT,
+    reason_end TEXT,
+    platform TEXT,
+    is_skip INTEGER DEFAULT 0,
+    FOREIGN KEY (track_uri) REFERENCES tracks(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_plays_user_timestamp ON plays(user_id, timestamp);
+CREATE INDEX IF NOT EXISTS idx_plays_user_track ON plays(user_id, track_uri);
+CREATE INDEX IF NOT EXISTS idx_plays_is_skip ON plays(is_skip);

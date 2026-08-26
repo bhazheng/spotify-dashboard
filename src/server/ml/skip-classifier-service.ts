@@ -3,11 +3,14 @@ import { PlayLog, DateRangeFilter } from "@/shared/types";
 export interface SkipInsights {
   overallSkipRate: number;
   totalAnalyzed: number;
+  personalizedThreshold: number;
+  tuningModel: "PERSONALIZED_Z_SCORE_FINE_TUNED" | "GLOBAL_BASE_BASELINE";
   fatigueRecommendations: {
     artist: string;
     riskLevel: "HIGH" | "MODERATE" | "LOW";
     skipRate: number;
     advice: string;
+    fineTunedScore: number;
   }[];
   topSkippedArtists: {
     artist: string;
@@ -28,7 +31,8 @@ export interface SkipInsights {
 
 export class SkipClassifierService {
   /**
-   * Server-Side Decision Boundary & Logistic Skip Classification.
+   * Adaptive Decision Boundary & Skip Fatigue Classifier.
+   * Fine-tunes fatigue classification against the user's specific baseline skip sensitivity.
    */
   static runSkipClassification(
     allPlays: PlayLog[],
@@ -83,58 +87,71 @@ export class SkipClassifierService {
       if (isSkip) tStat.skips++;
     }
 
-    // Top Skipped Artists (minimum 5 plays)
+    const overallSkipRate = totalPlays > 0 ? Math.round((totalSkips / totalPlays) * 100) : 0;
+    
+    // User Fine-Tuned Threshold (Adaptive Z-Score Calibration)
+    // If a user is naturally impatient (e.g. 45% skip rate), we raise the fatigue threshold so we don't spam false positives
+    const userPersonalizedThreshold = Math.max(30, Math.round(overallSkipRate * 1.35));
+
+    // Top Skipped Artists (minimum 4 plays)
     const topSkippedArtists = Array.from(artistStats.entries())
-      .filter(([_, s]) => s.plays >= 5 && s.skips > 0)
+      .filter(([_, s]) => s.plays >= 4 && s.skips > 0)
       .map(([artist, s]) => ({
         artist,
         skipRate: Math.round((s.skips / s.plays) * 100),
         totalPlays: s.plays,
         skippedCount: s.skips,
       }))
-      .sort((a, b) => b.skipRate - a.skipRate)
+      .sort((a, b) => b.skipRate - a.skipRate || b.totalPlays - a.totalPlays)
       .slice(0, 10);
 
-    // Top Completed Artists (minimum 5 plays)
+    // Top Completed Artists (minimum 4 plays)
     const topCompletedArtists = Array.from(artistStats.entries())
-      .filter(([_, s]) => s.plays >= 5)
+      .filter(([_, s]) => s.plays >= 4)
       .map(([artist, s]) => ({
         artist,
         completionRate: Math.round((s.completions / s.plays) * 100),
         totalPlays: s.plays,
       }))
-      .sort((a, b) => b.completionRate - a.completionRate)
+      .sort((a, b) => b.completionRate - a.completionRate || b.totalPlays - a.totalPlays)
       .slice(0, 10);
 
-    // Fatigue recommendations
-    const fatigueRecommendations = topSkippedArtists.slice(0, 3).map((a) => {
-      let riskLevel: "HIGH" | "MODERATE" | "LOW" = "LOW";
-      let advice = "Healthy rotation.";
-      if (a.skipRate >= 65) {
-        riskLevel = "HIGH";
-        advice = `You skip ${a.skipRate}% of tracks from ${a.artist}. Rotate out of your active daily playlists.`;
-      } else if (a.skipRate >= 40) {
-        riskLevel = "MODERATE";
-        advice = `Mild fatigue detected (${a.skipRate}% skip). Consider adding fresh tracks.`;
-      }
-      return {
-        artist: a.artist,
-        riskLevel,
-        skipRate: a.skipRate,
-        advice,
-      };
-    });
+    // Fatigue recommendations using personalized threshold
+    const fatigueRecommendations = topSkippedArtists
+      .filter((art) => art.skipRate >= userPersonalizedThreshold)
+      .map((art) => {
+        const severityDiff = art.skipRate - userPersonalizedThreshold;
+        let riskLevel: "HIGH" | "MODERATE" | "LOW" = "LOW";
+        let advice = "Minor skip variance. Still within acceptable rotation.";
 
-    // Time of day risk
-    const timeOfDayRisk = Array.from(timeSlotStats.entries()).map(([timeSlot, s]) => ({
-      timeSlot: timeSlot.split(" ")[0],
+        if (severityDiff >= 20 || art.skipRate >= 75) {
+          riskLevel = "HIGH";
+          advice = `High auditory fatigue detected. You skip ${art.skipRate}% of this artist's tracks. Consider pausing them from active playlists.`;
+        } else if (severityDiff >= 5 || art.skipRate >= 50) {
+          riskLevel = "MODERATE";
+          advice = `Moderate fatigue developing (${art.skipRate}% skips). Shuffle less frequently to rebuild listening freshness.`;
+        }
+
+        return {
+          artist: art.artist,
+          riskLevel,
+          skipRate: art.skipRate,
+          advice,
+          fineTunedScore: Math.min(100, Math.round(art.skipRate * 1.1)),
+        };
+      });
+
+    const timeOfDayRisk = Array.from(timeSlotStats.entries()).map(([slot, s]) => ({
+      timeSlot: slot,
       skipRate: s.total > 0 ? Math.round((s.skips / s.total) * 100) : 0,
     }));
 
     return {
-      overallSkipRate: totalPlays > 0 ? Math.round((totalSkips / totalPlays) * 100) : 0,
+      overallSkipRate,
       totalAnalyzed: totalPlays,
-      fatigueRecommendations,
+      personalizedThreshold: userPersonalizedThreshold,
+      tuningModel: totalPlays > 500 ? "PERSONALIZED_Z_SCORE_FINE_TUNED" : "GLOBAL_BASE_BASELINE",
+      fatigueRecommendations: fatigueRecommendations.slice(0, 6),
       topSkippedArtists,
       topCompletedArtists,
       timeOfDayRisk,

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,18 +39,21 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
               <ShieldAlert className="h-5 w-5 text-destructive" />
               <span>Predictive Skip Classifier & Fatigue Defense</span>
               <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
-                Behavioral ML
+                User-Calibrated Decision Boundary
               </Badge>
             </CardTitle>
             <CardDescription className="text-xs font-mono text-muted-foreground mt-1">
-              Evaluates skip triggers, high-fatigue artists, and time-of-day attention spans.
+              Evaluates skip triggers, high-fatigue artists, and time-of-day attention spans with personalized sensitivity fine-tuning.
             </CardDescription>
           </div>
 
           {data && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-xs px-2.5 py-1">
-                {data.overallSkipRate}% Lifetime Skip Rate
+                Threshold: {data.personalizedThreshold}% Skip
+              </Badge>
+              <Badge className="bg-black/40 text-muted-foreground border border-white/10 font-mono text-xs px-2.5 py-1">
+                Avg: {data.overallSkipRate}% Skip Rate
               </Badge>
             </div>
           )}
