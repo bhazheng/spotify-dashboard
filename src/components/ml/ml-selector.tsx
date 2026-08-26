@@ -1,125 +1,161 @@
 "use client";
 
 import React, { useState } from "react";
-import { BrainCircuit, Compass, Network, Activity, FastForward, Telescope, Orbit, DatabaseZap } from "lucide-react";
-import { NextTrackRecommender, ContextClusterer, DeepSkipClassifier, TasteEvolutionGalaxy, ObsessionLifecycleRadar, AudioBiorhythmRadar, AnomalyRediscoveryEngine, GenreMigrationFlow } from "@/components/ml";
-import { TfjsPredictor } from "@/components/tfjs-predictor";
+import {
+  BrainCircuit,
+  Compass,
+  FastForward,
+  Telescope,
+  Orbit,
+  UserCheck,
+  Radio,
+  Network,
+} from "lucide-react";
+import {
+  MusicalArchetypeProfiler,
+  SoundCapsuleGenerator,
+  AnomalyRediscoveryEngine,
+  ObsessionLifecycleRadar,
+  NextTrackRecommender,
+  DeepSkipClassifier,
+  GenreMigrationFlow,
+  ContextClusterer,
+} from "@/components/ml";
 import { motion, AnimatePresence } from "motion/react";
 
 const mlModels = [
   {
-    id: "predictor",
-    name: "Neural Volume Predictor",
-    icon: <DatabaseZap className="h-5 w-5" />,
-    description: "Forecasts future listening volume via TensorFlow sequential modeling.",
-    component: TfjsPredictor
+    id: "personality",
+    name: "Musical Personality & MBTI",
+    icon: <UserCheck className="h-5 w-5" />,
+    badge: "AI Archetype",
+    description: "Decodes your auditory psyche across 4 behavioral spectrums.",
+    component: MusicalArchetypeProfiler,
+  },
+  {
+    id: "capsule",
+    name: "Time-Travel Sound Capsule",
+    icon: <Radio className="h-5 w-5" />,
+    badge: "Temporal AI",
+    description: "Reconstructs nostalgic sound-capsules for past years of your life.",
+    component: SoundCapsuleGenerator,
   },
   {
     id: "anomaly",
     name: "Anomaly Rediscovery",
     icon: <Compass className="h-5 w-5" />,
-    description: "Finds high-obsession tracks you completely abandoned.",
-    component: AnomalyRediscoveryEngine
-  },
-  {
-    id: "biorhythm",
-    name: "Audio Biorhythm Radar",
-    icon: <Activity className="h-5 w-5" />,
-    description: "Analyzes your circadian listening metabolism and daily energy spikes.",
-    component: AudioBiorhythmRadar
-  },
-  {
-    id: "evolution",
-    name: "Identity Migration Flow",
-    icon: <Network className="h-5 w-5" />,
-    description: "Visualizes the tectonic shifts in your musical identity over years.",
-    component: GenreMigrationFlow
-  },
-  {
-    id: "skip",
-    name: "Deep Skip Classifier",
-    icon: <FastForward className="h-5 w-5" />,
-    description: "Detects tracks that cause listening fatigue or get skipped the fastest.",
-    component: DeepSkipClassifier
-  },
-  {
-    id: "markov",
-    name: "Markov Recommender",
-    icon: <BrainCircuit className="h-5 w-5" />,
-    description: "Predicts the mathematically most likely next track you will play.",
-    component: NextTrackRecommender
-  },
-  {
-    id: "cluster",
-    name: "Context Clusterer",
-    icon: <Orbit className="h-5 w-5" />,
-    description: "Groups your listening habits into unsupervised K-Means clusters.",
-    component: ContextClusterer
+    badge: "Outlier Gem",
+    description: "Excavates once-hyper-fixated tracks you abruptly abandoned.",
+    component: AnomalyRediscoveryEngine,
   },
   {
     id: "obsession",
     name: "Obsession Lifecycle",
     icon: <Telescope className="h-5 w-5" />,
-    description: "Maps the lifecycle of your hyper-fixation on specific tracks.",
-    component: ObsessionLifecycleRadar
+    badge: "Half-Life Decay",
+    description: "Models the surge, peak, and burnout decay curve of songs.",
+    component: ObsessionLifecycleRadar,
   },
   {
-    id: "taste",
-    name: "Taste Evolution Galaxy",
+    id: "markov",
+    name: "Markov Next-Track Predictor",
+    icon: <BrainCircuit className="h-5 w-5" />,
+    badge: "Markov Chain",
+    description: "Predicts the mathematically most likely next track you will play.",
+    component: NextTrackRecommender,
+  },
+  {
+    id: "skip",
+    name: "Deep Skip Classifier",
+    icon: <FastForward className="h-5 w-5" />,
+    badge: "Fatigue Analysis",
+    description: "Detects track fatigue and predicts high-skip probability songs.",
+    component: DeepSkipClassifier,
+  },
+  {
+    id: "evolution",
+    name: "Musical DNA Evolution",
+    icon: <Network className="h-5 w-5" />,
+    badge: "Taste Drift",
+    description: "Visualizes the multi-year drift of your acoustic universe.",
+    component: GenreMigrationFlow,
+  },
+  {
+    id: "cluster",
+    name: "Context Lifestyle Clusterer",
     icon: <Orbit className="h-5 w-5" />,
-    description: "Maps your taste expanding through 10 years in a visual galaxy.",
-    component: TasteEvolutionGalaxy
-  }
+    badge: "K-Means",
+    description: "Unsupervised clustering of your daily listening rituals.",
+    component: ContextClusterer,
+  },
 ];
 
-export function MLSelector({ isDataInDatabase, dateRange }: { isDataInDatabase: boolean, dateRange?: { start: number, end: number } | null }) {
-  const [activeModel, setActiveModel] = useState<string | null>(null);
+export function MLSelector({ isDataInDatabase, dateRange }: { isDataInDatabase: boolean; dateRange?: any }) {
+  const [selectedModelId, setSelectedModelId] = useState<string | null>("personality");
 
   if (!isDataInDatabase) return null;
 
-  const ActiveComponent = mlModels.find(m => m.id === activeModel)?.component;
+  const ActiveComponent = mlModels.find((m) => m.id === selectedModelId)?.component;
 
   return (
     <div className="space-y-6">
-      {/* Selector Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-        {mlModels.map((model) => {
-          const isActive = activeModel === model.id;
+      {/* Interactive Model Selector Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+        {mlModels.map((m) => {
+          const isSelected = selectedModelId === m.id;
           return (
-            <div
-              key={model.id}
-              onClick={() => setActiveModel(isActive ? null : model.id)}
-              className={"p-4 rounded-xl border cursor-pointer transition-all duration-300 relative overflow-hidden group " + (isActive ? "bg-primary/10 border-primary/30 shadow-[0_0_15px_rgba(var(--primary),0.1)]" : "bg-black/20 border-white/5 hover:border-white/20 hover:bg-white/5")}
+            <button
+              key={m.id}
+              onClick={() => setSelectedModelId(isSelected ? null : m.id)}
+              className={`p-3.5 rounded-xl text-left transition-all border flex flex-col justify-between gap-3 relative overflow-hidden group ${
+                isSelected
+                  ? "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-[1.02]"
+                  : "liquid-glass border-white/5 hover:border-white/20 hover:bg-white/5 text-foreground"
+              }`}
             >
-              {/* Highlight gradient for active state */}
-              {isActive && (
-                <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent pointer-events-none" />
-              )}
-              
-              <div className="flex flex-col gap-2 relative z-10">
-                <div className={"flex items-center gap-2 " + (isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground transition-colors")}>
-                  {model.icon}
-                  <span className="font-mono text-xs font-bold leading-tight">{model.name}</span>
+              <div className="flex items-start justify-between w-full">
+                <div
+                  className={`p-2 rounded-lg ${
+                    isSelected ? "bg-black/20 text-primary-foreground" : "bg-black/30 text-primary"
+                  }`}
+                >
+                  {m.icon}
                 </div>
-                <p className="text-[9px] font-mono text-muted-foreground leading-relaxed line-clamp-2">
-                  {model.description}
+                <span
+                  className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                    isSelected
+                      ? "bg-black/30 text-primary-foreground"
+                      : "bg-white/5 text-muted-foreground border border-white/10"
+                  }`}
+                >
+                  {m.badge}
+                </span>
+              </div>
+
+              <div>
+                <h4 className="font-mono text-xs sm:text-sm font-bold truncate">{m.name}</h4>
+                <p
+                  className={`text-[10px] font-mono line-clamp-2 mt-1 leading-snug ${
+                    isSelected ? "text-primary-foreground/80" : "text-muted-foreground"
+                  }`}
+                >
+                  {m.description}
                 </p>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
 
-      {/* Active Model Render Area */}
+      {/* Render Active Selected ML Presenter */}
       <AnimatePresence mode="wait">
-        {activeModel && ActiveComponent && (
+        {selectedModelId && ActiveComponent && (
           <motion.div
-            key={activeModel}
-            initial={{ opacity: 0, y: 20 }}
+            key={selectedModelId}
+            initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.4, ease: "easeOut" }}
-            className="w-full pt-4 border-t border-white/5"
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.3, ease: "easeOut" }}
           >
             <ActiveComponent isDataInDatabase={isDataInDatabase} dateRange={dateRange} />
           </motion.div>
@@ -128,5 +164,3 @@ export function MLSelector({ isDataInDatabase, dateRange }: { isDataInDatabase: 
     </div>
   );
 }
-
-

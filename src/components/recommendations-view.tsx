@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,10 +38,10 @@ export function RecommendationsView() {
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="border-accent/40 bg-accent/10 text-accent font-mono text-[9px] sm:text-[10px]">
+            <Badge className="bg-primary text-primary-foreground border border-primary font-mono text-[8px] font-bold px-1.5 py-0 shadow-sm shadow-primary/25">
               {recommendedTracks.length} tracks
             </Badge>
-            <Badge variant="outline" className="border-accent/40 bg-accent/10 text-accent font-mono text-[9px] sm:text-[10px]">
+            <Badge className="bg-primary text-primary-foreground border border-primary font-mono text-[8px] font-bold px-1.5 py-0 shadow-sm shadow-primary/25">
               /v1/recommendations
             </Badge>
           </div>
@@ -135,3 +135,5 @@ export function RecommendationsView() {
     </Card>
   );
 }
+
+

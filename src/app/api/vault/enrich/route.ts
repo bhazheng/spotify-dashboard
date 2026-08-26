@@ -1,6 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/server";
-import { spotifyFetch } from "@/server";
+import { NextRequest } from "next/server";
+import { auth, spotifyFetch, RestResponse } from "@/server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,17 +8,14 @@ export async function POST(req: NextRequest) {
     const session = await auth();
 
     if (!session?.accessToken) {
-      return NextResponse.json(
-        { error: "Unauthorized: Please sign in with Spotify", needsAuth: true },
-        { status: 401 }
-      );
+      return RestResponse.unauthorized();
     }
 
     const body = await req.json();
     const { trackIds }: { trackIds: string[] } = body;
 
     if (!trackIds || !Array.isArray(trackIds) || trackIds.length === 0) {
-      return NextResponse.json({ error: "Missing or invalid trackIds array" }, { status: 400 });
+      return RestResponse.badRequest("Missing or invalid trackIds array.");
     }
 
     // Slice to maximum 50 tracks per Spotify OpenAPI spec limit
@@ -30,28 +26,22 @@ export async function POST(req: NextRequest) {
       .join(",");
 
     if (!cleanIds) {
-      return NextResponse.json({ tracks: [] }, { status: 200 });
+      return RestResponse.success({ tracks: [] });
     }
 
     const data = await spotifyFetch<any>(`/tracks?ids=${cleanIds}`, session.accessToken);
 
-    return NextResponse.json(
+    return RestResponse.success(
       { tracks: data?.tracks || [] },
       {
-        status: 200,
-        headers: {
-          "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
-        },
+        cacheControl: "public, max-age=86400, stale-while-revalidate=604800",
       }
     );
   } catch (error: any) {
     console.error("[POST /api/vault/enrich] Error:", error);
     if (error?.status === 401 || error?.message?.includes("token")) {
-      return NextResponse.json(
-        { error: "Spotify access token expired. Please refresh your session.", needsAuth: true },
-        { status: 401 }
-      );
+      return RestResponse.unauthorized("Spotify access token expired. Please refresh session.");
     }
-    return NextResponse.json({ error: error.message || "Failed to enrich tracks" }, { status: 500 });
+    return RestResponse.serverError(error);
   }
 }

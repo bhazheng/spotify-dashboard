@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -52,7 +52,7 @@ export function GenreMigrationFlow({
                   className="p-3 rounded-lg bg-black/30 border border-white/10 hover:border-primary/30 transition-colors"
                 >
                   <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-2">
-                    <span className="font-mono text-xs font-bold text-primary">Era {flow.year}</span>
+                    <span className="font-mono text-[10px] font-bold bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary px-2 py-0.5 rounded-md">Era {flow.year}</span>
                     <span className="font-mono text-[9px] text-muted-foreground">{flow.soundDominance}</span>
                   </div>
 
@@ -86,3 +86,4 @@ export function GenreMigrationFlow({
     </Card>
   );
 }
+

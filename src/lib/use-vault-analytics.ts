@@ -18,7 +18,8 @@ export type AnalyticsMetricType =
   | "discovery"
   | "golden-hour"
   | "behavior"
-  | "albums";
+  | "albums"
+  | "genres";
 
 /**
  * High-performance hook that orchestrates ONE single backend fetch for the active date range,
@@ -137,6 +138,8 @@ function extractMetric<T>(result: VaultAnalyticsResult, metric: AnalyticsMetricT
       return result.behavior as unknown as T;
     case "albums":
       return result.topAlbums as unknown as T;
+    case "genres":
+      return result.topGenres as unknown as T;
     case "all":
     default:
       return result as unknown as T;

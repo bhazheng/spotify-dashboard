@@ -33,7 +33,7 @@ export function ObsessionLifecycleRadar({ isDataInDatabase, dateRange }: Obsessi
             <CardTitle className="text-base sm:text-lg font-mono flex items-center gap-2 text-primary">
               <Flame className="h-5 w-5 text-primary" />
               <span>Obsession Lifecycle & Burnout Predictor</span>
-              <Badge variant="outline" className="text-[9px] font-mono border-primary/30 text-primary">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
                 Backend ML Exponential Decay
               </Badge>
             </CardTitle>
@@ -79,14 +79,14 @@ export function ObsessionLifecycleRadar({ isDataInDatabase, dateRange }: Obsessi
                     <p className="font-mono text-[10px] text-muted-foreground truncate">{item.artistName}</p>
                   </div>
                   <Badge
-                    className={`font-mono text-[9px] ${
+                    className={`font-mono text-[8px] font-bold px-2 py-0.5 shadow-sm ${
                       item.status === "SURGING"
-                        ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+                        ? "bg-[#b8bb26] text-black border border-[#b8bb26]"
                         : item.status === "PEAK"
-                        ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
+                        ? "bg-[#fabd2f] text-black border border-[#fabd2f]"
                         : item.status === "DECAYING"
-                        ? "bg-rose-500/20 text-rose-400 border-rose-500/30"
-                        : "bg-blue-500/20 text-blue-400 border-blue-500/30"
+                        ? "bg-[#fb4934] text-white border border-[#fb4934]"
+                        : "bg-[#83a598] text-black border border-[#83a598]"
                     }`}
                   >
                     {item.status.replace("_", " ")}
@@ -128,4 +128,6 @@ export function ObsessionLifecycleRadar({ isDataInDatabase, dateRange }: Obsessi
     </Card>
   );
 }
+
+
 

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -60,7 +60,7 @@ export function SpotifySearchBox() {
             >
               Press <kbd className="font-semibold text-foreground px-1 bg-white/10 rounded border border-white/15">/</kbd> to search
             </Badge>
-            <Badge variant="outline" className="border-accent/40 bg-accent/10 text-accent font-mono text-[9px] sm:text-[10px]">
+            <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary font-mono text-[8px] px-1.5 py-0">
               /v1/search
             </Badge>
           </div>
@@ -216,3 +216,4 @@ export function SpotifySearchBox() {
     </Card>
   );
 }
+

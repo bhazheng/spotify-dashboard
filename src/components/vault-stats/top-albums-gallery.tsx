@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo, useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -74,10 +74,13 @@ export function TopAlbumsGallery({
             </span>
             {allAlbums.length > 8 && (
               <Button
-                variant="outline"
                 size="sm"
                 onClick={() => setShowAll(!showAll)}
-                className="h-7 px-2.5 text-[10px] font-mono border-white/10 hover:bg-white/5 text-accent shrink-0"
+                className={`h-7 px-3 text-[10px] font-mono font-bold shrink-0 transition-all ${
+                  showAll
+                    ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary hover:bg-primary/90"
+                    : "bg-white/5 border border-white/10 text-muted-foreground hover:text-foreground hover:bg-white/10"
+                }`}
               >
                 {showAll ? "Show Less" : `Show All (${allAlbums.length})`}
               </Button>
@@ -154,7 +157,7 @@ export function TopAlbumsGallery({
                   onClick={() => setShowAll(!showAll)}
                   className="text-xs font-mono text-muted-foreground hover:text-accent"
                 >
-                  {showAll ? "▲ Collapse to Top 8" : `▼ Expand & Scroll All ${allAlbums.length} Albums`}
+                  {showAll ? "â–² Collapse to Top 8" : `â–¼ Expand & Scroll All ${allAlbums.length} Albums`}
                 </Button>
               </div>
             )}
@@ -168,3 +171,4 @@ export function TopAlbumsGallery({
     </Card>
   );
 }
+

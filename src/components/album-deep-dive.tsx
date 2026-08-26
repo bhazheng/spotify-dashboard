@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -316,7 +316,7 @@ export function AlbumDeepDive({ selectedAlbum, isDataInDatabase, dateRange, onCl
                           {track.audioPreviewUrl && (
                             <button
                               onClick={() => playPreview(track.audioPreviewUrl, track.name)}
-                              className="w-7 h-7 rounded-full bg-accent/10 hover:bg-accent hover:text-accent-foreground text-accent flex items-center justify-center transition-colors"
+                              className="w-7 h-7 rounded-lg bg-accent text-accent-foreground shadow-sm shadow-accent/25 hover:bg-accent/90 flex items-center justify-center transition-all"
                             >
                               {playingTrackUri === track.name ? (
                                 <Pause className="h-3.5 w-3.5" />
@@ -338,3 +338,5 @@ export function AlbumDeepDive({ selectedAlbum, isDataInDatabase, dateRange, onCl
     </AnimatePresence>
   );
 }
+
+

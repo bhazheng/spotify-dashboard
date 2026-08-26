@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import {
   KMeansService,
   MarkovService,
@@ -7,6 +7,9 @@ import {
   ObsessionLifecycleService,
   AnomalyRediscoveryService,
   GenreMigrationService,
+  PersonalityProfilerService,
+  SoundCapsuleService,
+  RestResponse,
 } from "@/server";
 import { PlayLog, DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
 
@@ -26,7 +29,16 @@ export async function POST(req: NextRequest) {
       timezone,
       params,
     }: {
-      model: "kmeans" | "markov" | "skip" | "taste" | "obsession" | "anomaly" | "migration";
+      model:
+        | "kmeans"
+        | "markov"
+        | "skip"
+        | "taste"
+        | "obsession"
+        | "anomaly"
+        | "migration"
+        | "personality"
+        | "capsule";
       plays: PlayLog[];
       dateRange?: DateRangeFilter | null;
       timezone?: ClientTimezoneInfo | null;
@@ -34,7 +46,7 @@ export async function POST(req: NextRequest) {
     } = body;
 
     if (!plays || !Array.isArray(plays) || !model) {
-      return NextResponse.json({ error: "Invalid ML payload or model type" }, { status: 400 });
+      return RestResponse.badRequest("Missing required 'model' parameter or invalid 'plays' array.");
     }
 
     const tzKey = timezone?.offsetMinutes ?? 0;
@@ -43,29 +55,31 @@ export async function POST(req: NextRequest) {
 
     const cached = serverMLCache.get(cacheKey);
     if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-      return new NextResponse(JSON.stringify(cached.data), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json",
-          "Cache-Control": "private, max-age=60, stale-while-revalidate=300",
-        },
+      return RestResponse.success(cached.data, {
+        cacheControl: "private, max-age=60, stale-while-revalidate=300",
       });
     }
 
     let result: any;
 
     switch (model) {
+      case "personality":
+        result = PersonalityProfilerService.runProfiling(plays, dateRange);
+        break;
+      case "capsule":
+        result = SoundCapsuleService.runSoundCapsule(plays, dateRange, params?.targetPeriod);
+        break;
       case "kmeans":
         result = KMeansService.runContextClustering(plays, dateRange, params?.k || 4);
         break;
       case "markov":
-        result = MarkovService.buildTransitionMatrix(plays, dateRange, params?.seed);
+        result = MarkovService.buildTransitionMatrix(plays, dateRange, params?.seedTrack);
         break;
       case "skip":
         result = SkipClassifierService.runSkipClassification(plays, dateRange);
         break;
       case "taste":
-        result = TasteEvolutionService.runTasteEvolution(plays, dateRange);
+        result = TasteEvolutionService.runTasteEvolution(plays);
         break;
       case "obsession":
         result = ObsessionLifecycleService.runObsessionLifecycle(plays, dateRange);
@@ -74,28 +88,23 @@ export async function POST(req: NextRequest) {
         result = AnomalyRediscoveryService.runRediscovery(plays, dateRange);
         break;
       case "migration":
-        result = GenreMigrationService.runGenreMigration(plays, dateRange);
+        result = GenreMigrationService.runGenreMigration(plays);
         break;
       default:
-        return NextResponse.json({ error: `Unknown model: ${model}` }, { status: 400 });
+        return RestResponse.badRequest(`Unknown ML model type: ${model}`);
     }
 
-    // Cache result
     if (serverMLCache.size >= 50) {
       const oldestKey = serverMLCache.keys().next().value;
       if (oldestKey) serverMLCache.delete(oldestKey);
     }
     serverMLCache.set(cacheKey, { timestamp: Date.now(), data: result });
 
-    return new NextResponse(JSON.stringify(result), {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": "private, max-age=60, stale-while-revalidate=300",
-      },
+    return RestResponse.success(result, {
+      cacheControl: "private, max-age=60, stale-while-revalidate=300",
     });
   } catch (error) {
     console.error("[POST /api/vault/ml] Error:", error);
-    return NextResponse.json({ error: "Internal ML server error" }, { status: 500 });
+    return RestResponse.serverError(error);
   }
 }

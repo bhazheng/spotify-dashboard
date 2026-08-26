@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -61,7 +61,7 @@ export function MonthlyVelocityBarometer({ dateRange }: MonthlyVelocityBarometer
 
           <div className="flex flex-wrap items-center gap-2">
             {peakItem && (
-              <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/10 border border-accent/20 text-[10px] font-mono text-accent">
+              <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary text-[10px] font-mono">
                 <Flame className="h-3 w-3" />
                 <span>Peak: <strong>{peakItem.month}</strong> ({peakItem.value.toLocaleString()} {metricMode === "ms" ? "hrs" : "plays"})</span>
               </div>
@@ -181,3 +181,4 @@ export function MonthlyVelocityBarometer({ dateRange }: MonthlyVelocityBarometer
     </Card>
   );
 }
+

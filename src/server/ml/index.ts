@@ -5,3 +5,5 @@ export * from "./taste-evolution-service";
 export * from "./obsession-lifecycle-service";
 export * from "./anomaly-rediscovery-service";
 export * from "./genre-migration-service";
+export * from "./personality-profiler-service";
+export * from "./sound-capsule-service";

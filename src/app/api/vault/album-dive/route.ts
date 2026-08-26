@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-import { DeepDiveService, spotifyFetch } from "@/server";
+import { NextRequest } from "next/server";
+import { DeepDiveService, spotifyFetch, RestResponse } from "@/server";
 import { PlayLog, DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     } = body;
 
     if (!albumName || !artistName || !plays || !Array.isArray(plays)) {
-      return NextResponse.json({ error: "Invalid album payload" }, { status: 400 });
+      return RestResponse.badRequest("Invalid payload. Required 'albumName', 'artistName' strings and 'plays' array.");
     }
 
     const data = DeepDiveService.getAlbumDeepDive(albumName, artistName, plays, dateRange, timezone);
@@ -39,20 +39,16 @@ export async function POST(req: NextRequest) {
           data.imageUrl = found.images?.[0]?.url;
           data.spotifyUri = found.uri;
         }
-      } catch (err) {
+      } catch {
         // Handled silently
       }
     }
 
-    return new NextResponse(JSON.stringify(data), {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": "private, max-age=60, stale-while-revalidate=300",
-      },
+    return RestResponse.success(data, {
+      cacheControl: "private, max-age=60, stale-while-revalidate=300",
     });
   } catch (error) {
     console.error("[POST /api/vault/album-dive] Error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return RestResponse.serverError(error);
   }
 }

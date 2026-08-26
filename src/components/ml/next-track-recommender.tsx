@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,7 +40,7 @@ export function NextTrackRecommender({ isDataInDatabase, dateRange }: NextTrackR
             <CardTitle className="text-base sm:text-lg font-mono flex items-center gap-2 text-primary">
               <Compass className="h-5 w-5 text-primary" />
               <span>Next-Track Markov Recommender</span>
-              <Badge variant="outline" className="text-[9px] font-mono border-primary/30 text-primary">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
                 Backend ML Model
               </Badge>
             </CardTitle>
@@ -84,8 +84,8 @@ export function NextTrackRecommender({ isDataInDatabase, dateRange }: NextTrackR
                       onClick={() => handleSelectTrack(tr)}
                       className={`text-[10px] sm:text-xs font-mono px-2.5 py-1 rounded-md transition-all border ${
                         isSelected
-                          ? "bg-primary text-primary-foreground border-primary font-bold shadow-md shadow-primary/20"
-                          : "bg-white/5 text-muted-foreground border-white/5 hover:bg-white/10 hover:text-foreground"
+                          ? "bg-primary text-primary-foreground border-primary font-bold shadow-sm shadow-primary/25"
+                          : "bg-black/30 text-muted-foreground border-white/5 hover:bg-white/5 hover:text-foreground"
                       }`}
                     >
                       {tr.replace(":::", " - ")}
@@ -134,7 +134,7 @@ export function NextTrackRecommender({ isDataInDatabase, dateRange }: NextTrackR
                             {pred.track}
                           </span>
                         </div>
-                        <Badge className="bg-primary/20 text-primary font-mono text-[9px] border-primary/30">
+                        <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-[8px] px-1.5 py-0.5">
                           {pred.probability}% prob
                         </Badge>
                       </div>
@@ -164,3 +164,5 @@ export function NextTrackRecommender({ isDataInDatabase, dateRange }: NextTrackR
     </Card>
   );
 }
+
+

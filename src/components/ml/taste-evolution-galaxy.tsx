@@ -35,7 +35,7 @@ export function TasteEvolutionGalaxy({ isDataInDatabase, dateRange }: TasteEvolu
             <CardTitle className="text-base sm:text-lg font-mono flex items-center gap-2 text-secondary">
               <Orbit className="h-5 w-5 text-secondary" />
               <span>Taste Evolution Galaxy</span>
-              <Badge variant="outline" className="text-[9px] font-mono border-secondary/30 text-secondary">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
                 Backend ML Cosine Embeddings
               </Badge>
             </CardTitle>
@@ -122,4 +122,5 @@ export function TasteEvolutionGalaxy({ isDataInDatabase, dateRange }: TasteEvolu
     </Card>
   );
 }
+
 

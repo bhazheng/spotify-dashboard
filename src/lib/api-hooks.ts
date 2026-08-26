@@ -4,21 +4,19 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { spotifyFetch } from "./spotify";
 
-// 1. Current User Profile (GET /v1/me)
+// 1. Current User Profile (GET /api/spotify/me)
 export function useCurrentUser() {
   const { data: session } = useSession();
-  const accessToken = session?.accessToken;
+  const isLoggedIn = !!session?.user;
 
   return useQuery({
-    queryKey: ["current-user", accessToken],
-    enabled: !!accessToken,
+    queryKey: ["current-user", isLoggedIn],
+    enabled: isLoggedIn,
     queryFn: async () => {
-      if (!accessToken) return null;
       try {
-        return await spotifyFetch<SpotifyApi.CurrentUsersProfileResponse>(
-          "/me",
-          accessToken
-        );
+        const res = await fetch("/api/spotify/me");
+        if (!res.ok) return null;
+        return (await res.json()) as SpotifyApi.CurrentUsersProfileResponse;
       } catch {
         return null;
       }
@@ -26,23 +24,21 @@ export function useCurrentUser() {
   });
 }
 
-// 2. Playback State (GET /v1/me/player)
+// 2. Playback State (GET /api/spotify/player)
 export function usePlaybackState() {
   const { data: session } = useSession();
-  const accessToken = session?.accessToken;
+  const isLoggedIn = !!session?.user;
 
   return useQuery({
-    queryKey: ["playback-state", accessToken],
-    enabled: !!accessToken,
+    queryKey: ["playback-state", isLoggedIn],
+    enabled: isLoggedIn,
     refetchInterval: 5000,
     queryFn: async () => {
-      if (!accessToken) return null;
       try {
-        const data = await spotifyFetch<SpotifyApi.CurrentPlaybackResponse>(
-          "/me/player",
-          accessToken
-        );
-        return data || null;
+        const res = await fetch("/api/spotify/player");
+        if (!res.ok) return null;
+        const data = await res.json();
+        return (data || null) as SpotifyApi.CurrentPlaybackResponse | null;
       } catch {
         return null;
       }
@@ -50,26 +46,20 @@ export function usePlaybackState() {
   });
 }
 
-// Playback Controls (PUT /v1/me/player/play, /pause, POST /next, /previous)
+// Playback Controls (POST /api/spotify/player)
 export function usePlaybackControls() {
   const { data: session } = useSession();
-  const accessToken = session?.accessToken;
+  const isLoggedIn = !!session?.user;
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ action }: { action: "play" | "pause" | "next" | "previous" }) => {
-      if (!accessToken) return;
-      const method = action === "next" || action === "previous" ? "POST" : "PUT";
-      const endpoint =
-        action === "play"
-          ? "/me/player/play"
-          : action === "pause"
-          ? "/me/player/pause"
-          : action === "next"
-          ? "/me/player/next"
-          : "/me/player/previous";
-
-      await spotifyFetch(endpoint, accessToken, { method });
+      if (!isLoggedIn) return;
+      await fetch("/api/spotify/player", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
     },
     onSuccess: () => {
       setTimeout(() => {
@@ -79,24 +69,21 @@ export function usePlaybackControls() {
   });
 }
 
-// 3. User Top Artists (GET /v1/me/top/artists)
+// 3. User Top Artists (GET /api/spotify/top-artists)
 export function useTopArtists(
   timeRange: "short_term" | "medium_term" | "long_term" = "medium_term"
 ) {
   const { data: session } = useSession();
-  const accessToken = session?.accessToken;
+  const isLoggedIn = !!session?.user;
 
   return useQuery({
-    queryKey: ["top-artists", timeRange, accessToken],
-    enabled: !!accessToken,
+    queryKey: ["top-artists", timeRange, isLoggedIn],
+    enabled: isLoggedIn,
     queryFn: async () => {
-      if (!accessToken) return [];
       try {
-        const data = await spotifyFetch<{ items: SpotifyApi.ArtistObjectFull[] }>(
-          `/me/top/artists?time_range=${timeRange}&limit=50`,
-          accessToken
-        );
-        return data.items || [];
+        const res = await fetch(`/api/spotify/top-artists?time_range=${timeRange}&limit=50`);
+        if (!res.ok) return [];
+        return (await res.json()) as SpotifyApi.ArtistObjectFull[];
       } catch {
         return [];
       }
@@ -104,24 +91,21 @@ export function useTopArtists(
   });
 }
 
-// 4. User Top Tracks (GET /v1/me/top/tracks)
+// 4. User Top Tracks (GET /api/spotify/top-tracks)
 export function useTopTracks(
   timeRange: "short_term" | "medium_term" | "long_term" = "medium_term"
 ) {
   const { data: session } = useSession();
-  const accessToken = session?.accessToken;
+  const isLoggedIn = !!session?.user;
 
   return useQuery({
-    queryKey: ["top-tracks", timeRange, accessToken],
-    enabled: !!accessToken,
+    queryKey: ["top-tracks", timeRange, isLoggedIn],
+    enabled: isLoggedIn,
     queryFn: async () => {
-      if (!accessToken) return [];
       try {
-        const data = await spotifyFetch<{ items: SpotifyApi.TrackObjectFull[] }>(
-          `/me/top/tracks?time_range=${timeRange}&limit=50`,
-          accessToken
-        );
-        return data.items || [];
+        const res = await fetch(`/api/spotify/top-tracks?time_range=${timeRange}&limit=50`);
+        if (!res.ok) return [];
+        return (await res.json()) as SpotifyApi.TrackObjectFull[];
       } catch {
         return [];
       }
@@ -129,24 +113,19 @@ export function useTopTracks(
   });
 }
 
-
-
-// 6. Recently Played (GET /v1/me/player/recently-played)
+// 5. Recently Played (GET /api/spotify/recently-played)
 export function useRecentlyPlayed() {
   const { data: session } = useSession();
-  const accessToken = session?.accessToken;
+  const isLoggedIn = !!session?.user;
 
   return useQuery({
-    queryKey: ["recently-played", accessToken],
-    enabled: !!accessToken,
+    queryKey: ["recently-played", isLoggedIn],
+    enabled: isLoggedIn,
     queryFn: async () => {
-      if (!accessToken) return [];
       try {
-        const data = await spotifyFetch<{ items: SpotifyApi.PlayHistoryObject[] }>(
-          `/me/player/recently-played?limit=50`,
-          accessToken
-        );
-        return data.items || [];
+        const res = await fetch("/api/spotify/recently-played");
+        if (!res.ok) return [];
+        return (await res.json()) as SpotifyApi.PlayHistoryObject[];
       } catch {
         return [];
       }
@@ -154,22 +133,19 @@ export function useRecentlyPlayed() {
   });
 }
 
-// 7. User Playlists (GET /v1/me/playlists)
+// 6. User Playlists (GET /api/spotify/playlists)
 export function usePlaylists() {
   const { data: session } = useSession();
-  const accessToken = session?.accessToken;
+  const isLoggedIn = !!session?.user;
 
   return useQuery({
-    queryKey: ["playlists", accessToken],
-    enabled: !!accessToken,
+    queryKey: ["playlists", isLoggedIn],
+    enabled: isLoggedIn,
     queryFn: async () => {
-      if (!accessToken) return [];
       try {
-        const data = await spotifyFetch<{ items: SpotifyApi.PlaylistObjectSimplified[] }>(
-          `/me/playlists?limit=50`,
-          accessToken
-        );
-        return data.items || [];
+        const res = await fetch("/api/spotify/playlists");
+        if (!res.ok) return [];
+        return (await res.json()) as SpotifyApi.PlaylistObjectSimplified[];
       } catch {
         return [];
       }
@@ -177,7 +153,7 @@ export function usePlaylists() {
   });
 }
 
-// 8. Saved Tracks / Liked Songs (GET /v1/me/tracks)
+// 7. Saved Tracks / Liked Songs (GET /v1/me/tracks)
 export function useSavedTracks() {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -200,7 +176,7 @@ export function useSavedTracks() {
   });
 }
 
-// 9. Followed Artists (GET /v1/me/following?type=artist)
+// 8. Followed Artists (GET /v1/me/following?type=artist)
 export function useFollowedArtists() {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -223,7 +199,7 @@ export function useFollowedArtists() {
   });
 }
 
-// 10. Search Catalog (GET /v1/search)
+// 9. Search Catalog (GET /v1/search)
 export function useSpotifySearch(query: string) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -245,7 +221,7 @@ export function useSpotifySearch(query: string) {
   });
 }
 
-// 11. Recommendations (Spotify Search Discovery based on Top Artists/Tracks)
+// 10. Recommendations (Discovery based on Top Artists/Tracks)
 export function useRecommendations(seedTracks?: string[]) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -257,7 +233,6 @@ export function useRecommendations(seedTracks?: string[]) {
     queryFn: async () => {
       if (!accessToken) return { tracks: [] };
 
-      // Discover real tracks based on user's current top artist rotation
       const seedArtist = topTracks[0]?.artists?.[0]?.name;
       const searchQuery = seedArtist
         ? `artist:${encodeURIComponent(seedArtist)}`
@@ -280,7 +255,7 @@ export function useRecommendations(seedTracks?: string[]) {
   });
 }
 
-// 12. Featured Playlists (GET /v1/browse/featured-playlists)
+// 11. Featured Playlists (GET /v1/browse/featured-playlists)
 export function useFeaturedPlaylists() {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -302,7 +277,7 @@ export function useFeaturedPlaylists() {
   });
 }
 
-// 13. New Album Releases (GET /v1/browse/new-releases)
+// 12. New Album Releases (GET /v1/browse/new-releases)
 export function useNewReleases() {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -319,28 +294,6 @@ export function useNewReleases() {
         );
       } catch {
         return { albums: { items: [] } };
-      }
-    },
-  });
-}
-
-// 14. Available User Devices (GET /v1/me/player/devices)
-export function useUserDevices() {
-  const { data: session } = useSession();
-  const accessToken = session?.accessToken;
-
-  return useQuery({
-    queryKey: ["user-devices", accessToken],
-    enabled: !!accessToken,
-    queryFn: async () => {
-      if (!accessToken) return { devices: [] };
-      try {
-        return await spotifyFetch<SpotifyApi.UserDevicesResponse>(
-          "/me/player/devices",
-          accessToken
-        );
-      } catch {
-        return { devices: [] };
       }
     },
   });

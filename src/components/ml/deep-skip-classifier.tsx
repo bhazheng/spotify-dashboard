@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,7 +38,7 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
             <CardTitle className="text-base sm:text-lg font-mono flex items-center gap-2 text-primary">
               <ShieldAlert className="h-5 w-5 text-destructive" />
               <span>Predictive Skip Classifier & Fatigue Defense</span>
-              <Badge variant="outline" className="text-[9px] font-mono border-destructive/30 text-destructive">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
                 Behavioral ML
               </Badge>
             </CardTitle>
@@ -49,7 +49,7 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
 
           {data && (
             <div className="flex items-center gap-2">
-              <Badge className="bg-destructive/20 text-destructive border-destructive/30 font-mono text-xs">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-xs px-2.5 py-1">
                 {data.overallSkipRate}% Lifetime Skip Rate
               </Badge>
             </div>
@@ -81,10 +81,10 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
                         {rec.artist}
                       </span>
                       <Badge
-                        className={`text-[9px] font-mono ${
+                        className={`text-[8px] font-mono font-bold px-2 py-0.5 shadow-sm ${
                           rec.riskLevel === "HIGH"
-                            ? "bg-rose-500/20 text-rose-400 border-rose-500/30"
-                            : "bg-amber-500/20 text-amber-400 border-amber-500/30"
+                            ? "bg-[#fb4934] text-white border border-[#fb4934]"
+                            : "bg-[#fabd2f] text-black border border-[#fabd2f]"
                         }`}
                       >
                         {rec.riskLevel} FATIGUE
@@ -146,7 +146,7 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] text-muted-foreground">{art.totalPlays} plays</span>
-                      <Badge className="bg-rose-500/10 text-rose-400 border-rose-500/20 font-mono text-[10px]">
+                      <Badge className="bg-[#fb4934] text-white border border-[#fb4934] font-mono text-[9px] font-bold px-2 py-0.5 shadow-sm">
                         {art.skipRate}% skip
                       </Badge>
                     </div>
@@ -168,7 +168,7 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] text-muted-foreground">{art.totalPlays} plays</span>
-                      <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 font-mono text-[10px]">
+                      <Badge className="bg-[#b8bb26] text-black border border-[#b8bb26] font-mono text-[9px] font-bold px-2 py-0.5 shadow-sm">
                         {art.completionRate}% completed
                       </Badge>
                     </div>
@@ -220,6 +220,9 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
     </Card>
   );
 }
+
+
+
 
 
 

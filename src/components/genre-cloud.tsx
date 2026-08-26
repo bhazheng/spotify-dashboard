@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useMemo } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,39 +17,39 @@ const TIME_RANGES: { id: TimeRange; label: string }[] = [
 
 const PALETTE_COLORS = [
   {
-    badge: "border-primary/40 text-primary bg-primary/10 hover:bg-primary/20",
-    bar: "bg-primary",
-    text: "text-primary",
-  },
-  {
-    badge: "border-secondary/40 text-secondary bg-secondary/10 hover:bg-secondary/20",
-    bar: "bg-secondary",
-    text: "text-secondary",
-  },
-  {
-    badge: "border-accent/40 text-accent bg-accent/10 hover:bg-accent/20",
-    bar: "bg-accent",
-    text: "text-accent",
-  },
-  {
-    badge: "border-destructive/40 text-destructive bg-destructive/10 hover:bg-destructive/20",
-    bar: "bg-destructive",
-    text: "text-destructive",
-  },
-  {
-    badge: "border-[#fabd2f]/40 text-[#fabd2f] bg-[#fabd2f]/10 hover:bg-[#fabd2f]/20",
+    badge: "bg-[#fabd2f] text-black border-[#fabd2f] shadow-sm shadow-amber-950/30",
     bar: "bg-[#fabd2f]",
     text: "text-[#fabd2f]",
   },
   {
-    badge: "border-[#d3869b]/40 text-[#d3869b] bg-[#d3869b]/10 hover:bg-[#d3869b]/20",
+    badge: "bg-[#8ec07c] text-black border-[#8ec07c] shadow-sm shadow-emerald-950/30",
+    bar: "bg-[#8ec07c]",
+    text: "text-[#8ec07c]",
+  },
+  {
+    badge: "bg-[#fe8019] text-white border-[#fe8019] shadow-sm shadow-orange-950/30",
+    bar: "bg-[#fe8019]",
+    text: "text-[#fe8019]",
+  },
+  {
+    badge: "bg-[#b8bb26] text-black border-[#b8bb26] shadow-sm shadow-lime-950/30",
+    bar: "bg-[#b8bb26]",
+    text: "text-[#b8bb26]",
+  },
+  {
+    badge: "bg-[#d3869b] text-black border-[#d3869b] shadow-sm shadow-purple-950/30",
     bar: "bg-[#d3869b]",
     text: "text-[#d3869b]",
   },
   {
-    badge: "border-white/15 text-foreground bg-white/5 hover:bg-white/10",
-    bar: "bg-white/30",
-    text: "text-foreground",
+    badge: "bg-[#83a598] text-black border-[#83a598] shadow-sm shadow-blue-950/30",
+    bar: "bg-[#83a598]",
+    text: "text-[#83a598]",
+  },
+  {
+    badge: "bg-[#fb4934] text-white border-[#fb4934] shadow-sm shadow-rose-950/30",
+    bar: "bg-[#fb4934]",
+    text: "text-[#fb4934]",
   },
 ];
 
@@ -131,52 +131,41 @@ export function GenreCloud() {
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="space-y-4"
           >
-            {/* Top Row: Metric Stats & Spectrum Bar */}
+            {/* Top Spectrum Summary Hero Row */}
             {dominantGenre && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {/* 1. Dominant Genre Card */}
-                <div className="liquid-glass-card rounded-xl p-3.5 border border-white/10 flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-                    <Sparkles className="h-5 w-5 animate-pulse" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-[9px] font-mono text-muted-foreground uppercase block font-semibold">
-                      Primary Sound Anchor
-                    </span>
-                    <h4 className="text-sm font-bold font-mono text-foreground capitalize truncate">
-                      {dominantGenre.name}
-                    </h4>
-                    <span className="text-[10px] font-mono text-primary font-bold">
-                      {dominantGenre.percent}% of active catalog
-                    </span>
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-1">
+                  <span className="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                    Dominant Sound Anchor
+                  </span>
+                  <p className="text-sm sm:text-base font-mono font-bold capitalize text-primary truncate">
+                    {dominantGenre.name}
+                  </p>
+                  <span className="text-[10px] font-mono text-muted-foreground">
+                    {dominantGenre.percent}% of primary artist catalog
+                  </span>
                 </div>
 
-                {/* 2. Genre Diversity Index */}
-                <div className="liquid-glass-card rounded-xl p-3.5 border border-white/10 flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-secondary/15 border border-secondary/30 flex items-center justify-center text-secondary shrink-0">
-                    <Layers className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-[9px] font-mono text-muted-foreground uppercase block font-semibold">
-                      Genre Diversity Index
-                    </span>
-                    <h4 className="text-sm font-bold font-mono text-foreground truncate">
-                      {totalGenreCount} Unique Clusters
-                    </h4>
-                    <span className="text-[10px] font-mono text-muted-foreground">
-                      Extracted across {artists.length} artists
-                    </span>
-                  </div>
+                <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-1">
+                  <span className="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5 text-secondary" />
+                    Subgenre Diversity
+                  </span>
+                  <p className="text-sm sm:text-base font-mono font-bold text-secondary">
+                    {totalGenreCount} Distinct Styles
+                  </p>
+                  <span className="text-[10px] font-mono text-muted-foreground">
+                    Across {artists.length} mapped creators
+                  </span>
                 </div>
 
-                {/* 3. Top Spectrum Visualizer */}
-                <div className="liquid-glass-card rounded-xl p-3.5 border border-white/10 flex flex-col justify-center space-y-2">
+                <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between text-[10px] font-mono">
-                    <span className="text-muted-foreground uppercase font-semibold flex items-center gap-1">
+                    <span className="text-muted-foreground uppercase flex items-center gap-1">
                       <PieChart className="h-3 w-3 text-accent" />
                       Top Spectrum Share
                     </span>
@@ -215,7 +204,7 @@ export function GenreCloud() {
               </div>
             )}
 
-            {/* Genre Pills Cloud */}
+            {/* Genre Pills Cloud (Solid Filled Gruvbox Style) */}
             {genreStats.length > 0 ? (
               <div className="flex flex-wrap gap-2 pt-1">
                 {genreStats.map((item, idx) => {
@@ -230,19 +219,18 @@ export function GenreCloud() {
                       transition={{ duration: 0.2, delay: idx * 0.015 }}
                     >
                       <Badge
-                        variant="outline"
-                        className={`font-mono transition-all cursor-default text-xs py-1.5 px-3 rounded-xl flex items-center gap-2 backdrop-blur-md border ${color.badge} ${
-                          isTopThree ? "font-bold tracking-tight shadow-md" : "font-normal opacity-90"
+                        className={`font-mono transition-all cursor-default text-xs py-1.5 px-3 rounded-xl flex items-center gap-2 border font-bold ${color.badge} ${
+                          isTopThree ? "shadow-md scale-105" : "opacity-95"
                         }`}
                       >
                         {isTopThree && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-black/40 border border-white/10 text-accent">
+                          <span className="text-[8px] font-bold px-1.5 py-0.2 rounded-md bg-black/40 text-white">
                             #{idx + 1}
                           </span>
                         )}
                         <span className="capitalize">{item.name}</span>
-                        <span className="text-[9px] opacity-85 font-mono font-bold bg-black/30 px-1.5 py-0.5 rounded-md border border-white/10">
-                          {item.count}x â€¢ {item.percent}%
+                        <span className="text-[9px] font-mono font-bold bg-black/20 text-current px-1.5 py-0.5 rounded-md">
+                          {item.count}x • {item.percent}%
                         </span>
                       </Badge>
                     </motion.div>
@@ -263,4 +251,3 @@ export function GenreCloud() {
     </Card>
   );
 }
-

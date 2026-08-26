@@ -6,4 +6,5 @@ export * from "./listening-session-analyzer";
 export * from "./discovery-vs-comfort-zone";
 export * from "./top-albums-gallery";
 export * from "./circular-golden-hour-clock";
+export * from "./top-genres-spectrum";
 export * from "./progressive-vault-analytics";

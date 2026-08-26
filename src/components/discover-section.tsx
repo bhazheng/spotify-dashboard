@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,7 +31,7 @@ export function DiscoverSection() {
                 Latest album and EP releases across global catalog
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-destructive/40 bg-destructive/5 text-destructive font-mono text-[9px] sm:text-[10px]">
+            <Badge className="bg-[#fb4934] text-white border border-[#fb4934] font-mono text-[8px] font-bold px-1.5 py-0 shadow-sm">
               /v1/browse/new-releases
             </Badge>
           </div>
@@ -125,7 +125,7 @@ export function DiscoverSection() {
                 {featured?.message || "Curated editorial selections from Spotify"}
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-accent/40 bg-accent/5 text-accent font-mono text-[9px] sm:text-[10px]">
+            <Badge className="bg-primary text-primary-foreground border border-primary font-mono text-[8px] font-bold px-1.5 py-0 shadow-sm shadow-primary/25">
               /v1/browse/featured-playlists
             </Badge>
           </div>
@@ -205,3 +205,4 @@ export function DiscoverSection() {
     </div>
   );
 }
+

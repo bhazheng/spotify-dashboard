@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
@@ -285,7 +285,7 @@ export default function VaultPage() {
                         {Math.floor(stats.totalMsPlayed / 60000).toLocaleString()}
                       </span>
                       <span className="text-[9px] font-mono text-muted-foreground/80">
-                        � {Math.floor(stats.totalMsPlayed / 3600000).toLocaleString()} Hours
+                        • {Math.floor(stats.totalMsPlayed / 3600000).toLocaleString()} Hours
                       </span>
                     </CardContent>
                   </Card>
@@ -337,7 +337,6 @@ export default function VaultPage() {
                                 </span>
                                 {stats.topArtists.length > 50 && (
                                   <Button
-                                    variant="outline"
                                     size="sm"
                                     onClick={() => {
                                       if (showAllArtists) {
@@ -347,7 +346,11 @@ export default function VaultPage() {
                                         setShowAllArtists(true);
                                       }
                                     }}
-                                    className="h-7 px-2.5 text-[10px] font-mono border-white/10 hover:bg-white/5 text-primary shrink-0"
+                                    className={`h-7 px-3 text-[10px] font-mono font-bold shrink-0 transition-all ${
+                                      showAllArtists
+                                        ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary hover:bg-primary/90"
+                                        : "bg-white/5 border border-white/10 text-muted-foreground hover:text-foreground hover:bg-white/10"
+                                    }`}
                                   >
                                     {showAllArtists ? "Show Less" : `Show All (${stats.topArtists.length})`}
                                   </Button>
@@ -416,7 +419,6 @@ export default function VaultPage() {
                                 </span>
                                 {stats.topTracks.length > 50 && (
                                   <Button
-                                    variant="outline"
                                     size="sm"
                                     onClick={() => {
                                       if (showAllTracks) {
@@ -426,7 +428,11 @@ export default function VaultPage() {
                                         setShowAllTracks(true);
                                       }
                                     }}
-                                    className="h-7 px-2.5 text-[10px] font-mono border-white/10 hover:bg-white/5 text-accent shrink-0"
+                                    className={`h-7 px-3 text-[10px] font-mono font-bold shrink-0 transition-all ${
+                                      showAllTracks
+                                        ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary hover:bg-primary/90"
+                                        : "bg-white/5 border border-white/10 text-muted-foreground hover:text-foreground hover:bg-white/10"
+                                    }`}
                                   >
                                     {showAllTracks ? "Show Less" : `Show All (${stats.topTracks.length})`}
                                   </Button>
@@ -492,7 +498,7 @@ export default function VaultPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <h2 className="text-xl sm:text-2xl font-mono font-bold text-primary flex items-center gap-2">
-                        <span>?? Machine Learning Intelligence Suite</span>
+                        <span>⚡ Machine Learning Intelligence Suite</span>
                       </h2>
                       <p className="text-xs font-mono text-muted-foreground mt-0.5">
                         Select an AI model below to generate predictive insights.
@@ -534,4 +540,6 @@ export default function VaultPage() {
     </div>
   );
 }
+
+
 

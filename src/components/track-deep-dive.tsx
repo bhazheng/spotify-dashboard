@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -212,16 +212,16 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
                   {selectedTrack.artist} {data?.albumName ? `• ${data.albumName}` : ""}
                 </p>
 
-                {/* Spotify Link */}
+                {/* Spotify Link Pill */}
                 {spotifyTrackId && (
                   <a
                     href={`https://open.spotify.com/track/${spotifyTrackId}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-[10px] font-mono text-accent hover:underline mt-1.5"
+                    className="inline-flex items-center gap-1.5 text-[9px] font-mono bg-accent text-accent-foreground font-bold shadow-sm shadow-accent/25 border border-accent px-2.5 py-0.5 rounded-md hover:bg-accent/90 transition-colors mt-2"
                   >
                     <span>Open in Spotify</span>
-                    <ExternalLink className="h-3 w-3" />
+                    <ExternalLink className="h-2.5 w-2.5" />
                   </a>
                 )}
               </div>
@@ -244,7 +244,7 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
                 <Button
                   size="sm"
                   onClick={toggleAudio}
-                  className="h-8 px-3 rounded-full bg-accent text-accent-foreground font-mono text-xs font-bold hover:bg-accent/90"
+                  className="h-8 px-3 rounded-lg bg-accent text-accent-foreground font-mono text-xs font-bold shadow-sm shadow-accent/25 hover:bg-accent/90 transition-all"
                 >
                   {isPlaying ? (
                     <>
@@ -384,3 +384,5 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
     </AnimatePresence>
   );
 }
+
+

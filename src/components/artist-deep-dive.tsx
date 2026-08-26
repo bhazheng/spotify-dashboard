@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Disc3, Album, Loader2, X, User, Clock, Trophy, ExternalLink } from "lucide-react";
-import { getArtistDeepDive, ArtistDeepDiveData } from "@/lib/vault-db-artist-dive";
-import { motion, AnimatePresence } from "motion/react";
+import { ServerArtistDeepDiveData } from "@/server/services/deep-dive-service";
+import { getAllValidPlaysFromDB } from "@/lib/vault-db";
 import { ObsessionChart } from "@/components/obsession-chart";
+import { motion, AnimatePresence } from "motion/react";
+import { X, ExternalLink, Disc3, Clock, Trophy, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { useSession } from "next-auth/react";
 import { DateRangeFilter } from "@/shared/types";
 
@@ -18,7 +19,7 @@ interface ArtistDeepDiveProps {
 
 export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClose }: ArtistDeepDiveProps) {
   const { data: session } = useSession();
-  const [data, setData] = useState<ArtistDeepDiveData | null>(null);
+  const [data, setData] = useState<ServerArtistDeepDiveData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -26,65 +27,42 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
 
     let isMounted = true;
 
-    // 1. Instant calculation from in-memory RAM (< 2ms, 0MB JSON serialization overhead)
-    const renderInstant = async () => {
+    const fetchArtistData = async () => {
+      setIsLoading(true);
       try {
-        const result = await getArtistDeepDive(
-          artistName,
-          dateRange?.start,
-          dateRange?.end
-        );
-
-        if (isMounted) {
-          setData(result);
-          setIsLoading(false);
-        }
-
-        // 2. Non-blocking background API fetch to lightweight endpoint if image or genres are missing
+        const plays = await getAllValidPlaysFromDB();
         const accessToken = (session as any)?.accessToken;
-        if (accessToken && (!result.imageUrl || !result.genres || result.genres.length === 0) && isMounted) {
-          fetch(`/api/spotify/artist-image?artist=${encodeURIComponent(artistName)}`, {
-            headers: { Authorization: `Bearer ${accessToken}` },
-          })
-            .then((res) => res.json())
-            .then((details) => {
-              if (isMounted && details && !details.error) {
-                setData((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        imageUrl: details.imageUrl || prev.imageUrl,
-                        genres: details.genres?.length > 0 ? details.genres : prev.genres,
-                        followers: details.followers ?? prev.followers,
-                        popularity: details.popularity ?? prev.popularity,
-                        spotifyUri: details.spotifyUri || prev.spotifyUri,
-                      }
-                    : prev
-                );
-              }
-            })
-            .catch(() => {});
+
+        const res = await fetch("/api/vault/artist-dive", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            artistName,
+            plays,
+            dateRange,
+            accessToken,
+          }),
+        });
+
+        if (res.ok) {
+          const result: ServerArtistDeepDiveData = await res.json();
+          if (isMounted) {
+            setData(result);
+          }
         }
       } catch (err) {
         console.error("Failed to load artist deep dive:", err);
+      } finally {
+        if (isMounted) setIsLoading(false);
       }
     };
 
-    renderInstant();
+    fetchArtistData();
 
     return () => {
       isMounted = false;
     };
   }, [artistName, isDataInDatabase, dateRange, session]);
-
-  // Handle escape key to close
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
 
   if (!artistName) return null;
 
@@ -92,46 +70,44 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 pt-[8vh]">
-        {/* Backdrop */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-hidden">
+        {/* Backdrop blur */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="absolute inset-0 bg-black/75 backdrop-blur-md cursor-pointer"
+          className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity"
         />
 
-        {/* Modal Content */}
+        {/* Modal Window */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 15 }}
+          initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 15 }}
-          transition={{ type: "spring", damping: 25, stiffness: 350 }}
-          className="w-full max-w-4xl max-h-[88vh] overflow-y-auto custom-scrollbar relative z-10 liquid-glass rounded-2xl shadow-2xl border border-white/15 bg-[#1d2021]/95 text-foreground"
+          exit={{ opacity: 0, scale: 0.95, y: 20 }}
+          transition={{ type: "spring", damping: 25, stiffness: 300 }}
+          className="w-full max-w-4xl max-h-[90vh] overflow-y-auto custom-scrollbar relative z-10 liquid-glass rounded-2xl shadow-2xl border border-white/15 bg-[#1d2021]/95 text-foreground"
         >
-          {/* Header Banner with Artist Avatar / Artwork */}
+          {/* Header */}
           <div className="sticky top-0 z-20 flex items-center justify-between p-4 sm:p-6 border-b border-white/10 bg-[#282828]/95 backdrop-blur-md">
             <div className="flex items-center gap-4 min-w-0">
-              {/* Artist Avatar / Artwork */}
-              <div className="relative h-14 w-14 sm:h-16 sm:w-16 rounded-xl overflow-hidden bg-black/40 border border-white/15 shrink-0 flex items-center justify-center shadow-lg">
+              {/* Artist Avatar Frame */}
+              <div className="relative h-16 w-16 sm:h-20 sm:w-20 rounded-full overflow-hidden bg-black/50 border border-white/15 shrink-0 flex items-center justify-center shadow-lg group">
                 {data?.imageUrl ? (
                   <img
                     src={data.imageUrl}
                     alt={artistName}
-                    className="h-full w-full object-cover transition-transform hover:scale-105 duration-300"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                 ) : (
-                  <div className="h-full w-full flex items-center justify-center bg-primary/10 text-primary">
-                    <User className="h-7 w-7" />
-                  </div>
+                  <Disc3 className="h-8 w-8 text-primary/50 animate-spin-slow" />
                 )}
               </div>
 
-              {/* Title & Metadata Badges */}
+              {/* Title & Followers */}
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-xl sm:text-2xl font-mono font-bold text-primary truncate">
+                  <h2 className="text-lg sm:text-2xl font-mono font-bold text-primary truncate">
                     {artistName}
                   </h2>
                   {isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
@@ -147,21 +123,20 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                   ) : null}
                 </div>
 
-                {/* Genres & Stats Badges */}
-                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                {/* Genres & Stats Badges (Solid Filled Gruvbox Style) */}
+                <div className="flex items-center gap-2 mt-2 flex-wrap">
                   {data?.genres?.slice(0, 3).map((genre) => (
                     <Badge
                       key={genre}
-                      variant="outline"
-                      className="text-[9px] font-mono capitalize border-primary/20 text-primary/80 bg-primary/5"
+                      className="text-[9px] font-mono capitalize bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary px-2 py-0.5"
                     >
                       {genre}
                     </Badge>
                   ))}
                   {data?.followers ? (
-                    <span className="text-[10px] font-mono text-muted-foreground">
+                    <Badge className="bg-white/5 border-white/10 text-muted-foreground font-mono text-[9px] px-2 py-0.5">
                       {data.followers.toLocaleString()} Spotify Followers
-                    </span>
+                    </Badge>
                   ) : null}
                 </div>
               </div>
@@ -228,37 +203,35 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                   )}
                   {data?.topTracks.map((track, idx) => (
                     <div
-                      key={track.uri + idx}
-                      className="flex items-center justify-between p-2.5 rounded-lg bg-black/20 border border-white/5 hover:bg-white/5 hover:border-secondary/30 transition-all group"
+                      key={track.name + idx}
+                      className="p-2.5 rounded-lg bg-black/20 border border-white/5 flex items-center justify-between hover:bg-white/5 transition-colors gap-3"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-[10px] font-mono text-muted-foreground w-4 text-center shrink-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-mono text-xs text-muted-foreground/60 w-4 text-center">
                           {idx + 1}
                         </span>
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-xs sm:text-sm font-mono font-bold text-foreground truncate group-hover:text-secondary transition-colors">
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs font-bold text-foreground truncate">
                             {track.name}
-                          </span>
+                          </p>
+                          <p className="font-mono text-[9px] text-muted-foreground">
+                            {(track.ms / 3600000).toFixed(1)} hrs listened
+                          </p>
                         </div>
                       </div>
-                      <div className="flex flex-col items-end shrink-0 pl-2">
-                        <span className="text-xs font-mono font-bold text-secondary">
-                          {track.plays.toLocaleString()} plays
-                        </span>
-                        <span className="text-[9px] font-mono text-muted-foreground">
-                          {(track.ms / 3600000).toFixed(1)} hours
-                        </span>
-                      </div>
+                      <span className="font-mono text-xs font-bold text-primary shrink-0">
+                        {track.plays.toLocaleString()} plays
+                      </span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Most Played Albums */}
+              {/* Top Albums by Plays */}
               <div className="space-y-3">
                 <h4 className="text-xs sm:text-sm font-mono font-bold text-foreground flex items-center gap-1.5 border-b border-white/10 pb-2">
-                  <Album className="h-4 w-4 text-accent" />
-                  <span>Most Played Albums</span>
+                  <Disc3 className="h-4 w-4 text-accent" />
+                  <span>Top Albums</span>
                 </h4>
 
                 <div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto custom-scrollbar pr-1">
@@ -270,26 +243,24 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                   {data?.topAlbums.map((album, idx) => (
                     <div
                       key={album.name + idx}
-                      className="flex items-center justify-between p-2.5 rounded-lg bg-black/20 border border-white/5 hover:bg-white/5 hover:border-accent/30 transition-all group"
+                      className="p-2.5 rounded-lg bg-black/20 border border-white/5 flex items-center justify-between hover:bg-white/5 transition-colors gap-3"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-[10px] font-mono text-muted-foreground w-4 text-center shrink-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-mono text-xs text-muted-foreground/60 w-4 text-center">
                           {idx + 1}
                         </span>
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-xs sm:text-sm font-mono font-bold text-foreground truncate group-hover:text-accent transition-colors">
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs font-bold text-foreground truncate">
                             {album.name}
-                          </span>
+                          </p>
+                          <p className="font-mono text-[9px] text-muted-foreground">
+                            {(album.ms / 3600000).toFixed(1)} hrs listened
+                          </p>
                         </div>
                       </div>
-                      <div className="flex flex-col items-end shrink-0 pl-2">
-                        <span className="text-xs font-mono font-bold text-accent">
-                          {album.plays.toLocaleString()} plays
-                        </span>
-                        <span className="text-[9px] font-mono text-muted-foreground">
-                          {(album.ms / 3600000).toFixed(1)} hours
-                        </span>
-                      </div>
+                      <span className="font-mono text-xs font-bold text-accent shrink-0">
+                        {album.plays.toLocaleString()} plays
+                      </span>
                     </div>
                   ))}
                 </div>

@@ -10,8 +10,19 @@ const clientMLCache = new Map<string, any>();
 // In-flight single-flight map to de-duplicate concurrent requests
 const inFlightMLRequests = new Map<string, Promise<any>>();
 
+export type MLModelType =
+  | "kmeans"
+  | "markov"
+  | "skip"
+  | "taste"
+  | "obsession"
+  | "anomaly"
+  | "migration"
+  | "personality"
+  | "capsule";
+
 export function useServerMLModel<T>(
-  modelName: "kmeans" | "markov" | "skip" | "taste" | "obsession" | "anomaly" | "migration",
+  modelName: MLModelType,
   isDataInDatabase: boolean,
   dateRange?: DateRangeFilter | null,
   params?: any
@@ -40,17 +51,18 @@ export function useServerMLModel<T>(
     const runModelOnServer = async () => {
       setLoading(true);
       setError(null);
+
       try {
         if (!inFlightMLRequests.has(cacheKey)) {
           const promise = (async () => {
-            const plays = await getAllValidPlaysFromDB();
+            const rawPlays = await getAllValidPlaysFromDB();
 
             const res = await fetch("/api/vault/ml", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 model: modelName,
-                plays,
+                plays: rawPlays,
                 dateRange,
                 timezone,
                 params,
@@ -58,7 +70,8 @@ export function useServerMLModel<T>(
             });
 
             if (!res.ok) {
-              throw new Error(`Server ML returned ${res.status}`);
+              const errJson = await res.json().catch(() => ({}));
+              throw new Error(errJson.message || `Server ML error: ${res.status}`);
             }
 
             const result: T = await res.json();
@@ -77,12 +90,11 @@ export function useServerMLModel<T>(
       } catch (err: any) {
         console.error(`[useServerMLModel:${modelName}] Error:`, err);
         if (isMounted) {
-          setError(err.message || "Failed to load ML model");
+          setError(err.message || "Failed to execute machine learning model");
         }
       } finally {
         if (isMounted) {
           setLoading(false);
-          inFlightMLRequests.delete(cacheKey);
         }
       }
     };
@@ -92,7 +104,7 @@ export function useServerMLModel<T>(
     return () => {
       isMounted = false;
     };
-  }, [modelName, isDataInDatabase, cacheKey]);
+  }, [cacheKey, isDataInDatabase, modelName]);
 
   return { data, loading, error };
 }

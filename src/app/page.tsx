@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { useSession, signIn } from "next-auth/react";
@@ -169,18 +169,18 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  {/* API Telemetry Scope Badges */}
-                  <div className="flex flex-wrap justify-center gap-1.5 pt-1">
-                    <Badge variant="outline" className="font-mono text-[10px] border-white/10 bg-white/5">
+                  {/* API Telemetry Scope Badges (Solid Filled Gruvbox Style) */}
+                  <div className="flex flex-wrap justify-center gap-2 pt-1">
+                    <Badge className="font-mono text-[9px] font-bold bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary px-2 py-0.5">
                       /v1/me/top/*
                     </Badge>
-                    <Badge variant="outline" className="font-mono text-[10px] border-white/10 bg-white/5">
+                    <Badge className="font-mono text-[9px] font-bold bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary px-2 py-0.5">
                       /v1/me/player
                     </Badge>
-                    <Badge variant="outline" className="font-mono text-[10px] border-white/10 bg-white/5">
+                    <Badge className="font-mono text-[9px] font-bold bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary px-2 py-0.5">
                       /v1/me/tracks
                     </Badge>
-                    <Badge variant="outline" className="font-mono text-[10px] border-white/10 bg-white/5">
+                    <Badge className="font-mono text-[9px] font-bold bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary px-2 py-0.5">
                       /v1/search
                     </Badge>
                   </div>
@@ -236,4 +236,6 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+
 

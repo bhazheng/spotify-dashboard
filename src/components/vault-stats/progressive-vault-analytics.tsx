@@ -9,6 +9,7 @@ import { ListeningSessionAnalyzer } from "./listening-session-analyzer";
 import { CircularGoldenHourClock } from "./circular-golden-hour-clock";
 import { ListeningBehaviorBreakdown } from "./listening-behavior-breakdown";
 import { TopAlbumsGallery } from "./top-albums-gallery";
+import { VaultTopGenresSpectrum } from "./top-genres-spectrum";
 import { DateRangeFilter } from "@/shared/types";
 import { motion, AnimatePresence } from "motion/react";
 import { Loader2 } from "lucide-react";
@@ -24,23 +25,25 @@ export function ProgressiveVaultAnalytics({
   accessToken,
   onSelectAlbum,
 }: ProgressiveVaultAnalyticsProps) {
-  // Staged progression: 0 -> 1 -> 2 -> 3 -> 4 -> 5
+  // Staged progression: 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6
   const [renderedStage, setRenderedStage] = useState<number>(0);
 
   useEffect(() => {
     // Reset to stage 1 immediately on dateRange change, then progressively reveal stages
     setRenderedStage(1);
 
-    const timer1 = setTimeout(() => setRenderedStage(2), 200);
-    const timer2 = setTimeout(() => setRenderedStage(3), 450);
-    const timer3 = setTimeout(() => setRenderedStage(4), 700);
-    const timer4 = setTimeout(() => setRenderedStage(5), 950);
+    const timer1 = setTimeout(() => setRenderedStage(2), 180);
+    const timer2 = setTimeout(() => setRenderedStage(3), 380);
+    const timer3 = setTimeout(() => setRenderedStage(4), 580);
+    const timer4 = setTimeout(() => setRenderedStage(5), 780);
+    const timer5 = setTimeout(() => setRenderedStage(6), 980);
 
     return () => {
       clearTimeout(timer1);
       clearTimeout(timer2);
       clearTimeout(timer3);
       clearTimeout(timer4);
+      clearTimeout(timer5);
     };
   }, [dateRange]);
 
@@ -64,11 +67,25 @@ export function ProgressiveVaultAnalytics({
         )}
       </AnimatePresence>
 
-      {/* Stage 2: Monthly Velocity & Peak Barometer */}
+      {/* Stage 2: Top Genres & Sound Spectrum (Vault Edition) */}
       <AnimatePresence mode="wait">
         {renderedStage >= 2 && (
           <motion.div
             key="stage-2"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+          >
+            <VaultTopGenresSpectrum dateRange={dateRange} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Stage 3: Monthly Velocity & Peak Barometer */}
+      <AnimatePresence mode="wait">
+        {renderedStage >= 3 && (
+          <motion.div
+            key="stage-3"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
@@ -78,11 +95,11 @@ export function ProgressiveVaultAnalytics({
         )}
       </AnimatePresence>
 
-      {/* Stage 3: 365-Day Daily Activity Matrix */}
+      {/* Stage 4: 365-Day Daily Activity Matrix */}
       <AnimatePresence mode="wait">
-        {renderedStage >= 3 && (
+        {renderedStage >= 4 && (
           <motion.div
-            key="stage-3"
+            key="stage-4"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
@@ -92,11 +109,11 @@ export function ProgressiveVaultAnalytics({
         )}
       </AnimatePresence>
 
-      {/* Stage 4: Discovery vs Comfort Zone Timeline */}
+      {/* Stage 5: Discovery vs Comfort Zone Timeline */}
       <AnimatePresence mode="wait">
-        {renderedStage >= 4 && (
+        {renderedStage >= 5 && (
           <motion.div
-            key="stage-4"
+            key="stage-5"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
@@ -106,11 +123,11 @@ export function ProgressiveVaultAnalytics({
         )}
       </AnimatePresence>
 
-      {/* Stage 5: Deep Statistical Metrics Grid */}
+      {/* Stage 6: Deep Statistical Metrics Grid */}
       <AnimatePresence mode="wait">
-        {renderedStage >= 5 && (
+        {renderedStage >= 6 && (
           <motion.div
-            key="stage-5"
+            key="stage-6"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
@@ -132,10 +149,10 @@ export function ProgressiveVaultAnalytics({
       </AnimatePresence>
 
       {/* Progressive Processing Indicator when not all stages are finished */}
-      {renderedStage > 0 && renderedStage < 5 && (
+      {renderedStage > 0 && renderedStage < 6 && (
         <div className="flex items-center justify-center gap-2 py-3 text-muted-foreground text-[10px] font-mono animate-pulse">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-          <span>Processing remaining visual telemetry stages ({renderedStage}/5)...</span>
+          <span>Processing remaining visual telemetry stages ({renderedStage}/6)...</span>
         </div>
       )}
     </div>

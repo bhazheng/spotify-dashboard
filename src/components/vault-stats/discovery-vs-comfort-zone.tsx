@@ -70,11 +70,11 @@ export function DiscoveryVsComfortZone({ dateRange }: DiscoveryVsComfortZoneProp
             </div>
 
             <div className="hidden md:flex items-center gap-2">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary/10 border border-secondary/20 text-[10px] font-mono text-secondary">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary text-[10px] font-mono">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>{totalNewItems.toLocaleString()} New {targetType === "tracks" ? "Tracks" : "Artists"}</span>
               </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/10 border border-primary/20 text-[10px] font-mono text-primary">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary text-[10px] font-mono">
                 <Heart className="h-3.5 w-3.5" />
                 <span>{comfortPct}% Comfort</span>
               </div>
@@ -153,4 +153,5 @@ export function DiscoveryVsComfortZone({ dateRange }: DiscoveryVsComfortZoneProp
     </Card>
   );
 }
+
 

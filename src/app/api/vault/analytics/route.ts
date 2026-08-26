@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-import { AnalyticsService } from "@/server";
+import { NextRequest } from "next/server";
+import { AnalyticsService, RestResponse } from "@/server";
 import { PlayLog, DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
 
 export const dynamic = "force-dynamic";
@@ -18,20 +18,16 @@ export async function POST(req: NextRequest) {
     } = body;
 
     if (!plays || !Array.isArray(plays)) {
-      return NextResponse.json({ error: "Invalid plays payload" }, { status: 400 });
+      return RestResponse.badRequest("Invalid plays payload. Expected an array of play history objects.");
     }
 
     const analytics = AnalyticsService.computeVaultAnalytics(plays, dateRange, timezone);
 
-    return new NextResponse(JSON.stringify(analytics), {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": "private, max-age=60, stale-while-revalidate=300",
-      },
+    return RestResponse.success(analytics, {
+      cacheControl: "private, max-age=60, stale-while-revalidate=300",
     });
   } catch (error) {
     console.error("[POST /api/vault/analytics] Error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return RestResponse.serverError(error);
   }
 }

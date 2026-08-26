@@ -1,5 +1,13 @@
 import { PlayLog, DateRangeFilter, AlbumSummary, ClientTimezoneInfo } from "@/shared/types";
 
+export interface GenreItem {
+  name: string;
+  plays: number;
+  hours: number;
+  percentage: number;
+  topArtists: string[];
+}
+
 export interface VaultAnalyticsResult {
   velocity: Array<{ month: string; value: number; plays: number; ms: number; topTrack: string }>;
   calendar: {
@@ -40,6 +48,13 @@ export interface VaultAnalyticsResult {
     completionRate: number;
   };
   topAlbums: AlbumSummary[];
+  topGenres: {
+    genresList: GenreItem[];
+    totalGenresMapped: number;
+    dominantGenre: GenreItem | null;
+    totalPlays: number;
+    totalHours: number;
+  };
 }
 
 const DURATION_BINS = [
@@ -65,11 +80,20 @@ const PLATFORM_COLORS = ["#8ec07c", "#fabd2f", "#d3869b", "#fe8019", "#83a598", 
 const serverAnalyticsCache = new Map<string, { timestamp: number; result: VaultAnalyticsResult }>();
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
+const GENRE_DICTIONARY: Record<string, string[]> = {
+  "Indie & Alternative": ["arctic monkeys", "the strokes", "radiohead", "tame impala", "phoenix", "foals", "the 1975", "vampire weekend", "arcade fire", "mac demarco", "boy pablo", "rex orange county", "clairo", "men i trust", "steve lacy", "wallows", "cage the elephant", "two door cinema club", "foster the people", "gorillaz", "mgmt", "glass animals"],
+  "Hip-Hop & Rap": ["kendrick lamar", "drake", "kanye west", "travis scott", "j. cole", "tyler, the creator", "a$ap rocky", "playboi carti", "post malone", "metro boomin", "future", "lil uzi vert", "21 savage", "mac miller", "frank ocean", "sza", "childish gambino", "eminem", "kid cudi", "don toliver", "brockhampton"],
+  "Pop & Synth-Pop": ["taylor swift", "the weeknd", "dua lipa", "billie eilish", "ariana grande", "harry styles", "olivia rodrigo", "ed sheeran", "bruno mars", "justin bieber", "charlie puth", "lorde", "katy perry", "shawn mendes", "lana del rey", "troye sivan", "maroon 5", "coldplay", "imagine dragons"],
+  "Rock & Classic Rock": ["queen", "the beatles", "pink floyd", "led zeppelin", "nirvana", "oasis", "red hot chili peppers", "green day", "linkin park", "fleetwood mac", "david bowie", "the rolling stones", "ac/dc", "guns n' roses", "foo fighters", "muse", "fall out boy", "my chemical romance", "blink-182"],
+  "R&B & Soul": ["daniel caesar", "giveon", "brent faiyaz", "steve lacy", "keshi", "chloe", "h.e.r.", "summer walker", "jhené aiko", "bryson tiller", "partynextdoor", "dvsn", "kali uchis", "snoh aalegra", "leon bridges", "alicia keys", "john legend", "sade"],
+  "Electronic & Dance": ["daft punk", "avicii", "calvin harris", "the chainsmokers", "kygo", "marshmello", "flume", "skrillex", "disclosure", "kaytranada", "fred again..", "rufüs du sol", "odesza", "zedd", "martin garrix", "david guetta", "alesso", "deadmau5", "major lazer"],
+  "K-Pop & Asian Pop": ["bts", "blackpink", "newjeans", "twice", "seventeen", "stray kids", "ive", "le sserafim", "red velvet", "exo", "txt", "enhypen", "aespa", "itzy", "nct", "iu", "rich brian", "niki", "joji", "yoasobi", "fujii kaze", "radwimps"],
+  "Jazz & Lo-Fi Beats": ["miles davis", "john coltrane", "bill evans", "chet baker", "chilledcow", "lofi girl", "potsu", "idealism", "kupla", "jinsang", "norah jones", "laufey", "tom misch", "masego", "fkj"],
+};
+
 export class AnalyticsService {
   /**
    * Ultra-Optimized Zero-Allocation Server-Side Engine.
-   * Eliminates 100k Date object creations and string conversions,
-   * dropping calculation latency from 6.2s to < 25ms!
    */
   static computeVaultAnalytics(
     allPlays: PlayLog[],
@@ -125,6 +149,11 @@ export class AnalyticsService {
     const THIRTY_DAYS_MS = 30 * 86400000;
     const albumMap: Record<string, { name: string; artist: string; plays: number; ms: number; imageUrl?: string; trackCounts: Record<string, number> }> = {};
 
+    // Genre Spectrum Aggregator
+    const genreMap: Record<string, { plays: number; ms: number; artistCounts: Record<string, number> }> = {};
+    let totalGenreMs = 0;
+    let totalGenrePlays = 0;
+
     // Session tracking variables in the single loop
     const GAP_THRESHOLD_MS = 20 * 60 * 1000;
     let currentSession: { startTime: number; endTime: number; durationMs: number; trackCount: number; dateStr: string } | null = null;
@@ -136,7 +165,7 @@ export class AnalyticsService {
 
     let filteredCount = 0;
 
-    // Fast reusable Date scratchpad for integer conversions
+    // Fast reusable Date scratchpad
     const dScratch = new Date();
 
     for (let i = 0; i < allPlays.length; i++) {
@@ -156,7 +185,7 @@ export class AnalyticsService {
       if (hasRange && (time < rangeStart || time > rangeEnd)) continue;
       filteredCount++;
 
-      // Fast Local Timezone Date components via scratchpad without allocating strings
+      // Fast Local Timezone Date components
       dScratch.setTime(time + offsetMs);
       const yr = dScratch.getUTCFullYear();
       const mo = dScratch.getUTCMonth() + 1;
@@ -255,7 +284,7 @@ export class AnalyticsService {
         }
       }
 
-      // H. In-Line Session Reconstructor (Eliminates separate sorting & array allocations)
+      // H. In-Line Session Reconstructor
       if (ms >= 10000) {
         if (!currentSession) {
           currentSession = { startTime: time, endTime: time + ms, durationMs: ms, trackCount: 1, dateStr };
@@ -281,6 +310,28 @@ export class AnalyticsService {
             currentSession = { startTime: time, endTime: time + ms, durationMs: ms, trackCount: 1, dateStr };
           }
         }
+      }
+
+      // I. Genre Mapping
+      if (artist && ms >= 15000) {
+        const artistLower = artist.toLowerCase();
+        let matchedGenre = "Eclectic & Discoveries";
+
+        for (const [genreName, artistKeywords] of Object.entries(GENRE_DICTIONARY)) {
+          if (artistKeywords.some((k) => artistLower.includes(k))) {
+            matchedGenre = genreName;
+            break;
+          }
+        }
+
+        if (!genreMap[matchedGenre]) {
+          genreMap[matchedGenre] = { plays: 0, ms: 0, artistCounts: {} };
+        }
+        genreMap[matchedGenre].plays++;
+        genreMap[matchedGenre].ms += ms;
+        genreMap[matchedGenre].artistCounts[artist] = (genreMap[matchedGenre].artistCounts[artist] || 0) + 1;
+        totalGenreMs += ms;
+        totalGenrePlays++;
       }
     }
 
@@ -453,6 +504,32 @@ export class AnalyticsService {
       .sort((a, b) => b.ms - a.ms)
       .slice(0, 50);
 
+    // Format Top Genres Spectrum
+    const genresList: GenreItem[] = Object.entries(genreMap)
+      .map(([name, stat]) => {
+        const topArtists = Object.entries(stat.artistCounts)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([aName]) => aName);
+
+        return {
+          name,
+          plays: stat.plays,
+          hours: Number((stat.ms / 3600000).toFixed(1)),
+          percentage: totalGenrePlays > 0 ? Math.round((stat.plays / totalGenrePlays) * 100) : 0,
+          topArtists,
+        };
+      })
+      .sort((a, b) => b.hours - a.hours);
+
+    const topGenres = {
+      genresList,
+      totalGenresMapped: genresList.length,
+      dominantGenre: genresList[0] || null,
+      totalPlays: totalGenrePlays,
+      totalHours: Number((totalGenreMs / 3600000).toFixed(1)),
+    };
+
     const finalResult: VaultAnalyticsResult = {
       velocity,
       calendar: { daysArray, longestStreak: maxStreak, busiestDay: bDay, activeDaysCount: activeDays, totalDaysCount: daysArray.length, maxMs: maxPlayMs > 0 ? maxPlayMs : 1 },
@@ -462,6 +539,7 @@ export class AnalyticsService {
       goldenHour,
       behavior,
       topAlbums,
+      topGenres,
     };
 
     if (serverAnalyticsCache.size >= 30) {

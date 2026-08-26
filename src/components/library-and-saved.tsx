@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,7 +39,7 @@ export function LibraryAndSaved() {
                 {savedTracksData?.total ? `${savedTracksData.total} saved tracks` : "Saved library tracks"}
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-destructive/40 bg-destructive/5 text-destructive font-mono text-[9px] sm:text-[10px]">
+            <Badge className="bg-[#fb4934] text-white border border-[#fb4934] font-mono text-[8px] font-bold px-1.5 py-0 shadow-sm">
               /v1/me/tracks
             </Badge>
           </div>
@@ -153,7 +153,7 @@ export function LibraryAndSaved() {
                 {followedArtistsData?.artists?.total ? `${followedArtistsData.artists.total} creators followed` : "Creators you follow"}
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-primary/40 bg-primary/5 text-primary font-mono text-[9px] sm:text-[10px]">
+            <Badge className="bg-primary text-primary-foreground border border-primary font-mono text-[8px] font-bold px-1.5 py-0 shadow-sm shadow-primary/25">
               /v1/me/following
             </Badge>
           </div>
@@ -235,3 +235,4 @@ export function LibraryAndSaved() {
     </div>
   );
 }
+

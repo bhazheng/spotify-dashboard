@@ -1,0 +1,333 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 960" width="100%" height="100%" style="background-color: #1d2021; font-family: ui-monospace, 'Fira Code', monospace;">
+  <defs>
+    <!-- Gruvbox Shadows & Glows -->
+    <filter id="card-shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+    <filter id="gold-glow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#fabd2f" flood-opacity="0.3"/>
+    </filter>
+    
+    <!-- Gradients -->
+    <linearGradient id="grad-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fabd2f" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#fabd2f" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="grad-aqua" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8ec07c" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#8ec07c" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="grad-orange" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fe8019" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#fe8019" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="grad-green" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b8bb26" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#b8bb26" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="grad-purple" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d3869b" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#d3869b" stop-opacity="0.05"/>
+    </linearGradient>
+
+    <!-- Arrow Marker -->
+    <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#a89984"/>
+    </marker>
+    <marker id="arrow-gold" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fabd2f"/>
+    </marker>
+  </defs>
+
+  <!-- Title & Subtitle Banner -->
+  <g transform="translate(40, 40)">
+    <text x="0" y="0" font-size="24" font-weight="bold" fill="#fabd2f" letter-spacing="1">SPOTIFY DASHBOARD &amp; VAULT OS - ARCHITECTURE TOPOLOGY</text>
+    <text x="0" y="24" font-size="12" fill="#a89984">Modular Monolith with RESTful API Tier, Edge SQLite (D1/R2), Single-Pass Analytics, and ML Suite</text>
+  </g>
+
+  <!-- ================= 1. CLIENT PRESENTATION TIER ================= -->
+  <g transform="translate(40, 100)">
+    <!-- Container Box -->
+    <rect width="400" height="800" rx="16" fill="#282828" stroke="#fabd2f" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect width="400" height="42" rx="16" fill="#fabd2f" fill-opacity="0.15"/>
+    <text x="20" y="26" font-size="13" font-weight="bold" fill="#fabd2f">1. CLIENT VIEW PRESENTATION TIER</text>
+    <text x="380" y="26" font-size="10" font-weight="bold" fill="#fabd2f" text-anchor="end">React 19 / Next.js 16</text>
+
+    <!-- Section A: Live Dashboard -->
+    <g transform="translate(15, 55)">
+      <rect width="370" height="170" rx="10" fill="#1d2021" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      <text x="14" y="22" font-size="11" font-weight="bold" fill="#8ec07c">Live Dashboard View (/)</text>
+      <text x="14" y="44" font-size="10" fill="#ebdbb2">• Real-Time Playback Bar (Now Playing)</text>
+      <text x="14" y="64" font-size="10" fill="#ebdbb2">• Top Tracks &amp; Top Artists (4W / 6M / All)</text>
+      <text x="14" y="84" font-size="10" fill="#ebdbb2">• Top Genres &amp; Sound Spectrum</text>
+      <text x="14" y="104" font-size="10" fill="#ebdbb2">• Spotify Live Catalog Search &amp; Playlists</text>
+      <text x="14" y="124" font-size="10" fill="#ebdbb2">• Recommendations Discovery Engine</text>
+      <rect x="14" y="136" width="342" height="22" rx="4" fill="#8ec07c" fill-opacity="0.15" stroke="#8ec07c" stroke-opacity="0.3"/>
+      <text x="185" y="151" font-size="9" font-weight="bold" fill="#8ec07c" text-anchor="middle">React Query • Auto-Polling • Audio Engine</text>
+    </g>
+
+    <!-- Section B: Lifetime Vault -->
+    <g transform="translate(15, 240)">
+      <rect width="370" height="340" rx="10" fill="#1d2021" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      <text x="14" y="22" font-size="11" font-weight="bold" fill="#fe8019">Offline Lifetime Vault (/vault)</text>
+      
+      <rect x="14" y="34" width="342" height="130" rx="6" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
+      <text x="22" y="50" font-size="10" font-weight="bold" fill="#fabd2f">Progressive Cascading Visualizer (Dual-Mode)</text>
+      <text x="22" y="68" font-size="9" fill="#a89984">1. Top Albums Vinyl Record Gallery</text>
+      <text x="22" y="84" font-size="9" fill="#a89984">2. Top Genres &amp; Sound Spectrum (Hrs / Plays)</text>
+      <text x="22" y="100" font-size="9" fill="#a89984">3. Monthly Velocity &amp; Peak Barometer</text>
+      <text x="22" y="116" font-size="9" fill="#a89984">4. 365-Day Daily Calendar Activity Matrix</text>
+      <text x="22" y="132" font-size="9" fill="#a89984">5. Discovery vs Comfort • Polar Golden Hour</text>
+      <text x="22" y="148" font-size="9" fill="#a89984">6. Track Duration &amp; Marathon Session Breakdown</text>
+
+      <rect x="14" y="174" width="342" height="110" rx="6" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
+      <text x="22" y="190" font-size="10" font-weight="bold" fill="#b8bb26">Behavioral AI Suite (8 Models)</text>
+      <text x="22" y="208" font-size="9" fill="#a89984">• Musical Personality &amp; MBTI Profiler</text>
+      <text x="22" y="224" font-size="9" fill="#a89984">• Time-Travel Sound Capsule Generator</text>
+      <text x="22" y="240" font-size="9" fill="#a89984">• Anomaly Rediscovery • Obsession Lifecycle</text>
+      <text x="22" y="256" font-size="9" fill="#a89984">• Markov Chain Predictor • Deep Skip Classifier</text>
+      <text x="22" y="272" font-size="9" fill="#a89984">• Musical DNA Evolution • Context Clusterer</text>
+
+      <rect x="14" y="294" width="342" height="34" rx="6" fill="#fe8019" fill-opacity="0.15" stroke="#fe8019" stroke-opacity="0.3"/>
+      <text x="185" y="315" font-size="9" font-weight="bold" fill="#fe8019" text-anchor="middle">Modals: Artist, Track (30s Audio), Album Dives</text>
+    </g>
+
+    <!-- Section C: Client Storage -->
+    <g transform="translate(15, 595)">
+      <rect width="370" height="185" rx="10" fill="#1d2021" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      <text x="14" y="24" font-size="11" font-weight="bold" fill="#d3869b">Client Local Storage &amp; RAM Engine</text>
+      
+      <rect x="14" y="38" width="342" height="55" rx="6" fill="#282828"/>
+      <text x="22" y="56" font-size="10" font-weight="bold" fill="#ebdbb2">IndexedDB (idb v8) Storage</text>
+      <text x="22" y="72" font-size="9" fill="#a89984">Stores 100k+ plays, track enrichment indices, artists</text>
+      <text x="22" y="84" font-size="9" fill="#a89984">Indexed boundary scanning &amp; instant zero-cost boot</text>
+
+      <rect x="14" y="103" width="342" height="68" rx="6" fill="#282828"/>
+      <text x="22" y="121" font-size="10" font-weight="bold" fill="#ebdbb2">In-Memory RAM Map Caches</text>
+      <text x="22" y="137" font-size="9" fill="#a89984">`globalTrackCache`, `globalArtistCache`, `globalPlaysCache`</text>
+      <text x="22" y="153" font-size="9" fill="#a89984">Single-flight request de-duplication pipeline (&lt;1ms)</text>
+    </g>
+  </g>
+
+  <!-- ================= 2. REST API ROUTE HANDLERS ================= -->
+  <g transform="translate(490, 100)">
+    <rect width="420" height="800" rx="16" fill="#282828" stroke="#fe8019" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect width="420" height="42" rx="16" fill="#fe8019" fill-opacity="0.15"/>
+    <text x="20" y="26" font-size="13" font-weight="bold" fill="#fe8019">2. REST API ROUTE HANDLERS</text>
+    <text x="400" y="26" font-size="10" font-weight="bold" fill="#fe8019" text-anchor="end">src/app/api/*</text>
+
+    <!-- Vault REST APIs -->
+    <g transform="translate(15, 55)">
+      <rect width="390" height="295" rx="10" fill="#1d2021" stroke="rgba(255,255,255,0.08)"/>
+      <text x="16" y="24" font-size="11" font-weight="bold" fill="#fabd2f">Vault Intelligence Endpoints (/api/vault/*)</text>
+
+      <g transform="translate(12, 38)" font-size="9.5" fill="#ebdbb2">
+        <rect width="366" height="26" rx="4" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
+        <text x="8" y="17" font-weight="bold" fill="#fabd2f">POST</text>
+        <text x="50" y="17">/api/vault/analytics</text>
+        <text x="356" y="17" fill="#a89984" text-anchor="end">Single-Pass Multi-Metrics</text>
+
+        <g transform="translate(0, 31)">
+          <rect width="366" height="26" rx="4" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
+          <text x="8" y="17" font-weight="bold" fill="#fabd2f">POST</text>
+          <text x="50" y="17">/api/vault/ml</text>
+          <text x="356" y="17" fill="#a89984" text-anchor="end">8 Model Execution Engine</text>
+        </g>
+
+        <g transform="translate(0, 62)">
+          <rect width="366" height="26" rx="4" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
+          <text x="8" y="17" font-weight="bold" fill="#fabd2f">POST</text>
+          <text x="50" y="17">/api/vault/artist-dive</text>
+          <text x="356" y="17" fill="#a89984" text-anchor="end">Top Tracks, Albums, Curve</text>
+        </g>
+
+        <g transform="translate(0, 93)">
+          <rect width="366" height="26" rx="4" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
+          <text x="8" y="17" font-weight="bold" fill="#fabd2f">POST</text>
+          <text x="50" y="17">/api/vault/track-dive</text>
+          <text x="356" y="17" fill="#a89984" text-anchor="end">Skip Rates, 30s Audio Preview</text>
+        </g>
+
+        <g transform="translate(0, 124)">
+          <rect width="366" height="26" rx="4" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
+          <text x="8" y="17" font-weight="bold" fill="#fabd2f">POST</text>
+          <text x="50" y="17">/api/vault/album-dive</text>
+          <text x="356" y="17" fill="#a89984" text-anchor="end">Tracklist Ranked by Plays</text>
+        </g>
+
+        <g transform="translate(0, 155)">
+          <rect width="366" height="26" rx="4" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
+          <text x="8" y="17" font-weight="bold" fill="#fabd2f">POST</text>
+          <text x="50" y="17">/api/vault/enrich</text>
+          <text x="356" y="17" fill="#a89984" text-anchor="end">Batch 50-Track Token Sync</text>
+        </g>
+
+        <g transform="translate(0, 186)">
+          <rect width="366" height="26" rx="4" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
+          <text x="8" y="17" font-weight="bold" fill="#b8bb26">GET</text>
+          <text x="50" y="17">/api/vault/health</text>
+          <text x="356" y="17" fill="#a89984" text-anchor="end">Edge D1 &amp; R2 Connectivity</text>
+        </g>
+
+        <g transform="translate(0, 217)">
+          <rect width="366" height="26" rx="4" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
+          <text x="8" y="17" font-weight="bold" fill="#fabd2f">POST</text>
+          <text x="50" y="17">/api/vault/backup</text>
+          <text x="356" y="17" fill="#a89984" text-anchor="end">Raw Streaming ZIP Backup</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- Spotify Proxy REST APIs -->
+    <g transform="translate(15, 360)">
+      <rect width="390" height="280" rx="10" fill="#1d2021" stroke="rgba(255,255,255,0.08)"/>
+      <text x="16" y="24" font-size="11" font-weight="bold" fill="#8ec07c">Spotify Proxy REST APIs (/api/spotify/*)</text>
+
+      <g transform="translate(12, 38)" font-size="9.5" fill="#ebdbb2">
+        <rect width="366" height="24" rx="4" fill="#282828"/>
+        <text x="8" y="16" font-weight="bold" fill="#b8bb26">GET</text>
+        <text x="45" y="16">/api/spotify/me</text>
+        <text x="356" y="16" fill="#a89984" text-anchor="end">Current User Profile</text>
+
+        <g transform="translate(0, 28)">
+          <rect width="366" height="24" rx="4" fill="#282828"/>
+          <text x="8" y="16" font-weight="bold" fill="#8ec07c">GET/POST</text>
+          <text x="75" y="16">/api/spotify/player</text>
+          <text x="356" y="16" fill="#a89984" text-anchor="end">Live Player State &amp; Controls</text>
+        </g>
+
+        <g transform="translate(0, 56)">
+          <rect width="366" height="24" rx="4" fill="#282828"/>
+          <text x="8" y="16" font-weight="bold" fill="#b8bb26">GET</text>
+          <text x="45" y="16">/api/spotify/top-artists</text>
+          <text x="356" y="16" fill="#a89984" text-anchor="end">Top 50 Artists by Term</text>
+        </g>
+
+        <g transform="translate(0, 84)">
+          <rect width="366" height="24" rx="4" fill="#282828"/>
+          <text x="8" y="16" font-weight="bold" fill="#b8bb26">GET</text>
+          <text x="45" y="16">/api/spotify/top-tracks</text>
+          <text x="356" y="16" fill="#a89984" text-anchor="end">Top 50 Tracks by Term</text>
+        </g>
+
+        <g transform="translate(0, 112)">
+          <rect width="366" height="24" rx="4" fill="#282828"/>
+          <text x="8" y="16" font-weight="bold" fill="#b8bb26">GET</text>
+          <text x="45" y="16">/api/spotify/recently-played</text>
+          <text x="356" y="16" fill="#a89984" text-anchor="end">Last 50 Streamed Tracks</text>
+        </g>
+
+        <g transform="translate(0, 140)">
+          <rect width="366" height="24" rx="4" fill="#282828"/>
+          <text x="8" y="16" font-weight="bold" fill="#b8bb26">GET</text>
+          <text x="45" y="16">/api/spotify/playlists</text>
+          <text x="356" y="16" fill="#a89984" text-anchor="end">User Saved Playlists</text>
+        </g>
+
+        <g transform="translate(0, 168)">
+          <rect width="366" height="24" rx="4" fill="#282828"/>
+          <text x="8" y="16" font-weight="bold" fill="#b8bb26">GET</text>
+          <text x="45" y="16">/api/spotify/artist-image</text>
+          <text x="356" y="16" fill="#a89984" text-anchor="end">Photo &amp; Followers Proxy</text>
+        </g>
+
+        <g transform="translate(0, 196)">
+          <rect width="366" height="24" rx="4" fill="#282828"/>
+          <text x="8" y="16" font-weight="bold" fill="#b8bb26">GET</text>
+          <text x="45" y="16">/api/spotify/track-preview</text>
+          <text x="356" y="16" fill="#a89984" text-anchor="end">30s Audio &amp; Artwork Proxy</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- Standardized Response Helper -->
+    <g transform="translate(15, 650)">
+      <rect width="390" height="130" rx="10" fill="#1d2021" stroke="#d3869b" stroke-opacity="0.4"/>
+      <text x="16" y="24" font-size="11" font-weight="bold" fill="#d3869b">Standardized RestResponse Envelope</text>
+      <text x="16" y="44" font-size="9.5" fill="#ebdbb2">• `RestResponse.success()` -> 200 OK with Cache-Control</text>
+      <text x="16" y="62" font-size="9.5" fill="#ebdbb2">• `RestResponse.badRequest()` -> 400 with validation JSON</text>
+      <text x="16" y="80" font-size="9.5" fill="#ebdbb2">• `RestResponse.unauthorized()` -> 401 with needsAuth flag</text>
+      <text x="16" y="98" font-size="9.5" fill="#ebdbb2">• `RestResponse.rateLimited()` -> 429 with Retry-After sleep</text>
+      <text x="16" y="116" font-size="9.5" fill="#ebdbb2">• `RestResponse.serverError()` -> 500 RFC-compliant envelope</text>
+    </g>
+  </g>
+
+  <!-- ================= 3. SERVER DOMAIN & EDGE TIER ================= -->
+  <g transform="translate(950, 100)">
+    <rect width="410" height="800" rx="16" fill="#282828" stroke="#b8bb26" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect width="410" height="42" rx="16" fill="#b8bb26" fill-opacity="0.15"/>
+    <text x="20" y="26" font-size="13" font-weight="bold" fill="#b8bb26">3. SERVER DOMAIN &amp; EDGE STORAGE</text>
+    <text x="390" y="26" font-size="10" font-weight="bold" fill="#b8bb26" text-anchor="end">src/server/ &amp; worker/</text>
+
+    <!-- Analytics Engine -->
+    <g transform="translate(15, 55)">
+      <rect width="380" height="150" rx="10" fill="#1d2021" stroke="rgba(255,255,255,0.08)"/>
+      <text x="16" y="24" font-size="11" font-weight="bold" fill="#fabd2f">AnalyticsService (Zero-Allocation)</text>
+      <text x="16" y="44" font-size="9.5" fill="#ebdbb2">• Single-Pass Loop with Date Scratchpad (&lt;20ms)</text>
+      <text x="16" y="62" font-size="9.5" fill="#ebdbb2">• Local Timezone Offset Calibration (offsetMinutes)</text>
+      <text x="16" y="80" font-size="9.5" fill="#ebdbb2">• In-Line Session Binge Reconstructor</text>
+      <text x="16" y="98" font-size="9.5" fill="#ebdbb2">• Server-Side In-Memory LRU Cache (TTL 15m)</text>
+      <rect x="16" y="110" width="348" height="24" rx="4" fill="#fabd2f" fill-opacity="0.1" stroke="#fabd2f" stroke-opacity="0.3"/>
+      <text x="190" y="126" font-size="9" font-weight="bold" fill="#fabd2f" text-anchor="middle">Calculates 8 Core Visualizations Simultaneously</text>
+    </g>
+
+    <!-- Machine Learning Services -->
+    <g transform="translate(15, 215)">
+      <rect width="380" height="205" rx="10" fill="#1d2021" stroke="rgba(255,255,255,0.08)"/>
+      <text x="16" y="24" font-size="11" font-weight="bold" fill="#8ec07c">Behavioral Machine Learning Engine</text>
+      
+      <g transform="translate(14, 38)" font-size="9" fill="#ebdbb2">
+        <text x="0" y="12">• PersonalityProfilerService (MBTI 4-Spectrum Profiling)</text>
+        <text x="0" y="28">• SoundCapsuleService (Temporal 15-Track Era Synthesis)</text>
+        <text x="0" y="44">• AnomalyRediscoveryService (Adaptive Outlier Isolation)</text>
+        <text x="0" y="60">• ObsessionLifecycleService (Half-Life Exponential Decay)</text>
+        <text x="0" y="76">• MarkovService (Transition Matrix Probabilities)</text>
+        <text x="0" y="92">• SkipClassifierService (Decision Tree Fatigue Analysis)</text>
+        <text x="0" y="108">• GenreMigrationService (Multi-Year Sound Drift)</text>
+        <text x="0" y="124">• KMeansService (Centroid Lifestyle Clustering)</text>
+      </g>
+
+      <rect x="14" y="170" width="352" height="22" rx="4" fill="#8ec07c" fill-opacity="0.15" stroke="#8ec07c" stroke-opacity="0.3"/>
+      <text x="190" y="185" font-size="9" font-weight="bold" fill="#8ec07c" text-anchor="middle">Dedicated Server-Side LRU ML Result Cache</text>
+    </g>
+
+    <!-- Spotify Client Queue & Rate-Limiter -->
+    <g transform="translate(15, 430)">
+      <rect width="380" height="135" rx="10" fill="#1d2021" stroke="rgba(255,255,255,0.08)"/>
+      <text x="16" y="24" font-size="11" font-weight="bold" fill="#b8bb26">Spotify API Client &amp; Rate-Limiting Queue</text>
+      <text x="16" y="44" font-size="9.5" fill="#ebdbb2">• Concurrency Semaphore (Max 3 parallel calls)</text>
+      <text x="16" y="62" font-size="9.5" fill="#ebdbb2">• HTTP 429 Retry-After automatic async sleep</text>
+      <text x="16" y="80" font-size="9.5" fill="#ebdbb2">• Exponential jitter backoff retry queue</text>
+      <text x="16" y="98" font-size="9.5" fill="#ebdbb2">• NextAuth JWT token rotation and auto-refresh</text>
+      <rect x="16" y="106" width="348" height="18" rx="4" fill="#b8bb26" fill-opacity="0.1"/>
+      <text x="190" y="119" font-size="8.5" font-weight="bold" fill="#b8bb26" text-anchor="middle">Compliant with Spotify Web API OpenAPI Specs</text>
+    </g>
+
+    <!-- Cloudflare Edge & Storage Tier -->
+    <g transform="translate(15, 575)">
+      <rect width="380" height="205" rx="10" fill="#1d2021" stroke="#fe8019" stroke-opacity="0.5"/>
+      <text x="16" y="24" font-size="11" font-weight="bold" fill="#fe8019">Cloudflare Edge &amp; Storage Tier (Port 8787)</text>
+
+      <rect x="14" y="38" width="352" height="50" rx="6" fill="#282828"/>
+      <text x="22" y="56" font-size="10" font-weight="bold" fill="#fe8019">Cloudflare D1 (Serverless SQLite)</text>
+      <text x="22" y="74" font-size="9" fill="#a89984">`tracks` &amp; `plays` relational tables, batch SQL ingest</text>
+
+      <rect x="14" y="96" width="352" height="50" rx="6" fill="#282828"/>
+      <text x="22" y="114" font-size="10" font-weight="bold" fill="#fe8019">Cloudflare R2 (Object Storage)</text>
+      <text x="22" y="132" font-size="9" fill="#a89984">`backups/*.zip` raw dataset archive, models</text>
+
+      <rect x="14" y="154" width="352" height="38" rx="6" fill="#fe8019" fill-opacity="0.15" stroke="#fe8019" stroke-opacity="0.3"/>
+      <text x="190" y="174" font-size="9" font-weight="bold" fill="#fe8019" text-anchor="middle">Local Miniflare Worker + Production Edge Ready</text>
+    </g>
+  </g>
+
+  <!-- Connectors / Data Flow Arrows -->
+  <path d="M 440 200 L 490 200" stroke="#fabd2f" stroke-width="2" marker-end="url(#arrow-gold)"/>
+  <path d="M 440 450 L 490 450" stroke="#fe8019" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M 440 500 L 490 500" stroke="#8ec07c" stroke-width="2" marker-end="url(#arrow)"/>
+  
+  <path d="M 910 200 L 950 200" stroke="#fabd2f" stroke-width="2" marker-end="url(#arrow-gold)"/>
+  <path d="M 910 500 L 950 500" stroke="#b8bb26" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M 910 700 L 950 700" stroke="#fe8019" stroke-width="2" marker-end="url(#arrow)"/>
+
+</svg>

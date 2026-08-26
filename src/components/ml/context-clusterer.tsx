@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -71,7 +71,7 @@ export function ContextClusterer({ isDataInDatabase, dateRange }: ContextCluster
             <CardTitle className="text-base sm:text-lg font-mono flex items-center gap-2 text-primary">
               <Layers className="h-5 w-5 text-primary" />
               <span>Unsupervised Listening Context & Mood Archetypes</span>
-              <Badge variant="outline" className="text-[9px] font-mono border-primary/30 text-primary">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
                 K-Means Clustering
               </Badge>
             </CardTitle>
@@ -277,6 +277,7 @@ export function ContextClusterer({ isDataInDatabase, dateRange }: ContextCluster
     </Card>
   );
 }
+
 
 
 

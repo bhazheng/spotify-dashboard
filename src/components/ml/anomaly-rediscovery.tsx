@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -33,7 +33,7 @@ export function AnomalyRediscoveryEngine({
             <CardTitle className="text-base sm:text-lg font-mono text-secondary flex items-center gap-2">
               <Search className="h-5 w-5 text-secondary" />
               <span>Anomaly Rediscovery Engine</span>
-              <Badge variant="outline" className="text-[9px] font-mono border-secondary/30 text-secondary">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
                 Backend Outlier Isolation
               </Badge>
             </CardTitle>
@@ -44,7 +44,7 @@ export function AnomalyRediscoveryEngine({
 
           {artifacts.length > 0 && (
             <div className="flex items-center gap-2">
-              <Badge className="bg-secondary/20 text-secondary border-secondary/30 font-mono text-xs">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-xs px-2.5 py-1">
                 <Sparkles className="h-3 w-3 mr-1" /> {artifacts.length} Abandoned Gems Detected
               </Badge>
             </div>
@@ -90,12 +90,14 @@ export function AnomalyRediscoveryEngine({
                           {art.trackName}
                         </h5>
                         <Badge
-                          className={`text-[8px] font-mono shrink-0 px-1.5 py-0 ${
+                          className={`text-[8px] font-mono font-bold shrink-0 px-2 py-0.5 shadow-sm ${
                             art.status === "COLD_TURKEY"
-                              ? "bg-rose-500/20 text-rose-400 border-rose-500/30"
+                              ? "bg-[#fb4934] text-white border border-[#fb4934] shadow-rose-950/40"
                               : art.status === "BURIED_TREASURE"
-                              ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
-                              : "bg-secondary/20 text-secondary border-secondary/30"
+                              ? "bg-[#fabd2f] text-black border border-[#fabd2f] shadow-amber-950/40"
+                              : art.status === "SUDDEN_DROP"
+                              ? "bg-[#fe8019] text-white border border-[#fe8019]"
+                              : "bg-[#83a598] text-black border border-[#83a598]"
                           }`}
                         >
                           {(art.status || "BURIED_TREASURE").replace("_", " ")}
@@ -145,7 +147,7 @@ export function AnomalyRediscoveryEngine({
                           href={`https://open.spotify.com/track/${spotifyId}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 bg-secondary/20 hover:bg-secondary hover:text-secondary-foreground text-secondary text-[9px] font-mono px-2 py-1 rounded transition-colors font-bold"
+                          className="inline-flex items-center gap-1 bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary text-[9px] font-mono px-2.5 py-1 rounded hover:bg-primary/90 transition-all"
                         >
                           <span>Rediscover</span>
                           <ExternalLink className="h-2.5 w-2.5" />
@@ -170,3 +172,5 @@ export function AnomalyRediscoveryEngine({
     </Card>
   );
 }
+
+

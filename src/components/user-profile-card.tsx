@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -94,11 +94,11 @@ export function UserProfileCard({ user }: UserProfileCardProps) {
             </div>
             
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="border-white/10 bg-white/5 text-muted-foreground font-mono text-[9px] sm:text-[10px] px-2 py-0 flex items-center gap-1">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary font-mono text-[8px] px-2 py-0.5 flex items-center gap-1">
                 <CreditCard className="h-2.5 w-2.5" />
                 {product.toUpperCase()}
               </Badge>
-              <Badge variant="outline" className="border-white/10 bg-white/5 text-muted-foreground font-mono text-[9px] sm:text-[10px] px-2 py-0 flex items-center gap-1">
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary font-mono text-[8px] px-2 py-0.5 flex items-center gap-1">
                 <MapPin className="h-2.5 w-2.5" />
                 {country}
               </Badge>
@@ -109,3 +109,4 @@ export function UserProfileCard({ user }: UserProfileCardProps) {
     </motion.div>
   );
 }
+

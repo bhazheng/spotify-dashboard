@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,7 +40,7 @@ export function HistoryAndPlaylists() {
                 Playback timeline (Click art for audio preview)
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-accent/40 bg-accent/5 text-accent font-mono text-[9px] sm:text-[10px]">
+            <Badge className="bg-primary text-primary-foreground border border-primary font-mono text-[8px] font-bold px-1.5 py-0 shadow-sm shadow-primary/25">
               /v1/me/player/recently-played
             </Badge>
           </div>
@@ -154,7 +154,7 @@ export function HistoryAndPlaylists() {
                 Curated collections & library mixtapes
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-primary/40 bg-primary/5 text-primary font-mono text-[9px] sm:text-[10px]">
+            <Badge className="bg-primary text-primary-foreground border border-primary font-mono text-[8px] font-bold px-1.5 py-0 shadow-sm shadow-primary/25">
               /v1/me/playlists
             </Badge>
           </div>
@@ -234,3 +234,4 @@ export function HistoryAndPlaylists() {
     </div>
   );
 }
+

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -96,11 +96,10 @@ export function NowPlayingBar() {
                     {track.name}
                   </h4>
                   <Badge
-                    variant="outline"
-                    className={`text-[8px] sm:text-[9px] font-mono px-1 sm:px-1.5 py-0 shrink-0 ${
+                    className={`text-[8px] sm:text-[9px] font-mono font-bold px-1.5 py-0 shrink-0 shadow-sm ${
                       isPlaying
-                        ? "border-primary/40 bg-primary/10 text-primary font-bold"
-                        : "border-muted-foreground/30 text-muted-foreground"
+                        ? "bg-primary text-primary-foreground border border-primary shadow-primary/25"
+                        : "bg-white/10 text-muted-foreground border border-white/10"
                     }`}
                   >
                     {isPlaying ? "LIVE" : "PAUSED"}
@@ -197,3 +196,4 @@ export function NowPlayingBar() {
     </div>
   );
 }
+

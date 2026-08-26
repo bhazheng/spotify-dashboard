@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -42,7 +42,7 @@ export function CircularGoldenHourClock({ dateRange }: CircularGoldenHourClockPr
             </CardDescription>
           </div>
           {goldenHour && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/10 border border-accent/20 text-[10px] font-mono text-accent">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary text-[10px] font-mono">
               <Sparkles className="h-3.5 w-3.5" />
               <span>Golden Hour: <strong>{goldenHour.hourLabel}</strong> ({goldenHour.pct}%)</span>
             </div>
@@ -85,3 +85,4 @@ export function CircularGoldenHourClock({ dateRange }: CircularGoldenHourClockPr
     </Card>
   );
 }
+
