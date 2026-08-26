@@ -101,6 +101,12 @@ jobs:
         run: |
           pnpm run build
           pnpm opennextjs-cloudflare build
+          
+          # Crucial for Cloudflare Pages Fullstack: Link OpenNext edge worker to Pages _worker.js
+          if [ -f ".open-next/worker.js" ]; then
+            echo "Attaching _worker.js into .open-next/assets for dynamic SSR and /api/auth routing..."
+            cp .open-next/worker.js .open-next/assets/_worker.js
+          fi
 
       - name: Ensure Pages Project Exists
         shell: bash
