@@ -9,14 +9,21 @@ on:
       - main
   workflow_dispatch:
 
+# Concurrency control: cancel previous in-flight runs on the same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  # 1. Typecheck and Quality Verification Job
-  quality-check:
+  # 1. High-Speed Unified Next.js Frontend Pipeline (Typecheck + Turbo Cache + OpenNext + Deploy)
+  deploy-frontend:
     runs-on: ubuntu-latest
-    name: TypeScript Check & Verification
+    name: Build & Deploy Next.js (Cloudflare Pages)
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v4
@@ -42,56 +49,22 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pnpm-store-
 
+      - name: Setup Next.js Turbopack cache
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-next-cache-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ hashFiles('src/**/*.{ts,tsx,js,jsx}') }}
+          restore-keys: |
+            ${{ runner.os }}-next-cache-${{ hashFiles('**/pnpm-lock.yaml') }}-
+            ${{ runner.os }}-next-cache-
+
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile=false
+        run: pnpm install --frozen-lockfile=false --prefer-offline
 
       - name: Run TypeScript Verification
         run: pnpm exec tsc --noEmit
 
-      - name: Publish Quality Check Summary on Failure
-        if: failure()
-        run: |
-          echo "### ❌ TypeScript Quality Check Failed" >> $GITHUB_STEP_SUMMARY
-          echo "Please run \`pnpm exec tsc --noEmit\` locally to inspect type errors." >> $GITHUB_STEP_SUMMARY
-
-  # 2. Deploy Cloudflare Pages (Fullstack Next.js with OpenNext Edge Server)
-  deploy-frontend:
-    needs: quality-check
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    name: Build & Deploy Next.js to Cloudflare Pages
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22 LTS
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.7.0
-          run_install: false
-
-      - name: Get pnpm store directory
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile=false
-
-      - name: Build Next.js with OpenNext Cloudflare Adapter
+      - name: Build Fullstack Next.js Bundle via OpenNext
         env:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
@@ -99,25 +72,24 @@ jobs:
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
           NEXT_PUBLIC_WORKER_URL: ${{ secrets.NEXT_PUBLIC_WORKER_URL }}
         run: |
-          pnpm run build
           pnpm opennextjs-cloudflare build
           
-          # Crucial for Cloudflare Pages Fullstack: Link OpenNext edge worker to Pages _worker.js
+          # Link OpenNext edge worker to Cloudflare Pages _worker.js
           if [ -f ".open-next/worker.js" ]; then
-            echo "Attaching _worker.js into .open-next/assets for dynamic SSR and /api/auth routing..."
             cp .open-next/worker.js .open-next/assets/_worker.js
           fi
 
       - name: Ensure Pages Project Exists
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          echo "Ensuring Cloudflare Pages project 'spotify-dashboard' exists..."
           npx wrangler pages project create spotify-dashboard --production-branch=main 2>&1 || true
 
-      - name: Deploy Fullstack App to Cloudflare Pages
+      - name: Deploy to Cloudflare Pages
+        if: github.ref == 'refs/heads/main'
         uses: cloudflare/wrangler-action@v3
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -136,8 +108,6 @@ jobs:
           echo '```text' >> $GITHUB_STEP_SUMMARY
           if [ -d "/home/runner/.config/.wrangler/logs" ]; then
             cat /home/runner/.config/.wrangler/logs/*.log 2>/dev/null | tail -n 100 >> $GITHUB_STEP_SUMMARY
-          else
-            echo "No Wrangler log files found in ~/.config/.wrangler/logs" >> $GITHUB_STEP_SUMMARY
           fi
           echo '```' >> $GITHUB_STEP_SUMMARY
 
@@ -151,15 +121,16 @@ jobs:
             .open-next/
           retention-days: 7
 
-  # 3. Deploy Cloudflare Edge Backend Worker (D1 SQLite + R2 Storage)
+  # 2. Parallel Cloudflare Edge Backend Worker Job (D1 SQLite + R2 Storage)
   deploy-worker:
-    needs: quality-check
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     name: Deploy Backend Worker (D1 & R2)
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v4
@@ -172,9 +143,22 @@ jobs:
           version: 11.7.0
           run_install: false
 
+      - name: Get pnpm store directory
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
       - name: Install Worker dependencies
         working-directory: worker
-        run: pnpm install --frozen-lockfile=false
+        run: pnpm install --frozen-lockfile=false --prefer-offline
 
       - name: Provision D1 Database ID & Setup Bindings
         shell: bash
@@ -184,21 +168,17 @@ jobs:
           CUSTOM_D1_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
         run: |
           if [ -n "$CUSTOM_D1_ID" ]; then
-            echo "Injecting provided D1 Database ID from Secrets..."
+            echo "Injecting provided D1 Database ID..."
             sed -i "s/database_id = .*/database_id = \"$CUSTOM_D1_ID\"/" worker/wrangler.toml
           else
-            echo "Querying or creating D1 Database on Cloudflare..."
             D1_OUTPUT=$(npx wrangler d1 list --json 2>/dev/null || true)
             D1_ID=$(echo "$D1_OUTPUT" | grep -o '"uuid":"[^"]*' | grep -o '[^"]*$' | head -n 1)
             if [ -n "$D1_ID" ]; then
-              echo "Found existing Cloudflare D1 Database ID: $D1_ID"
               sed -i "s/database_id = .*/database_id = \"$D1_ID\"/" worker/wrangler.toml
             else
-              echo "Creating new D1 database spotify-vault-db..."
               NEW_D1_OUT=$(npx wrangler d1 create spotify-vault-db 2>&1 || true)
               NEW_D1_ID=$(echo "$NEW_D1_OUT" | grep -o '[a-f0-9]\{8\}-[a-f0-9]\{4\}-[a-f0-9]\{4\}-[a-f0-9]\{4\}-[a-f0-9]\{12\}' | head -n 1)
               if [ -n "$NEW_D1_ID" ]; then
-                echo "Created D1 with ID: $NEW_D1_ID"
                 sed -i "s/database_id = .*/database_id = \"$NEW_D1_ID\"/" worker/wrangler.toml
               fi
             fi
@@ -224,8 +204,6 @@ jobs:
           echo '```text' >> $GITHUB_STEP_SUMMARY
           if [ -d "/home/runner/.config/.wrangler/logs" ]; then
             cat /home/runner/.config/.wrangler/logs/*.log 2>/dev/null | tail -n 100 >> $GITHUB_STEP_SUMMARY
-          else
-            echo "No Wrangler log files found in ~/.config/.wrangler/logs" >> $GITHUB_STEP_SUMMARY
           fi
           echo '```' >> $GITHUB_STEP_SUMMARY
 
