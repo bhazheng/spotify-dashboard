@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,7 +45,7 @@ export function DiscoverSection() {
           </div>
 
           <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
-            {albums.map((album, idx: number) => {
+            {albums.map((album: any, idx: number) => {
               const albumCover =
                 album?.images?.[0]?.url ||
                 "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300";
@@ -139,7 +139,7 @@ export function DiscoverSection() {
           </div>
 
           <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
-            {featuredPlaylists.map((pl, idx: number) => {
+            {featuredPlaylists.map((pl: any, idx: number) => {
               const playlistCover =
                 pl?.images?.[0]?.url ||
                 "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300";

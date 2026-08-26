@@ -4,17 +4,25 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { spotifyFetch } from "./spotify";
 
+// Helper to construct authorized fetch headers
+function getAuthHeaders(accessToken?: string): HeadersInit {
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+}
+
 // 1. Current User Profile (GET /api/spotify/me)
 export function useCurrentUser() {
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
+  const accessToken = session?.accessToken;
 
   return useQuery({
-    queryKey: ["current-user", isLoggedIn],
+    queryKey: ["current-user", isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
       try {
-        const res = await fetch("/api/spotify/me");
+        const res = await fetch("/api/spotify/me", {
+          headers: getAuthHeaders(accessToken),
+        });
         if (!res.ok) return null;
         return (await res.json()) as SpotifyApi.CurrentUsersProfileResponse;
       } catch {
@@ -28,14 +36,17 @@ export function useCurrentUser() {
 export function usePlaybackState() {
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
+  const accessToken = session?.accessToken;
 
   return useQuery({
-    queryKey: ["playback-state", isLoggedIn],
+    queryKey: ["playback-state", isLoggedIn, accessToken],
     enabled: isLoggedIn,
     refetchInterval: 5000,
     queryFn: async () => {
       try {
-        const res = await fetch("/api/spotify/player");
+        const res = await fetch("/api/spotify/player", {
+          headers: getAuthHeaders(accessToken),
+        });
         if (!res.ok) return null;
         const data = await res.json();
         return (data || null) as SpotifyApi.CurrentPlaybackResponse | null;
@@ -50,6 +61,7 @@ export function usePlaybackState() {
 export function usePlaybackControls() {
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
+  const accessToken = session?.accessToken;
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -57,7 +69,10 @@ export function usePlaybackControls() {
       if (!isLoggedIn) return;
       await fetch("/api/spotify/player", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getAuthHeaders(accessToken),
+        },
         body: JSON.stringify({ action }),
       });
     },
@@ -75,13 +90,16 @@ export function useTopArtists(
 ) {
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
+  const accessToken = session?.accessToken;
 
   return useQuery({
-    queryKey: ["top-artists", timeRange, isLoggedIn],
+    queryKey: ["top-artists", timeRange, isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
       try {
-        const res = await fetch(`/api/spotify/top-artists?time_range=${timeRange}&limit=50`);
+        const res = await fetch(`/api/spotify/top-artists?time_range=${timeRange}&limit=50`, {
+          headers: getAuthHeaders(accessToken),
+        });
         if (!res.ok) return [];
         return (await res.json()) as SpotifyApi.ArtistObjectFull[];
       } catch {
@@ -97,13 +115,16 @@ export function useTopTracks(
 ) {
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
+  const accessToken = session?.accessToken;
 
   return useQuery({
-    queryKey: ["top-tracks", timeRange, isLoggedIn],
+    queryKey: ["top-tracks", timeRange, isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
       try {
-        const res = await fetch(`/api/spotify/top-tracks?time_range=${timeRange}&limit=50`);
+        const res = await fetch(`/api/spotify/top-tracks?time_range=${timeRange}&limit=50`, {
+          headers: getAuthHeaders(accessToken),
+        });
         if (!res.ok) return [];
         return (await res.json()) as SpotifyApi.TrackObjectFull[];
       } catch {
@@ -117,13 +138,16 @@ export function useTopTracks(
 export function useRecentlyPlayed() {
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
+  const accessToken = session?.accessToken;
 
   return useQuery({
-    queryKey: ["recently-played", isLoggedIn],
+    queryKey: ["recently-played", isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
       try {
-        const res = await fetch("/api/spotify/recently-played");
+        const res = await fetch("/api/spotify/recently-played", {
+          headers: getAuthHeaders(accessToken),
+        });
         if (!res.ok) return [];
         return (await res.json()) as SpotifyApi.PlayHistoryObject[];
       } catch {
@@ -137,13 +161,16 @@ export function useRecentlyPlayed() {
 export function usePlaylists() {
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
+  const accessToken = session?.accessToken;
 
   return useQuery({
-    queryKey: ["playlists", isLoggedIn],
+    queryKey: ["playlists", isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
       try {
-        const res = await fetch("/api/spotify/playlists");
+        const res = await fetch("/api/spotify/playlists", {
+          headers: getAuthHeaders(accessToken),
+        });
         if (!res.ok) return [];
         return (await res.json()) as SpotifyApi.PlaylistObjectSimplified[];
       } catch {
@@ -255,7 +282,7 @@ export function useRecommendations(seedTracks?: string[]) {
   });
 }
 
-// 11. Featured Playlists (GET /v1/browse/featured-playlists)
+// 11. Featured Playlists (GET /browse/featured-playlists with Search Fallback)
 export function useFeaturedPlaylists() {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -266,18 +293,34 @@ export function useFeaturedPlaylists() {
     queryFn: async () => {
       if (!accessToken) return { message: "Featured Playlists", playlists: { items: [] } };
       try {
-        return await spotifyFetch<SpotifyApi.ListOfFeaturedPlaylistsResponse>(
-          "/browse/featured-playlists?limit=50",
+        const data = await spotifyFetch<SpotifyApi.ListOfFeaturedPlaylistsResponse>(
+          "/browse/featured-playlists?limit=20",
           accessToken
         );
+        if (data?.playlists?.items?.length) return data;
       } catch {
-        return { message: "Featured Playlists", playlists: { items: [] } };
+        // Fallback to searching top curated Spotify playlists if browse is restricted
+        try {
+          const searchRes = await spotifyFetch<any>(
+            `/search?q=top%20hits%20OR%20today%20top&type=playlist&limit=20`,
+            accessToken
+          );
+          if (searchRes?.playlists?.items?.length) {
+            return {
+              message: "Editor's Picks",
+              playlists: { items: searchRes.playlists.items },
+            } as any;
+          }
+        } catch {
+          // ignore
+        }
       }
+      return { message: "Featured Playlists", playlists: { items: [] } };
     },
   });
 }
 
-// 12. New Album Releases (GET /v1/browse/new-releases)
+// 12. New Album Releases (GET /browse/new-releases with Search Fallback)
 export function useNewReleases() {
   const { data: session } = useSession();
   const accessToken = session?.accessToken;
@@ -288,13 +331,26 @@ export function useNewReleases() {
     queryFn: async () => {
       if (!accessToken) return { albums: { items: [] } };
       try {
-        return await spotifyFetch<SpotifyApi.ListOfNewReleasesResponse>(
-          "/browse/new-releases?limit=50",
+        const data = await spotifyFetch<SpotifyApi.ListOfNewReleasesResponse>(
+          "/browse/new-releases?limit=20",
           accessToken
         );
+        if (data?.albums?.items?.length) return data;
       } catch {
-        return { albums: { items: [] } };
+        // Fallback to searching new releases
+        try {
+          const searchRes = await spotifyFetch<any>(
+            `/search?q=tag:new&type=album&limit=20`,
+            accessToken
+          );
+          if (searchRes?.albums?.items?.length) {
+            return { albums: { items: searchRes.albums.items } } as any;
+          }
+        } catch {
+          // ignore
+        }
       }
+      return { albums: { items: [] } };
     },
   });
 }

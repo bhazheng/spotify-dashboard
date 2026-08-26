@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth, spotifyFetch } from "@/server";
+import { auth, spotifyFetch, RestResponse } from "@/server";
 
 export const dynamic = "force-dynamic";
 
@@ -7,16 +7,24 @@ export async function GET() {
   try {
     const session = await auth();
     if (!session?.accessToken) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ is_playing: false, item: null }, { status: 200 });
     }
 
-    const data = await spotifyFetch<SpotifyApi.CurrentPlaybackResponse>("/me/player", session.accessToken);
-    return NextResponse.json(data || null, {
-      status: 200,
-      headers: { "Cache-Control": "private, no-cache" },
-    });
+    try {
+      const data = await spotifyFetch<SpotifyApi.CurrentPlaybackResponse>("/me/player", session.accessToken);
+      return NextResponse.json(data || { is_playing: false, item: null }, {
+        status: 200,
+        headers: { "Cache-Control": "private, no-cache" },
+      });
+    } catch (err: any) {
+      // 204 No Content or 404 from Spotify means no active playback device is currently active
+      if (err?.status === 204 || err?.status === 404) {
+        return NextResponse.json({ is_playing: false, item: null }, { status: 200 });
+      }
+      return NextResponse.json({ is_playing: false, item: null }, { status: 200 });
+    }
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to fetch playback state" }, { status: 500 });
+    return NextResponse.json({ is_playing: false, item: null }, { status: 200 });
   }
 }
 
@@ -24,7 +32,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await auth();
     if (!session?.accessToken) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return RestResponse.unauthorized();
     }
 
     const body = await req.json();
@@ -44,9 +52,14 @@ export async function POST(req: NextRequest) {
       method = "POST";
     }
 
-    await spotifyFetch(endpoint, session.accessToken, { method });
-    return NextResponse.json({ success: true, action }, { status: 200 });
+    try {
+      await spotifyFetch(endpoint, session.accessToken, { method });
+      return NextResponse.json({ success: true, action }, { status: 200 });
+    } catch (err: any) {
+      // If no active device is found to control
+      return NextResponse.json({ success: false, message: "No active playback device found" }, { status: 200 });
+    }
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to execute playback action" }, { status: 500 });
+    return RestResponse.serverError(error);
   }
 }
