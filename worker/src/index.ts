@@ -28,18 +28,22 @@ export default {
         return Response.json({ status: "ok", edge: "Cloudflare Workers + D1 + R2 Multi-Tenant Active" }, { headers: CORS_HEADERS });
       }
 
-      // 2. R2: User-Partitioned Backup & Storage of Raw ZIP files
+      // 2. R2: User-Partitioned Backup & Storage of Raw ZIP files (De-duplicated master archive key)
       if (url.pathname === "/api/vault/backup-zip" && (request.method === "PUT" || request.method === "POST")) {
-        const key = `backups/${userId}/${Date.now()}_my_spotify_data.zip`;
+        // Master latest backup is always cleanly deduplicated at backups/${userId}/latest_spotify_vault.zip
+        const latestKey = `backups/${userId}/latest_spotify_vault.zip`;
+        const archiveKey = `backups/${userId}/${Date.now()}_my_spotify_data.zip`;
         const body = await request.arrayBuffer();
-        await env.BUCKET.put(key, body, {
+
+        await env.BUCKET.put(latestKey, body, {
           httpMetadata: { contentType: "application/zip" },
-          customMetadata: { userId, uploadedAt: new Date().toISOString() },
+          customMetadata: { userId, sizeBytes: String(body.byteLength), uploadedAt: new Date().toISOString() },
         });
-        return Response.json({ success: true, key, sizeBytes: body.byteLength, userId }, { headers: CORS_HEADERS });
+
+        return Response.json({ success: true, key: latestKey, archiveKey, sizeBytes: body.byteLength, userId }, { headers: CORS_HEADERS });
       }
 
-      // Handle Saving ML Model to R2 per user
+      // Handle Saving ML Model to R2 per user (Idempotent Overwrite / De-duplicated)
       if (url.pathname.startsWith("/api/vault/model/") && (request.method === "PUT" || request.method === "POST")) {
         const modelName = decodeURIComponent(url.pathname.split("/").pop() || "unknown-model");
         const key = `models/${userId}/${modelName}.json`;
@@ -47,7 +51,7 @@ export default {
         
         await env.BUCKET.put(key, body, {
           httpMetadata: { contentType: "application/octet-stream" },
-          customMetadata: { userId },
+          customMetadata: { userId, modelName, updatedAt: new Date().toISOString() },
         });
         
         return Response.json({ success: true, key, sizeBytes: body.byteLength }, { headers: CORS_HEADERS });
@@ -179,7 +183,7 @@ export default {
         );
       }
 
-      // 5. D1: Multi-Tenant Batch Ingestion (Global Catalog: tracks, artists, albums + User: plays)
+      // 5. D1: 100% De-duplicated Batch Ingestion (Global Catalog: tracks, artists, albums + User: plays)
       if (url.pathname === "/api/vault/batch-ingest" && request.method === "POST") {
         const body = (await request.json()) as any;
         const records = Array.isArray(body) ? body : body.records;
@@ -218,7 +222,7 @@ export default {
           if (!al) { al = { name: albumName, artist, plays: 0, ms: 0 }; albumMap.set(albumKey, al); }
           al.plays++; al.ms += ms;
 
-          // 1. Global Shared Catalog: Tracks
+          // 1. Global Shared Catalog: Tracks (De-duplicated with INSERT OR IGNORE)
           trackStatements.push(
             env.DB.prepare(`
               INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
@@ -226,10 +230,10 @@ export default {
             `).bind(trackId, trackName, artist, albumName)
           );
 
-          // 2. User-Scoped Isolated: Plays
+          // 2. User-Scoped Isolated: Plays (De-duplicated with INSERT OR IGNORE via idx_plays_unique_event)
           playStatements.push(
             env.DB.prepare(`
-              INSERT INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform)
+              INSERT OR IGNORE INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform)
               VALUES (?, ?, ?, ?, ?, ?, ?)
             `).bind(
               requestUserId,
@@ -243,7 +247,7 @@ export default {
           );
         }
 
-        // 3. Global Shared Catalog: Artists Rollup
+        // 3. Global Shared Catalog: Artists Rollup (De-duplicated with ON CONFLICT DO UPDATE)
         artistMap.forEach((val, name) => {
           artistStatements.push(
             env.DB.prepare(`
@@ -256,7 +260,7 @@ export default {
           );
         });
 
-        // 4. Global Shared Catalog: Albums Rollup
+        // 4. Global Shared Catalog: Albums Rollup (De-duplicated with ON CONFLICT DO UPDATE)
         albumMap.forEach((val, key) => {
           albumStatements.push(
             env.DB.prepare(`

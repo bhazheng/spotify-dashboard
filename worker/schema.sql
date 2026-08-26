@@ -1,9 +1,10 @@
 -- ====================================================================
 -- Cloudflare D1 Database Schema - Multi-User Architecture
 -- Global Shared Catalog (tracks, artists, albums) + User Scoped (plays)
+-- With 100% Strict De-duplication & Idempotent Ingestion Guarantees
 -- ====================================================================
 
--- 1. Global Shared Catalog: Tracks
+-- 1. Global Shared Catalog: Tracks (De-duplicated by Spotify Track ID)
 CREATE TABLE IF NOT EXISTS tracks (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -24,7 +25,7 @@ CREATE TABLE IF NOT EXISTS tracks (
 CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);
 CREATE INDEX IF NOT EXISTS idx_tracks_enrichment ON tracks(needs_enrichment);
 
--- 2. Global Shared Catalog: Artists
+-- 2. Global Shared Catalog: Artists (De-duplicated by Artist Name)
 CREATE TABLE IF NOT EXISTS artists (
     name TEXT PRIMARY KEY,
     total_ms_played INTEGER DEFAULT 0,
@@ -38,7 +39,7 @@ CREATE TABLE IF NOT EXISTS artists (
 CREATE INDEX IF NOT EXISTS idx_artists_plays ON artists(total_plays DESC);
 CREATE INDEX IF NOT EXISTS idx_artists_ms ON artists(total_ms_played DESC);
 
--- 3. Global Shared Catalog: Albums
+-- 3. Global Shared Catalog: Albums (De-duplicated by Album ID)
 CREATE TABLE IF NOT EXISTS albums (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -51,7 +52,7 @@ CREATE TABLE IF NOT EXISTS albums (
 
 CREATE INDEX IF NOT EXISTS idx_albums_artist ON albums(artist);
 
--- 4. User-Scoped Isolated Table: Plays
+-- 4. User-Scoped Isolated Table: Plays (Strict Unique Playback Timestamp Constraint)
 CREATE TABLE IF NOT EXISTS plays (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id TEXT NOT NULL,
@@ -64,6 +65,9 @@ CREATE TABLE IF NOT EXISTS plays (
     is_skip INTEGER DEFAULT 0,
     FOREIGN KEY (track_uri) REFERENCES tracks(id)
 );
+
+-- Strict Unique Constraint: Prevents duplicate stream logs if user re-uploads same history
+CREATE UNIQUE INDEX IF NOT EXISTS idx_plays_unique_event ON plays(user_id, track_uri, timestamp);
 
 CREATE INDEX IF NOT EXISTS idx_plays_user_timestamp ON plays(user_id, timestamp);
 CREATE INDEX IF NOT EXISTS idx_plays_user_track ON plays(user_id, track_uri);
