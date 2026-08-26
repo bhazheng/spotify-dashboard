@@ -16,13 +16,14 @@ const scopes = [
   "playlist-read-collaborative",
 ].join(" ");
 
-const clientId = process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID;
-const clientSecret = process.env.SPOTIFY_CLIENT_SECRET || process.env.AUTH_SPOTIFY_SECRET;
+const clientId = process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "";
+const clientSecret = process.env.SPOTIFY_CLIENT_SECRET || process.env.AUTH_SPOTIFY_SECRET || "";
+const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || "spotify-vault-jwt-encryption-secret-key-32chars";
 
 async function refreshAccessToken(token: any) {
   try {
-    if (!token.refreshToken) {
-      throw new Error("No refresh token available");
+    if (!token.refreshToken || !clientId || !clientSecret) {
+      throw new Error("No refresh token or credentials available");
     }
 
     const basicAuth = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
@@ -61,6 +62,7 @@ async function refreshAccessToken(token: any) {
 }
 
 export const authConfig = {
+  secret,
   trustHost: true,
   basePath: "/api/auth",
   providers: [
