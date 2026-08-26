@@ -7,9 +7,6 @@ compatibility_flags = ["nodejs_compat"]
 directory = ".open-next/assets"
 binding = "ASSETS"
 
-[vars]
-NEXTAUTH_URL = "https://spotify-dashboard.bhazheng.workers.dev"
-
 # D1 Database Bindings
 [[d1_databases]]
 binding = "DB"
