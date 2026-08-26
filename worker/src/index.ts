@@ -35,7 +35,7 @@ export default {
         return Response.json({ success: true, key, sizeBytes: body.byteLength }, { headers: CORS_HEADERS });
       }
 
-            // Handle Saving ML Model to R2
+      // Handle Saving ML Model to R2
       if (url.pathname.startsWith("/api/vault/model/") && (request.method === "PUT" || request.method === "POST")) {
         const modelName = decodeURIComponent(url.pathname.split("/").pop() || "unknown-model");
         const key = `models/${modelName}.json`;
@@ -72,94 +72,91 @@ export default {
       if (url.pathname === "/api/vault/stats" && request.method === "GET") {
         const start = parseInt(url.searchParams.get("start") || "0", 10);
         const end = parseInt(url.searchParams.get("end") || String(Date.now()), 10);
-        const sortBy = url.searchParams.get("sortBy") === "plays" ? "plays" : "ms";
 
-        const summaryQuery = env.DB.prepare(`
-          SELECT 
-            COUNT(*) as totalPlays,
-            COALESCE(SUM(ms_played), 0) as totalMsPlayed,
-            MIN(timestamp) as minTimestamp,
-            MAX(timestamp) as maxTimestamp
-          FROM plays
-          WHERE timestamp BETWEEN ? AND ? AND ms_played >= 30000
-        `).bind(start, end);
-
-        const topArtistsQuery = env.DB.prepare(`
-          SELECT 
-            t.artist as name,
-            COUNT(*) as plays,
-            SUM(p.ms_played) as ms,
-            MAX(a.image_url) as imageUrl
-          FROM plays p
-          JOIN tracks t ON p.track_uri = t.id
-          LEFT JOIN artists a ON t.artist = a.name
-          WHERE p.timestamp BETWEEN ? AND ? AND p.ms_played >= 30000
-          GROUP BY t.artist
-          ORDER BY ${sortBy === "plays" ? "plays" : "ms"} DESC
-          LIMIT 100
-        `).bind(start, end);
-
-        const topTracksQuery = env.DB.prepare(`
-          SELECT 
-            t.name,
-            t.artist,
-            t.id as uri,
-            t.album_image_url as albumImageUrl,
-            t.audio_preview_url as audioPreviewUrl,
-            COUNT(*) as plays,
-            SUM(p.ms_played) as ms
-          FROM plays p
-          JOIN tracks t ON p.track_uri = t.id
-          WHERE p.timestamp BETWEEN ? AND ? AND p.ms_played >= 30000
-          GROUP BY t.id
-          ORDER BY ${sortBy === "plays" ? "plays" : "ms"} DESC
-          LIMIT 100
-        `).bind(start, end);
-
-        const [summary, topArtistsRes, topTracksRes] = await Promise.all([
-          summaryQuery.first<{ totalPlays: number; totalMsPlayed: number; minTimestamp: number | null; maxTimestamp: number | null }>(),
-          topArtistsQuery.all(),
-          topTracksQuery.all(),
+        const [totalsRes, topArtistsRes, topTracksRes] = await env.DB.batch([
+          env.DB.prepare(`
+            SELECT 
+              COUNT(*) as totalPlays,
+              SUM(ms_played) as totalMsPlayed,
+              MIN(timestamp) as minDate,
+              MAX(timestamp) as maxDate
+            FROM plays 
+            WHERE timestamp >= ? AND timestamp <= ? AND ms_played >= 30000
+          `).bind(start, end),
+          env.DB.prepare(`
+            SELECT 
+              t.artist as name,
+              COUNT(p.id) as plays,
+              SUM(p.ms_played) as ms
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 30000
+            GROUP BY t.artist
+            ORDER BY ms DESC
+            LIMIT 50
+          `).bind(start, end),
+          env.DB.prepare(`
+            SELECT 
+              t.name as name,
+              t.artist as artist,
+              t.id as uri,
+              COUNT(p.id) as plays,
+              SUM(p.ms_played) as ms
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 30000
+            GROUP BY t.id
+            ORDER BY ms DESC
+            LIMIT 50
+          `).bind(start, end),
         ]);
+
+        const totals: any = totalsRes.results?.[0] || {};
 
         return Response.json(
           {
-            totalPlays: summary?.totalPlays || 0,
-            totalMsPlayed: summary?.totalMsPlayed || 0,
-            firstPlayDate: summary?.minTimestamp ? new Date(summary.minTimestamp).toISOString() : "Unknown",
-            lastPlayDate: summary?.maxTimestamp ? new Date(summary.maxTimestamp).toISOString() : "Unknown",
+            totalPlays: totals.totalPlays || 0,
+            totalMsPlayed: totals.totalMsPlayed || 0,
+            firstPlayDate: totals.minDate ? new Date(totals.minDate).toISOString() : "Unknown",
+            lastPlayDate: totals.maxDate ? new Date(totals.maxDate).toISOString() : "Unknown",
             topArtists: topArtistsRes.results || [],
             topTracks: topTracksRes.results || [],
+            storageTarget: "cloudflare-d1",
           },
           { headers: CORS_HEADERS }
         );
       }
 
-      // 4. D1: Artist Deep Dive & Obsession Timeline
+      // 4. D1: Artist Deep Dive
       if (url.pathname.startsWith("/api/vault/artist/") && request.method === "GET") {
-        const rawArtist = url.pathname.replace("/api/vault/artist/", "");
-        const artistName = decodeURIComponent(rawArtist);
-
-        const tracksRes = await env.DB.prepare(`
-          SELECT t.name, t.id as uri, COUNT(*) as plays, SUM(p.ms_played) as ms
-          FROM plays p
-          JOIN tracks t ON p.track_uri = t.id
-          WHERE t.artist = ? AND p.ms_played >= 30000
-          GROUP BY t.name
-          ORDER BY plays DESC
-          LIMIT 15
-        `).bind(artistName).all();
-
-        const timelineRes = await env.DB.prepare(`
-          SELECT 
-            strftime('%Y-%m', timestamp / 1000, 'unixepoch') as ym,
-            COUNT(*) as plays
-          FROM plays p
-          JOIN tracks t ON p.track_uri = t.id
-          WHERE t.artist = ? AND p.ms_played >= 30000
-          GROUP BY ym
-          ORDER BY ym ASC
-        `).bind(artistName).all();
+        const artistName = decodeURIComponent(url.pathname.split("/").pop() || "");
+        
+        const [tracksRes, timelineRes] = await env.DB.batch([
+          env.DB.prepare(`
+            SELECT 
+              t.name,
+              t.id as uri,
+              COUNT(p.id) as plays,
+              SUM(p.ms_played) as ms
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE LOWER(t.artist) = LOWER(?) AND p.ms_played >= 30000
+            GROUP BY t.id
+            ORDER BY plays DESC
+            LIMIT 15
+          `).bind(artistName),
+          env.DB.prepare(`
+            SELECT 
+              strftime('%Y-%m', datetime(p.timestamp / 1000, 'unixepoch')) as ym,
+              COUNT(p.id) as plays,
+              SUM(p.ms_played) as ms
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE LOWER(t.artist) = LOWER(?) AND p.ms_played >= 30000
+            GROUP BY ym
+            ORDER BY ym ASC
+          `).bind(artistName),
+        ]);
 
         return Response.json(
           {
@@ -170,12 +167,18 @@ export default {
         );
       }
 
-      // 5. D1: Batch Ingest Chunk
+      // 5. D1: Batch Ingest Chunk (Safe 50-statement sub-batch chunking)
       if (url.pathname === "/api/vault/batch-ingest" && request.method === "POST") {
         const records = (await request.json()) as any[];
-        const statements: D1PreparedStatement[] = [];
+        if (!Array.isArray(records) || records.length === 0) {
+          return Response.json({ success: true, processed: 0 }, { headers: CORS_HEADERS });
+        }
 
-        for (const item of records) {
+        const trackStatements: D1PreparedStatement[] = [];
+        const playStatements: D1PreparedStatement[] = [];
+
+        for (let i = 0; i < records.length; i++) {
+          const item = records[i];
           if (!item.ts || !item.master_metadata_track_name) continue;
 
           const artist = item.master_metadata_album_artist_name || "Unknown Artist";
@@ -184,21 +187,21 @@ export default {
           const trackId = item.spotify_track_uri || `local:${artist}:${trackName}`;
           const timestamp = new Date(item.ts).getTime();
 
-          statements.push(
+          trackStatements.push(
             env.DB.prepare(`
               INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
               VALUES (?, ?, ?, ?)
             `).bind(trackId, trackName, artist, albumName)
           );
 
-          statements.push(
+          playStatements.push(
             env.DB.prepare(`
               INSERT INTO plays (track_uri, timestamp, ms_played, reason_start, reason_end, platform)
               VALUES (?, ?, ?, ?, ?, ?)
             `).bind(
               trackId,
               timestamp,
-              item.ms_played,
+              item.ms_played || 0,
               item.reason_start || "",
               item.reason_end || "",
               item.platform || ""
@@ -206,8 +209,20 @@ export default {
           );
         }
 
-        if (statements.length > 0) {
-          await env.DB.batch(statements);
+        // Execute track inserts in chunks of max 50 (D1 batch limit safe)
+        for (let i = 0; i < trackStatements.length; i += 50) {
+          const subBatch = trackStatements.slice(i, i + 50);
+          if (subBatch.length > 0) {
+            await env.DB.batch(subBatch);
+          }
+        }
+
+        // Execute play inserts in chunks of max 50
+        for (let i = 0; i < playStatements.length; i += 50) {
+          const subBatch = playStatements.slice(i, i + 50);
+          if (subBatch.length > 0) {
+            await env.DB.batch(subBatch);
+          }
         }
 
         return Response.json({ success: true, processed: records.length }, { headers: CORS_HEADERS });
@@ -215,8 +230,8 @@ export default {
 
       return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
     } catch (err: any) {
+      console.error("[Worker Error]:", err);
       return Response.json({ error: err.message || "Internal Server Error" }, { status: 500, headers: CORS_HEADERS });
     }
   },
 };
-

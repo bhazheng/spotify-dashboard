@@ -1,15 +1,31 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useCallback, useEffect } from "react";
 import { useDropzone } from "react-dropzone";
 import JSZip from "jszip";
-import { Upload, FileArchive, Loader2, Database, AlertCircle, Info, Cloud, HardDrive, CheckCircle2 } from "lucide-react";
+import {
+  Upload,
+  FileArchive,
+  Loader2,
+  Database,
+  AlertCircle,
+  Cloud,
+  HardDrive,
+  HelpCircle,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  CheckCircle2,
+  Mail,
+  FileText,
+} from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "motion/react";
 
-import { getVaultDB, ingestHistoryChunk, clearVaultDB, getGlobalTrackMap, invalidateTrackCache } from "@/lib/vault-db";
-import { checkCloudHealth, backupZipToCloudR2, batchIngestToCloudD1 } from "@/lib/cloud-vault";
+import { getVaultDB, ingestHistoryChunk, clearVaultDB, getGlobalTrackMap, invalidateTrackCache, getVaultInitialData, getStatsByDateRange } from "@/lib/vault-db";
+import { checkCloudHealth, batchIngestToCloudD1 } from "@/lib/cloud-vault";
 
 export interface VaultStats {
   totalPlays: number;
@@ -28,11 +44,12 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
   const [error, setError] = useState<string | null>(null);
   const [isCloudAvailable, setIsCloudAvailable] = useState<boolean | null>(null);
   const [syncToCloud, setSyncToCloud] = useState(true);
+  const [showTutorial, setShowTutorial] = useState(false);
 
   // Check if Cloudflare Worker local or remote is reachable on mount
   useEffect(() => {
     let isMounted = true;
-    checkCloudHealth().then((available) => {
+    checkCloudHealth().then((available: boolean) => {
       if (isMounted) setIsCloudAvailable(available);
     });
     return () => {
@@ -43,27 +60,22 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
   const processZip = async (file: File) => {
     setIsProcessing(true);
     setError(null);
-    setProgressText("Reading ZIP archive...");
+    setProgressText("Reading ZIP archive in browser memory...");
 
     try {
-      // 1. Cloudflare R2 Raw Backup (if enabled & available)
-      if (syncToCloud && isCloudAvailable) {
-        setProgressText("Uploading master archive backup to Cloudflare R2...");
-        try {
-          await backupZipToCloudR2(file);
-        } catch (r2Err) {
-          console.warn("R2 backup skipped:", r2Err);
-        }
-      }
-
-      // 2. Local Unzip & Streaming Extraction
       const zip = new JSZip();
-      const contents = await zip.loadAsync(file);
+      const zipContent = await zip.loadAsync(file);
 
-      // Filter all Streaming_History_Audio_*.json files
-      const historyFiles = Object.values(contents.files).filter(
-        (f) => !f.dir && f.name.includes("Streaming_History_Audio_") && f.name.endsWith(".json")
-      );
+      // Find all Streaming_History_Audio_*.json or endsong_*.json files
+      const historyFiles: JSZip.JSZipObject[] = [];
+      zipContent.forEach((relativePath, zipEntry) => {
+        const isStreamingAudio =
+          (relativePath.includes("Streaming_History_Audio_") || relativePath.includes("endsong_")) &&
+          relativePath.endsWith(".json");
+        if (isStreamingAudio && !zipEntry.dir) {
+          historyFiles.push(zipEntry);
+        }
+      });
 
       if (historyFiles.length === 0) {
         throw new Error(
@@ -72,95 +84,49 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
       }
 
       setProgressText(`Found ${historyFiles.length} history chunks. Clearing local database & cache...`);
-      // Invalidate existing cache and clear DB
       invalidateTrackCache();
       await clearVaultDB();
 
-      let totalPlays = 0;
-      let totalMsPlayed = 0;
-      let minDate = new Date("2099-01-01").getTime();
-      let maxDate = new Date("1970-01-01").getTime();
-
-      const artistMap: Record<string, { plays: number; ms: number }> = {};
-      const trackMap: Record<string, { artist: string; plays: number; ms: number; uri?: string }> = {};
-
-      // Ingest directly into the database first
+      // Ingest directly into the database in bulk
       for (let i = 0; i < historyFiles.length; i++) {
         setProgressText(`Writing chunk ${i + 1} of ${historyFiles.length} directly to Database...`);
         const jsonString = await historyFiles[i].async("string");
         const chunkData = JSON.parse(jsonString);
 
-        // Step 1: Write directly to Database
+        // Step 1: Write directly to local IndexedDB (Fast Bulk Ingest)
         await ingestHistoryChunk(chunkData);
 
-        // Also stream to Cloudflare D1 if available
+        // Step 2: Stream to Cloudflare D1 in safe sub-batches
         if (syncToCloud && isCloudAvailable) {
           setProgressText(`Syncing chunk ${i + 1}/${historyFiles.length} to Cloudflare D1 SQL...`);
           try {
-            await batchIngestToCloudD1(chunkData.slice(0, 100));
+            await batchIngestToCloudD1(chunkData);
           } catch (d1Err) {
             console.warn("D1 batch ingest error:", d1Err);
           }
         }
-
-        // Calculate top-level aggregates
-        chunkData.forEach((item: any) => {
-          if (!item.ts || !item.master_metadata_album_artist_name || !item.master_metadata_track_name) return;
-          if (item.ms_played < 30000) return;
-
-          totalPlays++;
-          totalMsPlayed += item.ms_played;
-
-          const playTime = new Date(item.ts).getTime();
-          if (playTime < minDate) minDate = playTime;
-          if (playTime > maxDate) maxDate = playTime;
-
-          const artistName = item.master_metadata_album_artist_name;
-          const trackName = item.master_metadata_track_name;
-          const trackKey = `${trackName}::${artistName}`;
-
-          if (!artistMap[artistName]) artistMap[artistName] = { plays: 0, ms: 0 };
-          artistMap[artistName].plays++;
-          artistMap[artistName].ms += item.ms_played;
-
-          if (!trackMap[trackKey]) trackMap[trackKey] = { artist: artistName, plays: 0, ms: 0, uri: item.spotify_track_uri };
-          trackMap[trackKey].plays++;
-          trackMap[trackKey].ms += item.ms_played;
-          if (!trackMap[trackKey].uri && item.spotify_track_uri) {
-            trackMap[trackKey].uri = item.spotify_track_uri;
-          }
-        });
       }
 
-      // Step 2: Now that all data is safely written to DB, warm up the in-memory cache
+      // Step 3: Warm up memory cache & compute initial stats in 1 native pass
       setProgressText("Warming up memory cache for ultra-fast query execution...");
       await getGlobalTrackMap();
 
       setProgressText("Aggregating statistics...");
+      const initial = await getVaultInitialData();
 
-      const topArtists = Object.entries(artistMap)
-        .map(([name, stats]) => ({ name, ...stats }))
-        .sort((a, b) => b.ms - a.ms)
-        .slice(0, 100);
-
-      const topTracks = Object.entries(trackMap)
-        .map(([key, stats]) => ({ name: key.split("::")[0], ...stats }))
-        .sort((a, b) => b.ms - a.ms)
-        .slice(0, 100);
-
-      onDataParsed({
-        totalPlays,
-        totalMsPlayed,
-        firstPlayDate: totalPlays > 0 ? new Date(minDate).toISOString() : "Unknown",
-        lastPlayDate: totalPlays > 0 ? new Date(maxDate).toISOString() : "Unknown",
-        topArtists,
-        topTracks,
-        isDataInDatabase: true,
-        storageTarget: isCloudAvailable ? "hybrid" : "indexeddb",
-      });
+      if (initial) {
+        onDataParsed(initial.defaultStats);
+      } else {
+        const fallbackStats = await getStatsByDateRange(0, Date.now(), "ms");
+        onDataParsed({
+          ...fallbackStats,
+          isDataInDatabase: true,
+          storageTarget: isCloudAvailable ? "hybrid" : "indexeddb",
+        });
+      }
     } catch (err: any) {
       console.error(err);
-      setError(err.message || "Failed to process zip file");
+      setError(err.message || "Failed to process zip file. Make sure it contains valid JSON streaming history files.");
     } finally {
       setIsProcessing(false);
       setProgressText("");
@@ -171,7 +137,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
     if (acceptedFiles.length > 0) {
       processZip(acceptedFiles[0]);
     }
-  }, [syncToCloud, isCloudAvailable]);
+  }, []);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -184,87 +150,188 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
   });
 
   return (
-    <Card className="liquid-glass border-none overflow-hidden max-w-2xl mx-auto shadow-2xl">
-      <CardHeader className="text-center pb-2">
-        <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center mb-2">
-          <Database className="h-6 w-6 text-primary" />
-        </div>
-        <CardTitle className="text-xl sm:text-2xl font-mono text-primary">
-          Import Extended History
-        </CardTitle>
-        <CardDescription className="text-xs sm:text-sm font-mono text-muted-foreground">
-          Drop your official <span className="text-foreground font-bold">my_spotify_data.zip</span> to unlock lifetime ML analysis.
-        </CardDescription>
+    <div className="max-w-2xl mx-auto space-y-4">
+      <Card className="liquid-glass border-none overflow-hidden shadow-2xl">
+        <CardHeader className="text-center pb-2">
+          <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center mb-2">
+            <Database className="h-6 w-6 text-primary" />
+          </div>
+          <CardTitle className="text-xl sm:text-2xl font-mono text-primary">
+            Import Extended Streaming History
+          </CardTitle>
+          <CardDescription className="text-xs sm:text-sm font-mono text-muted-foreground">
+            Drop your official <span className="text-foreground font-bold">my_spotify_data.zip</span> to unlock lifetime ML analysis.
+          </CardDescription>
 
-        {/* Cloudflare D1/R2 Local Status Banner */}
-        <div className="pt-2 flex items-center justify-center gap-2 text-[10px] font-mono">
-          {isCloudAvailable === true ? (
-            <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 flex items-center gap-1">
-              <Cloud className="h-3 w-3" /> Cloudflare D1 (SQL) + R2 Connected
-            </Badge>
-          ) : isCloudAvailable === false ? (
-            <Badge variant="outline" className="text-muted-foreground border-white/10 flex items-center gap-1">
-              <HardDrive className="h-3 w-3" /> Local IndexedDB Mode Active
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="text-muted-foreground border-white/10 animate-pulse">
-              Checking Edge Services...
-            </Badge>
-          )}
-        </div>
-      </CardHeader>
+          {/* Cloudflare D1/R2 Local Status Banner */}
+          <div className="pt-2 flex items-center justify-center gap-2 text-[10px] font-mono">
+            {isCloudAvailable === true ? (
+              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary flex items-center gap-1">
+                <Cloud className="h-3 w-3" /> Cloudflare D1 (SQL) + R2 Connected
+              </Badge>
+            ) : isCloudAvailable === false ? (
+              <Badge className="bg-white/10 text-muted-foreground border border-white/10 flex items-center gap-1">
+                <HardDrive className="h-3 w-3" /> Local IndexedDB Mode Active
+              </Badge>
+            ) : (
+              <Badge className="bg-white/5 text-muted-foreground border border-white/10 animate-pulse">
+                Checking Edge Services...
+              </Badge>
+            )}
+          </div>
+        </CardHeader>
 
-      <CardContent className="p-6">
+        <CardContent className="p-6 space-y-4">
+          <div
+            {...getRootProps()}
+            className={`border-2 border-dashed rounded-xl p-8 sm:p-12 text-center cursor-pointer transition-all duration-200 flex flex-col items-center justify-center gap-4 ${
+              isDragActive
+                ? "border-primary bg-primary/5 scale-[0.99]"
+                : "border-white/10 hover:border-primary/50 hover:bg-white/[0.02]"
+            } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
+          >
+            <input {...getInputProps()} />
+
+            {isProcessing ? (
+              <div className="flex flex-col items-center gap-3">
+                <Loader2 className="h-10 w-10 text-primary animate-spin" />
+                <p className="text-sm font-mono text-foreground font-semibold">{progressText}</p>
+                <p className="text-xs font-mono text-muted-foreground">Processing 10 years of streaming logs...</p>
+              </div>
+            ) : (
+              <>
+                <div className="p-4 rounded-full bg-white/5 border border-white/10 text-primary">
+                  {isDragActive ? <Upload className="h-8 w-8 animate-bounce" /> : <FileArchive className="h-8 w-8" />}
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-mono font-bold text-foreground">
+                    {isDragActive ? "Drop the ZIP file here..." : "Drag & Drop my_spotify_data.zip"}
+                  </p>
+                  <p className="text-xs font-mono text-muted-foreground">or click to browse from your computer</p>
+                </div>
+                <div className="text-[10px] font-mono text-muted-foreground/60 border border-white/5 bg-black/20 px-3 py-1.5 rounded-md">
+                  Supports: Streaming_History_Audio_2016 - 2026 (.json / .zip)
+                </div>
+              </>
+            )}
+          </div>
+
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs font-mono flex items-center gap-2"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </CardContent>
+      </Card>
+
+      {/* Interactive Step-by-Step Guide Card */}
+      <Card className="liquid-glass border-none overflow-hidden shadow-lg">
         <div
-          {...getRootProps()}
-          className={`border-2 border-dashed rounded-xl p-8 sm:p-12 text-center cursor-pointer transition-all duration-200 flex flex-col items-center justify-center gap-4 ${
-            isDragActive
-              ? "border-primary bg-primary/5 scale-[0.99]"
-              : "border-white/10 hover:border-primary/50 hover:bg-white/[0.02]"
-          } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
+          onClick={() => setShowTutorial(!showTutorial)}
+          className="p-4 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-colors"
         >
-          <input {...getInputProps()} />
-
-          {isProcessing ? (
-            <div className="flex flex-col items-center gap-3">
-              <Loader2 className="h-10 w-10 text-primary animate-spin" />
-              <p className="text-sm font-mono text-foreground font-semibold">{progressText}</p>
-              <p className="text-xs font-mono text-muted-foreground">Processing 10 years of streaming logs...</p>
-            </div>
-          ) : (
-            <>
-              <div className="p-4 rounded-full bg-white/5 border border-white/10 text-primary">
-                {isDragActive ? <Upload className="h-8 w-8 animate-bounce" /> : <FileArchive className="h-8 w-8" />}
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-mono font-bold text-foreground">
-                  {isDragActive ? "Drop the ZIP file here..." : "Drag & Drop my_spotify_data.zip"}
-                </p>
-                <p className="text-xs font-mono text-muted-foreground">or click to browse from your computer</p>
-              </div>
-              <div className="text-[10px] font-mono text-muted-foreground/60 border border-white/5 bg-black/20 px-3 py-1.5 rounded-md">
-                Supports all files: Streaming_History_Audio_2016 - 2026
-              </div>
-            </>
-          )}
+          <div className="flex items-center gap-2.5">
+            <HelpCircle className="h-4 w-4 text-primary" />
+            <span className="text-xs sm:text-sm font-mono font-bold text-foreground">
+              Don't have your Spotify Data ZIP yet? (How to download)
+            </span>
+          </div>
+          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground">
+            {showTutorial ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </Button>
         </div>
 
         <AnimatePresence>
-          {error && (
+          {showTutorial && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-4 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs font-mono flex items-center gap-2"
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className="border-t border-white/5 p-4 sm:p-6 space-y-4 bg-black/20 font-mono text-xs"
             >
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
+              <div className="space-y-3">
+                <div className="flex items-start gap-3">
+                  <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 text-xs">
+                    1
+                  </span>
+                  <div>
+                    <strong className="text-foreground block">Open Spotify Privacy Page</strong>
+                    <span className="text-muted-foreground text-[11px] block mt-0.5">
+                      Log in to your Spotify Account and open the Privacy &amp; Data Request settings.
+                    </span>
+                    <a
+                      href="https://www.spotify.com/account/privacy/"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary px-2.5 py-1 rounded-md mt-2 text-[10px] hover:bg-primary/90 transition-all"
+                    >
+                      <span>Open Spotify Privacy Settings</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 text-xs">
+                    2
+                  </span>
+                  <div>
+                    <strong className="text-foreground block">Select "Extended streaming history"</strong>
+                    <span className="text-muted-foreground text-[11px] block mt-0.5">
+                      Scroll down to <strong>"Download your data"</strong>. Check the box for <strong>"Extended streaming history"</strong> (contains complete timestamped audio logs from year 1 to today).
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 text-xs">
+                    3
+                  </span>
+                  <div>
+                    <strong className="text-foreground block">Submit Data Request</strong>
+                    <span className="text-muted-foreground text-[11px] block mt-0.5">
+                      Click <strong>"Request data"</strong>. Spotify will verify your email. Confirm the verification email.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 text-xs">
+                    4
+                  </span>
+                  <div>
+                    <strong className="text-foreground block">Receive &amp; Download ZIP File</strong>
+                    <span className="text-muted-foreground text-[11px] block mt-0.5">
+                      Within a few days, Spotify will send a download link to your email. Download the <strong>my_spotify_data.zip</strong> file.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 text-xs">
+                    5
+                  </span>
+                  <div>
+                    <strong className="text-foreground block">Drop ZIP into Vault</strong>
+                    <span className="text-muted-foreground text-[11px] block mt-0.5">
+                      Drag and drop the downloaded ZIP file directly into the upload area above to instantly generate your analytics and ML models!
+                    </span>
+                  </div>
+                </div>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
-      </CardContent>
-    </Card>
+      </Card>
+    </div>
   );
 }
-
-

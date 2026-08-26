@@ -113,6 +113,26 @@ pnpm run dev
 
 ---
 
+## How to Request Your Lifetime Extended Streaming History from Spotify
+
+To unlock the full power of the Lifetime Vault and the 8 Machine Learning models, you need your official **Extended Streaming History** from Spotify. Follow these simple steps:
+
+1. **Open Spotify Privacy Settings:**
+   * Go to the [Spotify Account Privacy](https://www.spotify.com/account/privacy/) page and log in.
+2. **Navigate to Download your data:**
+   * Scroll down to the **Download your data** section.
+3. **Select "Extended streaming history":**
+   * **Important:** Check the box for **"Extended streaming history"** (do NOT just request the standard account data, as standard data only covers the last 1 year, while Extended history covers from day 1 of your account creation).
+4. **Submit Data Request:**
+   * Click **Request data**.
+   * Spotify will send a confirmation link to your email. Open your email and click the confirmation link to authorize the request.
+5. **Download Your Archive:**
+   * In a few days, Spotify will email you when the archive is ready. Download the `my_spotify_data.zip` file.
+6. **Drop into Spotify Vault:**
+   * Open the `/vault` page in your browser and drag & drop the `my_spotify_data.zip` file directly into the upload area!
+
+---
+
 ## Production Deployment Tutorial
 
 This project follows a decoupled multi-tier production architecture:

@@ -54,7 +54,7 @@ jobs:
           echo "### ❌ TypeScript Quality Check Failed" >> $GITHUB_STEP_SUMMARY
           echo "Please run \`pnpm exec tsc --noEmit\` locally to inspect type errors." >> $GITHUB_STEP_SUMMARY
 
-  # 2. Deploy Cloudflare Pages (Frontend Next.js App)
+  # 2. Deploy Cloudflare Pages (Fullstack Next.js with OpenNext Edge Server)
   deploy-frontend:
     needs: quality-check
     if: github.ref == 'refs/heads/main'
@@ -91,38 +91,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile=false
 
-      - name: Build Next.js Production Bundle
+      - name: Build Next.js with OpenNext Cloudflare Adapter
         env:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
           NEXT_PUBLIC_WORKER_URL: ${{ secrets.NEXT_PUBLIC_WORKER_URL }}
-        run: pnpm run build
-
-      - name: Assemble Static Distribution for Cloudflare Pages
-        shell: bash
         run: |
-          echo "Assembling Cloudflare Pages static web artifacts..."
-          mkdir -p dist/_next/static
-          
-          # Copy HTML pages
-          if [ -d ".next/server/app" ]; then
-            cp -r .next/server/app/* dist/ 2>/dev/null || true
-          fi
-          
-          # Copy JS & CSS static chunks
-          if [ -d ".next/static" ]; then
-            cp -r .next/static/* dist/_next/static/ 2>/dev/null || true
-          fi
-          
-          # Copy public static assets (favicons, svgs)
-          if [ -d "public" ]; then
-            cp -r public/* dist/ 2>/dev/null || true
-          fi
-
-          echo "Dist folder contents:"
-          ls -la dist/
+          pnpm run build
+          pnpm opennextjs-cloudflare build
 
       - name: Ensure Pages Project Exists
         shell: bash
@@ -133,7 +111,7 @@ jobs:
           echo "Ensuring Cloudflare Pages project 'spotify-dashboard' exists..."
           npx wrangler pages project create spotify-dashboard --production-branch=main 2>&1 || true
 
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy Fullstack App to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -141,7 +119,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=spotify-dashboard
+          command: pages deploy .open-next/assets --project-name=spotify-dashboard
 
       - name: Capture & Display Error Logs on Failure
         if: failure()
@@ -164,7 +142,7 @@ jobs:
           name: frontend-deploy-error-logs
           path: |
             /home/runner/.config/.wrangler/logs/
-            .next/
+            .open-next/
           retention-days: 7
 
   # 3. Deploy Cloudflare Edge Backend Worker (D1 SQLite + R2 Storage)

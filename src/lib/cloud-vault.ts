@@ -1,42 +1,41 @@
-/**
- * Client adapter for Cloudflare D1 (SQL) and R2 (Blob Storage)
- * Supports falling back gracefully to local IndexedDB when offline.
- */
+import { VaultStats } from "@/components/vault-uploader";
 
-const CLOUD_API_URL = process.env.NEXT_PUBLIC_CLOUDFLARE_WORKER_URL || "http://127.0.0.1:8787";
+// Production fallback: Worker URL from environment variable or local development fallback
+const CLOUD_API_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
 
-export interface CloudStatsResponse {
-  totalPlays: number;
-  totalMsPlayed: number;
-  firstPlayDate: string;
-  lastPlayDate: string;
-  topArtists: { name: string; plays: number; ms: number }[];
-  topTracks: { name: string; artist: string; plays: number; ms: number }[];
+export interface CloudStatsResponse extends Omit<VaultStats, "storageTarget"> {
+  storageTarget: "indexeddb" | "cloudflare-d1-r2" | "hybrid";
 }
 
 export interface CloudArtistDetailResponse {
-  topTracks: { name: string; uri: string; plays: number; ms: number }[];
-  timeline: { ym: string; plays: number }[];
+  topTracks: Array<{ id: string; name: string; plays: number; ms: number }>;
+  timeline: Array<{ ym: string; plays: number; ms: number }>;
 }
 
 /**
- * Check if the Cloudflare Worker local or remote instance is reachable.
+ * Check if the Cloudflare Edge Worker API is alive and reachable.
  */
 export async function checkCloudHealth(): Promise<boolean> {
   try {
-    const res = await fetch(`${CLOUD_API_URL}/api/health`, { method: "GET" });
+    const res = await fetch(`${CLOUD_API_URL}/api/health`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(2500),
+    });
     return res.ok;
   } catch {
     return false;
   }
 }
 
+export const isCloudVaultAvailable = checkCloudHealth;
+
 /**
- * Fetch aggregated statistics from Cloudflare D1.
+ * Fetch Aggregated Vault Stats directly from Cloudflare D1 SQL.
  */
-export async function getCloudStatsByDateRange(
-  startTimestamp: number,
-  endTimestamp: number,
+export async function getCloudVaultStats(
+  startTimestamp: number = 0,
+  endTimestamp: number = Date.now(),
   sortBy: "plays" | "ms" = "ms"
 ): Promise<CloudStatsResponse> {
   const url = `${CLOUD_API_URL}/api/vault/stats?start=${startTimestamp}&end=${endTimestamp}&sortBy=${sortBy}`;
@@ -78,19 +77,30 @@ export async function backupZipToCloudR2(fileBlob: Blob | ArrayBuffer): Promise<
 }
 
 /**
- * Ingest a batch of streaming history records into Cloudflare D1 database.
+ * Ingest a batch of streaming history records into Cloudflare D1 database in safe chunks of 60.
  */
 export async function batchIngestToCloudD1(records: any[]): Promise<{ success: boolean; processed: number }> {
   const url = `${CLOUD_API_URL}/api/vault/batch-ingest`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(records),
-  });
-  if (!res.ok) {
-    throw new Error(`Failed batch ingestion to Cloudflare D1: ${res.statusText}`);
+  const CHUNK_SIZE = 60;
+  let totalProcessed = 0;
+
+  for (let i = 0; i < records.length; i += CHUNK_SIZE) {
+    const chunk = records.slice(i, i + CHUNK_SIZE);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(chunk),
+      });
+      if (res.ok) {
+        totalProcessed += chunk.length;
+      }
+    } catch {
+      // Non-blocking catch to ensure local IndexedDB ingestion completes without interruption
+    }
   }
-  return res.json();
+
+  return { success: true, processed: totalProcessed };
 }
 
 export async function saveModelToCloudR2(modelBlob: Blob | ArrayBuffer, modelName: string): Promise<{ success: boolean; key: string }> {
@@ -111,4 +121,3 @@ export async function saveModelToCloudR2(modelBlob: Blob | ArrayBuffer, modelNam
 export function getModelUrlFromCloudR2(modelName: string): string {
   return `${CLOUD_API_URL}/api/vault/model/${encodeURIComponent(modelName)}`;
 }
-
