@@ -22,53 +22,67 @@ export async function GET(req: NextRequest) {
     const token = session?.accessToken || req.headers.get("authorization")?.replace("Bearer ", "");
 
     if (!token) {
-      return RestResponse.unauthorized();
+      return RestResponse.success(
+        { totalGenres: 0, totalArtistsEvaluated: 0, genres: [] },
+        { status: 200 }
+      );
     }
 
     const { searchParams } = new URL(req.url);
     const timeRange = searchParams.get("time_range") || "medium_term";
 
-    const artistsData = await spotifyFetch<{ items: SpotifyApi.ArtistObjectFull[] }>(
-      `/me/top/artists?time_range=${timeRange}&limit=50`,
-      token
-    ).catch(() => ({ items: [] }));
+    try {
+      const artistsData = await spotifyFetch<{ items: SpotifyApi.ArtistObjectFull[] }>(
+        `/me/top/artists?time_range=${timeRange}&limit=50`,
+        token
+      );
 
-    const artists = artistsData?.items || [];
-    const genreMap = new Map<string, { count: number; artists: Set<string> }>();
+      const artists = artistsData?.items || [];
+      const genreMap = new Map<string, { count: number; artists: Set<string> }>();
 
-    artists.forEach((artist) => {
-      if (artist.genres) {
-        artist.genres.forEach((genre) => {
-          const normalized = genre.toLowerCase().trim();
-          if (!genreMap.has(normalized)) {
-            genreMap.set(normalized, { count: 0, artists: new Set() });
-          }
-          const entry = genreMap.get(normalized)!;
-          entry.count += 1;
-          entry.artists.add(artist.name);
-        });
-      }
-    });
+      artists.forEach((artist) => {
+        if (artist && artist.genres && Array.isArray(artist.genres)) {
+          artist.genres.forEach((genre) => {
+            const normalized = genre.toLowerCase().trim();
+            if (!genreMap.has(normalized)) {
+              genreMap.set(normalized, { count: 0, artists: new Set() });
+            }
+            const entry = genreMap.get(normalized)!;
+            entry.count += 1;
+            entry.artists.add(artist.name);
+          });
+        }
+      });
 
-    const totalOccurrences = Array.from(genreMap.values()).reduce((sum, g) => sum + g.count, 0) || 1;
+      const totalOccurrences = Array.from(genreMap.values()).reduce((sum, g) => sum + g.count, 0) || 1;
 
-    const sortedGenres: ServerGenreItem[] = Array.from(genreMap.entries())
-      .map(([name, data]) => ({
-        name,
-        count: data.count,
-        pct: Math.round((data.count / totalOccurrences) * 100),
-        artists: Array.from(data.artists).slice(0, 5),
-      }))
-      .sort((a, b) => b.count - a.count);
+      const sortedGenres: ServerGenreItem[] = Array.from(genreMap.entries())
+        .map(([name, data]) => ({
+          name,
+          count: data.count,
+          pct: Math.round((data.count / totalOccurrences) * 100),
+          artists: Array.from(data.artists).slice(0, 5),
+        }))
+        .sort((a, b) => b.count - a.count);
 
-    const result: ServerGenresResult = {
-      totalGenres: genreMap.size,
-      totalArtistsEvaluated: artists.length,
-      genres: sortedGenres,
-    };
+      const result: ServerGenresResult = {
+        totalGenres: genreMap.size,
+        totalArtistsEvaluated: artists.length,
+        genres: sortedGenres,
+      };
 
-    return RestResponse.success(result, { cacheControl: "private, max-age=120, stale-while-revalidate=600" });
+      return RestResponse.success(result, { cacheControl: "private, max-age=120, stale-while-revalidate=600" });
+    } catch (apiErr: any) {
+      console.warn("[/api/spotify/genres] Spotify API Warning:", apiErr?.message || apiErr);
+      return RestResponse.success(
+        { totalGenres: 0, totalArtistsEvaluated: 0, genres: [] },
+        { status: 200 }
+      );
+    }
   } catch (error) {
-    return RestResponse.serverError(error);
+    return RestResponse.success(
+      { totalGenres: 0, totalArtistsEvaluated: 0, genres: [] },
+      { status: 200 }
+    );
   }
 }
