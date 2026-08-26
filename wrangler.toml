@@ -2,15 +2,11 @@ name = "spotify-dashboard"
 compatibility_date = "2024-09-01"
 pages_build_output_dir = ".next"
 
-[assets]
-directory = ".next"
-binding = "ASSETS"
-
 # D1 Database Bindings
 [[d1_databases]]
 binding = "DB"
 database_name = "spotify-vault-db"
-database_id = "f8cdbdf6-13eb-494c-b17a-f2e9b70c874b"
+database_id = "local-spotify-vault-db-id"
 
 # R2 Bucket Bindings
 [[r2_buckets]]
