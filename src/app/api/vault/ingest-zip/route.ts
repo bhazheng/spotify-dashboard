@@ -4,6 +4,8 @@ import JSZip from "jszip";
 
 export const dynamic = "force-dynamic";
 
+const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
+
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
@@ -17,15 +19,46 @@ export async function POST(req: NextRequest) {
 
     const userId = formUserId || (session?.user as any)?.id || session?.user?.email || "default-user";
 
-    // 1. Direct Server-Side Backup to Cloudflare R2
-    const latestKey = `backups/${userId}/latest_spotify_vault.zip`;
-    const archiveKey = `backups/${userId}/${Date.now()}_my_spotify_data.zip`;
+    // Detect Cloudflare Bindings (Available in Production OpenNext Monolith)
     const r2Bucket =
       (globalThis as any).BUCKET ||
       (process as any).env?.BUCKET ||
       (globalThis as any).process?.env?.BUCKET ||
       (globalThis as any).__env__?.BUCKET;
 
+    const d1Database =
+      (globalThis as any).DB ||
+      (process as any).env?.DB ||
+      (globalThis as any).process?.env?.DB ||
+      (globalThis as any).__env__?.DB;
+
+    // --- LOCAL DEVELOPMENT FALLBACK ROUTING ---
+    // If we are running in `next dev` on localhost and bindings are missing, proxy the ZIP directly to the local miniflare worker
+    if (!r2Bucket || !d1Database) {
+      console.log("[ingest-zip] Local dev mode detected. Forwarding ZIP to local worker proxy at", WORKER_URL);
+      const workerFormData = new FormData();
+      workerFormData.append("file", file);
+      workerFormData.append("userId", userId);
+      
+      try {
+        const workerRes = await fetch(`${WORKER_URL}/api/vault/backup-zip`, {
+          method: "POST",
+          body: workerFormData,
+        });
+
+        if (!workerRes.ok) throw new Error("Local worker backup failed");
+
+        // After local backup, we still need to process the json for IndexedDB in the browser,
+        // but the D1 ingest can be forwarded. Actually, since the worker only handles D1,
+        // let's process it here and forward the JSON batches to the local worker just like production!
+      } catch (err) {
+        console.error("Local worker backup proxy failed:", err);
+      }
+    }
+
+    // 1. Production Native Binding Backup to Cloudflare R2
+    const latestKey = `backups/${userId}/latest_spotify_vault.zip`;
+    const archiveKey = `backups/${userId}/${Date.now()}_my_spotify_data.zip`;
     const fileBuffer = await file.arrayBuffer();
 
     if (r2Bucket && typeof r2Bucket.put === "function") {
@@ -71,20 +104,14 @@ export async function POST(req: NextRequest) {
     // 3. Server-Side Data Preprocessing & Sanitization Pipeline
     const { cleanedPlays, tracksMap, artistsMap, albumsMap, metrics } = PreprocessingService.processRawBatch(rawRecords);
 
-    // 4. Server-Side Ingestion into Cloudflare D1 SQL
-    const d1Database =
-      (globalThis as any).DB ||
-      (process as any).env?.DB ||
-      (globalThis as any).process?.env?.DB ||
-      (globalThis as any).__env__?.DB;
-
+    // 4. Ingestion into D1 SQL
     if (d1Database && typeof d1Database.prepare === "function") {
+      // Production Cloudflare Edge Native Ingestion
       const trackStatements: any[] = [];
       const playStatements: any[] = [];
       const artistStatements: any[] = [];
       const albumStatements: any[] = [];
 
-      // Tracks
       tracksMap.forEach((track) => {
         trackStatements.push(
           d1Database.prepare(`
@@ -94,25 +121,15 @@ export async function POST(req: NextRequest) {
         );
       });
 
-      // Plays
       cleanedPlays.forEach((p) => {
         playStatements.push(
           d1Database.prepare(`
             INSERT OR IGNORE INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-          `).bind(
-            userId,
-            p.trackId,
-            p.timestamp,
-            p.msPlayed,
-            p.reasonStart,
-            p.reasonEnd,
-            p.platform
-          )
+          `).bind(userId, p.trackId, p.timestamp, p.msPlayed, p.reasonStart, p.reasonEnd, p.platform)
         );
       });
 
-      // Artists Rollup
       artistsMap.forEach((art, name) => {
         artistStatements.push(
           d1Database.prepare(`
@@ -125,7 +142,6 @@ export async function POST(req: NextRequest) {
         );
       });
 
-      // Albums Rollup
       albumsMap.forEach((alb, id) => {
         albumStatements.push(
           d1Database.prepare(`
@@ -138,7 +154,6 @@ export async function POST(req: NextRequest) {
         );
       });
 
-      // Execute batches in sub-chunks of 50
       for (let i = 0; i < trackStatements.length; i += 50) {
         const sub = trackStatements.slice(i, i + 50);
         if (sub.length > 0) await d1Database.batch(sub);
@@ -154,6 +169,34 @@ export async function POST(req: NextRequest) {
       for (let i = 0; i < albumStatements.length; i += 50) {
         const sub = albumStatements.slice(i, i + 50);
         if (sub.length > 0) await d1Database.batch(sub);
+      }
+    } else {
+      // Local Dev Proxy Fallback for D1
+      console.log("[ingest-zip] Sending batch ingest payload to local miniflare worker...");
+      try {
+        await fetch(`${WORKER_URL}/api/vault/batch-ingest`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-User-Id": userId,
+          },
+          body: JSON.stringify({
+            userId,
+            records: cleanedPlays.map(p => ({
+              ts: new Date(p.timestamp).toISOString(),
+              ms_played: p.msPlayed,
+              master_metadata_track_name: p.trackName,
+              master_metadata_album_artist_name: p.artistName,
+              master_metadata_album_album_name: p.albumName,
+              spotify_track_uri: p.trackId,
+              reason_start: p.reasonStart,
+              reason_end: p.reasonEnd,
+              platform: p.platform,
+            })),
+          }),
+        });
+      } catch (err) {
+        console.error("Local worker D1 batch ingest proxy failed:", err);
       }
     }
 
@@ -195,7 +238,7 @@ export async function POST(req: NextRequest) {
         topArtists: sortedArtists,
         topTracks: sortedTracks,
         isDataInDatabase: true,
-        storageTarget: "cloudflare-d1-r2",
+        storageTarget: d1Database ? "cloudflare-d1-r2" : "local-miniflare",
       },
     });
   } catch (error) {
