@@ -22,10 +22,7 @@ export async function GET(req: NextRequest) {
     const token = session?.accessToken || req.headers.get("authorization")?.replace("Bearer ", "");
 
     if (!token) {
-      return RestResponse.success(
-        { totalGenres: 0, totalArtistsEvaluated: 0, genres: [] },
-        { status: 200 }
-      );
+      return RestResponse.unauthorized("Missing Spotify OAuth access token. Please authenticate with Spotify.");
     }
 
     const { searchParams } = new URL(req.url);
@@ -73,16 +70,18 @@ export async function GET(req: NextRequest) {
 
       return RestResponse.success(result, { cacheControl: "private, max-age=120, stale-while-revalidate=600" });
     } catch (apiErr: any) {
-      console.warn("[/api/spotify/genres] Spotify API Warning:", apiErr?.message || apiErr);
-      return RestResponse.success(
-        { totalGenres: 0, totalArtistsEvaluated: 0, genres: [] },
-        { status: 200 }
+      return NextResponse.json(
+        {
+          statusCode: apiErr.status || 502,
+          error: "Spotify Web API Error",
+          message: apiErr.message || "Failed to fetch top artists genre catalog from Spotify API.",
+          endpoint: `/v1/me/top/artists?time_range=${timeRange}`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: apiErr.status || 502 }
       );
     }
-  } catch (error) {
-    return RestResponse.success(
-      { totalGenres: 0, totalArtistsEvaluated: 0, genres: [] },
-      { status: 200 }
-    );
+  } catch (error: any) {
+    return RestResponse.serverError(error);
   }
 }

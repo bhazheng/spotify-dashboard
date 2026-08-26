@@ -33,32 +33,13 @@ const MATRIX_COLORS = [
   "#928374",
 ];
 
-const DEFAULT_FALLBACK_TELEMETRY: ServerLiveTelemetryResult = {
-  radarData: [],
-  dominantVector: null,
-  acousticDNA: {
-    energyScore: 50,
-    danceabilityScore: 50,
-    valenceScore: 50,
-    acousticnessScore: 50,
-    popularityScore: 50,
-    durationScore: 50,
-  },
-  matrix: {
-    chartData: [],
-    topMainstream: null,
-    topUnderground: null,
-    avgPopularity: 50,
-  },
-};
-
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
     const token = session?.accessToken || req.headers.get("authorization")?.replace("Bearer ", "");
 
     if (!token) {
-      return RestResponse.success(DEFAULT_FALLBACK_TELEMETRY, { status: 200 });
+      return RestResponse.unauthorized("Authentication required. Please sign in with Spotify to compute live telemetry.");
     }
 
     const { searchParams } = new URL(req.url);
@@ -67,12 +48,25 @@ export async function GET(req: NextRequest) {
     try {
       // 1. Fetch Top Tracks & Top Artists in parallel on the server
       const [tracksData, artistsData] = await Promise.all([
-        spotifyFetch<{ items: SpotifyApi.TrackObjectFull[] }>(`/me/top/tracks?time_range=${timeRange}&limit=50`, token).catch(() => ({ items: [] })),
-        spotifyFetch<{ items: SpotifyApi.ArtistObjectFull[] }>(`/me/top/artists?time_range=${timeRange}&limit=50`, token).catch(() => ({ items: [] })),
+        spotifyFetch<{ items: SpotifyApi.TrackObjectFull[] }>(`/me/top/tracks?time_range=${timeRange}&limit=50`, token),
+        spotifyFetch<{ items: SpotifyApi.ArtistObjectFull[] }>(`/me/top/artists?time_range=${timeRange}&limit=50`, token),
       ]);
 
       const tracks = tracksData?.items || [];
       const artists = artistsData?.items || [];
+
+      if (tracks.length === 0 && artists.length === 0) {
+        return NextResponse.json(
+          {
+            statusCode: 404,
+            error: "No Playback History Found",
+            message: `Your Spotify account has no recorded listening history for the selected time window: ${timeRange}. Stream a few songs on Spotify first.`,
+            endpoint: `/api/spotify/telemetry?time_range=${timeRange}`,
+            timestamp: new Date().toISOString(),
+          },
+          { status: 404 }
+        );
+      }
 
       // 2. Server-Side Acoustic Vector Computation
       const avgTrackPop = tracks.length > 0 ? tracks.reduce((acc, t) => acc + (t.popularity || 50), 0) / tracks.length : 50;
@@ -154,10 +148,18 @@ export async function GET(req: NextRequest) {
 
       return RestResponse.success(result, { cacheControl: "private, max-age=60, stale-while-revalidate=300" });
     } catch (apiErr: any) {
-      console.warn("[/api/spotify/telemetry] Warning:", apiErr?.message || apiErr);
-      return RestResponse.success(DEFAULT_FALLBACK_TELEMETRY, { status: 200 });
+      return NextResponse.json(
+        {
+          statusCode: apiErr.status || 502,
+          error: "Spotify API Communication Error",
+          message: apiErr.message || "Failed to reach Spotify Web API services.",
+          endpoint: `/api/spotify/telemetry?time_range=${timeRange}`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: apiErr.status || 502 }
+      );
     }
-  } catch (error) {
-    return RestResponse.success(DEFAULT_FALLBACK_TELEMETRY, { status: 200 });
+  } catch (error: any) {
+    return RestResponse.serverError(error);
   }
 }

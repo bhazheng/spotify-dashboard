@@ -1,10 +1,11 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { User, ExternalLink, Flame, Loader2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTopArtists } from "@/lib/api-hooks";
+import { ApiErrorCard } from "@/components/ui/api-error-card";
 import { motion, AnimatePresence } from "motion/react";
 
 type TimeRange = "short_term" | "medium_term" | "long_term";
@@ -17,7 +18,7 @@ const TIME_RANGES: { id: TimeRange; label: string }[] = [
 
 export function TopArtists() {
   const [timeRange, setTimeRange] = useState<TimeRange>("medium_term");
-  const { data: artists = [], isLoading } = useTopArtists(timeRange);
+  const { data: artists = [], isLoading, error, refetch } = useTopArtists(timeRange);
 
   return (
     <Card className="liquid-glass-card border border-white/10 rounded-2xl overflow-hidden p-4 sm:p-5">
@@ -57,42 +58,48 @@ export function TopArtists() {
       </CardHeader>
 
       <CardContent className="p-0 pt-3">
-        <div className="flex items-center gap-2 sm:gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
-          <span className="w-4 text-center">#</span>
-          <span className="flex-1 min-w-0">Artist & Genre</span>
-          <span className="w-16 text-right shrink-0">Popularity</span>
-        </div>
+        {error ? (
+          <ApiErrorCard
+            statusCode={(error as any)?.statusCode || 500}
+            error={(error as any)?.details?.error || "Top Artists Fetch Failed"}
+            message={(error as any)?.details?.message || error.message}
+            endpoint={`/api/spotify/top-artists?time_range=${timeRange}`}
+            onRetry={() => refetch()}
+          />
+        ) : (
+          <>
+            <div className="flex items-center gap-2 sm:gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
+              <span className="w-4 text-center">#</span>
+              <span className="flex-1 min-w-0">Artist &amp; Genre</span>
+              <span className="w-16 text-right shrink-0">Popularity</span>
+            </div>
 
-        <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={timeRange}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col space-y-1"
-            >
+            <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
+              {!isLoading && artists.length === 0 && (
+                <div className="py-12 text-center text-xs font-mono text-muted-foreground">
+                  No top artists recorded for this timeframe.
+                </div>
+              )}
               {artists.map((artist, idx) => {
-                const artistImage =
+                const coverUrl =
                   artist.images?.[0]?.url ||
                   "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300";
 
                 return (
                   <motion.div
-                    key={artist.id || idx}
+                    key={artist.id}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.2, delay: idx * 0.015 }}
-                    className="flex items-center gap-2.5 sm:gap-3 py-2 px-2 rounded-xl liquid-glass-row group"
+                    className="flex items-center gap-2 sm:gap-3 py-2 px-2 rounded-xl liquid-glass-row group"
                   >
                     <div className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-secondary transition-colors shrink-0">
                       {idx + 1}
                     </div>
 
-                    <div className="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 relative rounded-xl border border-white/10 shadow-sm">
+                    <div className="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 rounded-full border border-white/10 shadow-sm">
                       <img
-                        src={artistImage}
+                        src={coverUrl}
                         alt={artist.name}
                         className="h-full w-full object-cover group-hover:scale-105 transition-all duration-300"
                       />
@@ -100,14 +107,11 @@ export function TopArtists() {
 
                     <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
                       <div className="flex flex-col min-w-0">
-                        <h4
-                          className="font-mono text-xs sm:text-sm font-medium truncate group-hover:text-secondary transition-colors cursor-pointer text-foreground"
-                          onClick={() => window.open(artist.external_urls?.spotify || "#", "_blank")}
-                        >
+                        <h4 className="font-mono text-xs sm:text-sm font-medium truncate text-foreground group-hover:text-secondary transition-colors">
                           {artist.name}
                         </h4>
                         <p className="text-[10px] text-muted-foreground truncate font-mono mt-0.5 capitalize">
-                          {artist.genres?.[0] || "Artist"}
+                          {artist.genres?.slice(0, 2).join(", ") || "Artist"}
                         </p>
                       </div>
 
@@ -115,30 +119,27 @@ export function TopArtists() {
                         <Tooltip>
                           <TooltipTrigger
                             className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
-                            onClick={() => window.open(artist.external_urls?.spotify || "#", "_blank")}
+                            onClick={() => window.open(artist.external_urls.spotify, "_blank")}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </TooltipTrigger>
                           <TooltipContent className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
-                            View Artist Profile
+                            View on Spotify
                           </TooltipContent>
                         </Tooltip>
-                        <div className="flex items-center justify-end gap-1.5 w-14">
-                          <Flame className="h-3 w-3 text-accent" />
-                          <span className="text-[11px] font-mono font-bold text-accent">
-                            {artist.popularity}
-                          </span>
-                        </div>
+                        <span className="text-[10px] sm:text-xs font-mono font-bold text-secondary flex items-center gap-1 w-16 justify-end">
+                          <Flame className="h-3 w-3 text-secondary" />
+                          {artist.popularity}%
+                        </span>
                       </div>
                     </div>
                   </motion.div>
                 );
               })}
-            </motion.div>
-          </AnimatePresence>
-        </div>
+            </div>
+          </>
+        )}
       </CardContent>
     </Card>
   );
 }
-

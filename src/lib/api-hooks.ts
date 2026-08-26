@@ -464,17 +464,17 @@ export function useLiveTelemetry(timeRange: "short_term" | "medium_term" | "long
     queryKey: ["live-telemetry", timeRange, isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
-      try {
-        const res = await fetch(`/api/spotify/telemetry?time_range=${timeRange}`, {
-          headers: getAuthHeaders(accessToken),
-        });
-        if (res.ok) {
-          return await res.json();
-        }
-      } catch {
-        // ignore
+      const res = await fetch(`/api/spotify/telemetry?time_range=${timeRange}`, {
+        headers: getAuthHeaders(accessToken),
+      });
+      if (!res.ok) {
+        const errorJson = await res.json().catch(() => ({}));
+        const err = new Error(errorJson.message || `Server Telemetry Error: ${res.status}`);
+        (err as any).statusCode = res.status;
+        (err as any).details = errorJson;
+        throw err;
       }
-      return null;
+      return await res.json();
     },
   });
 }
@@ -489,17 +489,17 @@ export function useLiveGenres(timeRange: "short_term" | "medium_term" | "long_te
     queryKey: ["live-genres", timeRange, isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
-      try {
-        const res = await fetch(`/api/spotify/genres?time_range=${timeRange}`, {
-          headers: getAuthHeaders(accessToken),
-        });
-        if (res.ok) {
-          return await res.json();
-        }
-      } catch {
-        // ignore
+      const res = await fetch(`/api/spotify/genres?time_range=${timeRange}`, {
+        headers: getAuthHeaders(accessToken),
+      });
+      if (!res.ok) {
+        const errorJson = await res.json().catch(() => ({}));
+        const err = new Error(errorJson.message || `Server Genres Error: ${res.status}`);
+        (err as any).statusCode = res.status;
+        (err as any).details = errorJson;
+        throw err;
       }
-      return null;
+      return await res.json();
     },
   });
 }

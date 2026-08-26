@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,6 +6,7 @@ import { Disc3, ExternalLink, Loader2, Play } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTopTracks } from "@/lib/api-hooks";
 import { useAudioPreview } from "@/lib/audio-preview-context";
+import { ApiErrorCard } from "@/components/ui/api-error-card";
 import { motion, AnimatePresence } from "motion/react";
 
 type TimeRange = "short_term" | "medium_term" | "long_term";
@@ -24,7 +25,7 @@ function formatDuration(ms: number) {
 
 export function TopTracks() {
   const [timeRange, setTimeRange] = useState<TimeRange>("medium_term");
-  const { data: tracks = [], isLoading } = useTopTracks(timeRange);
+  const { data: tracks = [], isLoading, error, refetch } = useTopTracks(timeRange);
   const { playingTrackId, isPlaying, toggleTrack } = useAudioPreview();
 
   return (
@@ -64,56 +65,61 @@ export function TopTracks() {
         </div>
       </CardHeader>
 
-      <CardContent className="p-0 pt-3">
-        <div className="flex items-center gap-2 sm:gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
-          <span className="w-4 text-center">#</span>
-          <span className="flex-1 min-w-0">Title & Artist</span>
-          <span className="w-12 text-right shrink-0">Time</span>
-        </div>
+      <CardContent className="p-0 pt-4">
+        {error ? (
+          <ApiErrorCard
+            statusCode={(error as any)?.statusCode || 500}
+            error={(error as any)?.details?.error || "Top Tracks Fetch Failed"}
+            message={(error as any)?.details?.message || error.message}
+            endpoint={`/api/spotify/top-tracks?time_range=${timeRange}`}
+            onRetry={() => refetch()}
+          />
+        ) : (
+          <>
+            <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
+              <span className="w-4 text-center">#</span>
+              <span className="flex-1 min-w-0">Track &amp; Artist</span>
+              <span className="w-12 text-right shrink-0">Time</span>
+            </div>
 
-        <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={timeRange}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col space-y-1"
-            >
+            <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
+              {!isLoading && tracks.length === 0 && (
+                <div className="py-12 text-center text-xs font-mono text-muted-foreground">
+                  No top tracks recorded for this timeframe.
+                </div>
+              )}
               {tracks.map((track, idx) => {
                 const isThisPlaying = isPlaying && playingTrackId === track.id;
                 const previewUrl = track.preview_url || undefined;
-                const albumCover =
+                const coverUrl =
                   track.album?.images?.[0]?.url ||
                   "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300";
 
                 return (
                   <motion.div
-                    key={track.id || idx}
+                    key={track.id}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.2, delay: idx * 0.015 }}
-                    className={`flex items-center gap-2.5 sm:gap-3 py-2 px-2 rounded-xl liquid-glass-row group ${
-                      isThisPlaying ? "bg-primary/10 border border-primary/30" : ""
+                    className={`flex items-center gap-3 py-2 px-2 rounded-xl liquid-glass-row group ${
+                      isThisPlaying ? "bg-primary/15 border border-primary/40" : ""
                     }`}
                   >
                     <div className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-primary transition-colors shrink-0">
                       {idx + 1}
                     </div>
 
-                    {/* Album art with interactive Play Preview overlay */}
                     <div
-                      className="relative h-10 w-10 shrink-0 bg-muted/80 cursor-pointer overflow-hidden rounded-lg border border-white/10 shadow-sm"
+                      className="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 relative rounded-lg border border-white/10 shadow-sm cursor-pointer"
                       onClick={() => toggleTrack(track.id, previewUrl)}
                     >
                       <img
-                        src={albumCover}
+                        src={coverUrl}
                         alt={track.name}
-                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="h-full w-full object-cover group-hover:scale-105 transition-all duration-300"
                       />
                       <div
-                        className={`absolute inset-0 bg-black/55 flex items-center justify-center transition-opacity ${
+                        className={`absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity ${
                           isThisPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                         }`}
                       >
@@ -132,7 +138,7 @@ export function TopTracks() {
                     <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
                       <div className="flex flex-col min-w-0">
                         <h4
-                          className={`font-mono text-xs sm:text-sm font-medium truncate transition-colors cursor-pointer ${
+                          className={`font-mono text-xs sm:text-sm font-medium truncate cursor-pointer transition-colors ${
                             isThisPlaying ? "text-primary font-bold" : "text-foreground group-hover:text-primary"
                           }`}
                           onClick={() => toggleTrack(track.id, previewUrl)}
@@ -148,7 +154,7 @@ export function TopTracks() {
                         <Tooltip>
                           <TooltipTrigger
                             className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
-                            onClick={() => window.open(track.external_urls?.spotify || "#", "_blank")}
+                            onClick={() => window.open(track.external_urls.spotify, "_blank")}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </TooltipTrigger>
@@ -157,18 +163,17 @@ export function TopTracks() {
                           </TooltipContent>
                         </Tooltip>
                         <span className="text-[10px] sm:text-xs font-mono text-muted-foreground w-12 text-right">
-                          {formatDuration(track.duration_ms || 0)}
+                          {formatDuration(track.duration_ms)}
                         </span>
                       </div>
                     </div>
                   </motion.div>
                 );
               })}
-            </motion.div>
-          </AnimatePresence>
-        </div>
+            </div>
+          </>
+        )}
       </CardContent>
     </Card>
   );
 }
-
