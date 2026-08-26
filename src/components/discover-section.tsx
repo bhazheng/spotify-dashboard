@@ -15,6 +15,9 @@ export function DiscoverSection() {
   const featuredPlaylists = featured?.playlists?.items || [];
   const albums = newReleases?.albums?.items || [];
 
+  const validAlbums = Array.isArray(albums) ? albums.filter(Boolean) : [];
+  const validPlaylists = Array.isArray(featuredPlaylists) ? featuredPlaylists.filter(Boolean) : [];
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
       {/* 1. New Album Releases Data Table */}
@@ -45,73 +48,79 @@ export function DiscoverSection() {
           </div>
 
           <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
-            {albums.map((album: any, idx: number) => {
-              const albumCover =
-                album?.images?.[0]?.url ||
-                "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300";
-              const albumName = album?.name || "Album";
-              const artistsList = (album as { artists?: { name: string }[] }).artists?.map((a) => a.name).join(", ") || "Artist";
-              const releaseDate = (album as { release_date?: string }).release_date || "New";
-              const spotifyUrl = (album as { external_urls?: { spotify: string } }).external_urls?.spotify || "#";
+            {validAlbums.length === 0 && !loadingReleases ? (
+              <div className="py-12 text-center text-xs font-mono text-muted-foreground">
+                No new album releases found.
+              </div>
+            ) : (
+              validAlbums.map((album: any, idx: number) => {
+                const albumCover =
+                  album?.images?.[0]?.url ||
+                  "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300";
+                const albumName = album?.name || "Album";
+                const artistsList = Array.isArray(album?.artists) ? album.artists.map((a: any) => a?.name).filter(Boolean).join(", ") : "Artist";
+                const releaseDate = album?.release_date || "New";
+                const spotifyUrl = album?.external_urls?.spotify || "#";
 
-              return (
-                <motion.div
-                  key={(album as { id?: string }).id || idx}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.2, delay: idx * 0.015 }}
-                  className="flex items-center gap-3 py-2 px-2 rounded-xl liquid-glass-row group"
-                >
-                  <div className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-destructive transition-colors shrink-0">
-                    {idx + 1}
-                  </div>
-
-                  <div className="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 relative rounded-lg border border-white/10 shadow-sm">
-                    <img
-                      src={albumCover}
-                      alt={albumName}
-                      className="h-full w-full object-cover group-hover:scale-105 transition-all duration-300"
-                    />
-                  </div>
-
-                  <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
-                    <div className="flex flex-col min-w-0">
-                      <h5
-                        className="font-mono text-xs sm:text-sm font-medium truncate group-hover:text-destructive transition-colors cursor-pointer text-foreground"
-                        onClick={() => window.open(spotifyUrl, "_blank")}
-                      >
-                        {albumName}
-                      </h5>
-                      <p className="text-[10px] text-muted-foreground truncate font-mono mt-0.5">
-                        {artistsList}
-                      </p>
+                return (
+                  <motion.div
+                    key={album?.id || idx}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.2, delay: idx * 0.015 }}
+                    className="flex items-center gap-3 py-2 px-2 rounded-xl liquid-glass-row group"
+                  >
+                    <div className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-destructive transition-colors shrink-0">
+                      {idx + 1}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Tooltip>
-                        <TooltipTrigger
-                          className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                    <div className="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 relative rounded-lg border border-white/10 shadow-sm">
+                      <img
+                        src={albumCover}
+                        alt={albumName}
+                        className="h-full w-full object-cover group-hover:scale-105 transition-all duration-300"
+                      />
+                    </div>
+
+                    <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
+                      <div className="flex flex-col min-w-0">
+                        <h5
+                          className="font-mono text-xs sm:text-sm font-medium truncate group-hover:text-destructive transition-colors cursor-pointer text-foreground"
                           onClick={() => window.open(spotifyUrl, "_blank")}
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </TooltipTrigger>
-                        <TooltipContent className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
-                          Open Album on Spotify
-                        </TooltipContent>
-                      </Tooltip>
-                      <span className="text-[10px] sm:text-[11px] font-mono text-muted-foreground w-24 text-right truncate">
-                        {releaseDate}
-                      </span>
+                          {albumName}
+                        </h5>
+                        <p className="text-[10px] text-muted-foreground truncate font-mono mt-0.5">
+                          {artistsList}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Tooltip>
+                          <TooltipTrigger
+                            className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                            onClick={() => window.open(spotifyUrl, "_blank")}
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </TooltipTrigger>
+                          <TooltipContent className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
+                            Open on Spotify
+                          </TooltipContent>
+                        </Tooltip>
+                        <span className="text-[10px] sm:text-xs font-mono text-muted-foreground w-24 text-right truncate">
+                          {releaseDate}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </motion.div>
-              );
-            })}
+                  </motion.div>
+                );
+              })
+            )}
           </div>
         </CardContent>
       </Card>
 
-      {/* 2. Featured Playlists Data Table */}
+      {/* 2. Featured Playlists Discovery Data Table */}
       <Card className="liquid-glass-card border border-white/10 rounded-2xl p-4 sm:p-5 shadow-lg overflow-hidden">
         <CardHeader className="p-0 pb-3 border-b border-white/10">
           <div className="flex items-center justify-between">
@@ -121,8 +130,8 @@ export function DiscoverSection() {
                 <span>Featured Playlists</span>
                 {loadingFeatured && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground ml-1" />}
               </CardTitle>
-              <CardDescription className="text-[11px] font-mono text-muted-foreground truncate max-w-[200px] sm:max-w-xs mt-0.5">
-                {featured?.message || "Curated editorial selections from Spotify"}
+              <CardDescription className="text-[11px] font-mono text-muted-foreground mt-0.5">
+                Hand-picked editorial mixes and trending selections
               </CardDescription>
             </div>
             <Badge className="bg-primary text-primary-foreground border border-primary font-mono text-[8px] font-bold px-1.5 py-0 shadow-sm shadow-primary/25">
@@ -139,70 +148,75 @@ export function DiscoverSection() {
           </div>
 
           <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
-            {featuredPlaylists.map((pl: any, idx: number) => {
-              const playlistCover =
-                pl?.images?.[0]?.url ||
-                "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300";
-              const ownerName = (pl as { owner?: { display_name?: string } }).owner?.display_name || "Spotify";
-              const spotifyUrl = (pl as { external_urls?: { spotify: string } }).external_urls?.spotify || "#";
+            {validPlaylists.length === 0 && !loadingFeatured ? (
+              <div className="py-12 text-center text-xs font-mono text-muted-foreground">
+                No featured playlists found.
+              </div>
+            ) : (
+              validPlaylists.map((pl: any, idx: number) => {
+                const playlistCover =
+                  pl?.images?.[0]?.url ||
+                  "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300";
+                const ownerName = pl?.owner?.display_name || "Spotify";
+                const spotifyUrl = pl?.external_urls?.spotify || "#";
 
-              return (
-                <motion.div
-                  key={(pl as { id?: string }).id || idx}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.2, delay: idx * 0.015 }}
-                  className="flex items-center gap-3 py-2 px-2 rounded-xl liquid-glass-row group"
-                >
-                  <div className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-accent transition-colors shrink-0">
-                    {idx + 1}
-                  </div>
-
-                  <div className="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 relative rounded-lg border border-white/10 shadow-sm">
-                    <img
-                      src={playlistCover}
-                      alt={pl?.name || "Playlist"}
-                      className="h-full w-full object-cover group-hover:scale-105 transition-all duration-300"
-                    />
-                  </div>
-
-                  <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
-                    <div className="flex flex-col min-w-0">
-                      <h5
-                        className="font-mono text-xs sm:text-sm font-medium truncate group-hover:text-accent transition-colors cursor-pointer text-foreground"
-                        onClick={() => window.open(spotifyUrl, "_blank")}
-                      >
-                        {pl?.name}
-                      </h5>
-                      <p className="text-[10px] text-muted-foreground truncate font-mono mt-0.5">
-                        By {ownerName}
-                      </p>
+                return (
+                  <motion.div
+                    key={pl?.id || idx}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.2, delay: idx * 0.015 }}
+                    className="flex items-center gap-3 py-2 px-2 rounded-xl liquid-glass-row group"
+                  >
+                    <div className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-accent transition-colors shrink-0">
+                      {idx + 1}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Tooltip>
-                        <TooltipTrigger
-                          className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                    <div className="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 relative rounded-lg border border-white/10 shadow-sm">
+                      <img
+                        src={playlistCover}
+                        alt={pl?.name || "Playlist"}
+                        className="h-full w-full object-cover group-hover:scale-105 transition-all duration-300"
+                      />
+                    </div>
+
+                    <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
+                      <div className="flex flex-col min-w-0">
+                        <h5
+                          className="font-mono text-xs sm:text-sm font-medium truncate group-hover:text-accent transition-colors cursor-pointer text-foreground"
                           onClick={() => window.open(spotifyUrl, "_blank")}
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </TooltipTrigger>
-                        <TooltipContent className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
-                          Open Playlist on Spotify
-                        </TooltipContent>
-                      </Tooltip>
-                      <span className="text-[10px] sm:text-xs font-mono text-muted-foreground w-16 text-right">
-                        {pl?.tracks?.total ? `${pl.tracks.total}` : "-"}
-                      </span>
+                          {pl?.name || "Playlist"}
+                        </h5>
+                        <p className="text-[10px] text-muted-foreground truncate font-mono mt-0.5">
+                          By {ownerName}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Tooltip>
+                          <TooltipTrigger
+                            className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                            onClick={() => window.open(spotifyUrl, "_blank")}
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </TooltipTrigger>
+                          <TooltipContent className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
+                            Open on Spotify
+                          </TooltipContent>
+                        </Tooltip>
+                        <span className="text-[10px] sm:text-xs font-mono text-muted-foreground w-16 text-right">
+                          {pl?.tracks?.total || 0}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </motion.div>
-              );
-            })}
+                  </motion.div>
+                );
+              })
+            )}
           </div>
         </CardContent>
       </Card>
     </div>
   );
 }
-

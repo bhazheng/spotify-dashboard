@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useState, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -99,6 +99,9 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
       isMounted = false;
       if (audioRef.current) {
         audioRef.current.pause();
+        audioRef.current.ontimeupdate = null;
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
         audioRef.current = null;
       }
       setIsPlaying(false);

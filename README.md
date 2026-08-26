@@ -237,19 +237,17 @@ You can deploy the Cloudflare edge tier using either the Web Dashboard GUI or th
 
 ---
 
-#### Option C: Automated CI/CD Deployment via GitHub Actions
+#### Option C: Automated CI/CD & Data Export Workflows via GitHub Actions
 
-This repository includes a pre-configured GitHub Actions workflow at `.github/workflows/deploy-worker.yml`.
+This repository includes pre-configured GitHub Actions workflows:
+1. **`.github/workflows/deploy.yml`**: Automatically builds and deploys Next.js (Cloudflare Pages) and the Worker (D1/R2) on every `git push` to `main`.
+2. **`.github/workflows/export-data.yml`**: Manual trigger workflow to export and download Cloudflare D1 SQL tables and R2 storage bucket manifests directly to your computer as a downloadable artifact.
 
-1. In Cloudflare Dashboard, create an API Token:
-   * Go to **My Profile** -> **API Tokens** -> **Create Token**.
-   * Use the **Edit Cloudflare Workers** template -> Click **Create Token** -> Copy the token string.
-2. In your GitHub repository:
-   * Go to **Settings** -> **Secrets and variables** -> **Actions**.
-   * Add two repository secrets:
-     * `CLOUDFLARE_API_TOKEN`: Your Cloudflare API token.
-     * `CLOUDFLARE_ACCOUNT_ID`: Your Cloudflare account ID (found on the overview sidebar).
-3. Every `git push` to `main` will automatically build and deploy your Worker to Cloudflare.
+#### How to Export & Download D1 / R2 Data via GitHub Actions:
+1. Go to your GitHub repository -> Click the **Actions** tab.
+2. Select **Export Data - Pull Cloudflare D1 & R2** in the left workflow list.
+3. Click the **Run workflow** button.
+4. Once completed, scroll to the **Artifacts** section at the bottom of the run and download `spotify-vault-d1-r2-export-*.zip`!
 
 ---
 
