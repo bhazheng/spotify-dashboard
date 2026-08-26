@@ -10,7 +10,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "spotify-vault-db"
-database_id = "local-spotify-vault-db-id"
+database_id = "f8cdbdf6-13eb-494c-b17a-f2e9b70c874b"
 
 # R2 Bucket Bindings
 [[r2_buckets]]
