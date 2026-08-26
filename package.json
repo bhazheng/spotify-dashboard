@@ -1,5 +1,5 @@
 {
-  "name": "spotify-dashboard-app",
+  "name": "spotify-dashboard",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -7,6 +7,7 @@
     "dev:next": "next dev -H 127.0.0.1 -p 3000",
     "dev:worker": "wrangler dev --port 8787 --config worker/wrangler.toml",
     "init:d1": "wrangler d1 execute spotify-vault-db --local --file=worker/schema.sql --config worker/wrangler.toml",
+    "deploy:worker": "wrangler deploy --config worker/wrangler.toml",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
