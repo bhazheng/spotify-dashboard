@@ -24,6 +24,9 @@ export function HistoryAndPlaylists() {
   const { data: playlists = [], isLoading: loadingPlaylists } = usePlaylists();
   const { playingTrackId, isPlaying, toggleTrack } = useAudioPreview();
 
+  const validPlaylists = Array.isArray(playlists) ? playlists.filter(Boolean) : [];
+  const validRecentTracks = Array.isArray(recentTracks) ? recentTracks.filter(item => item && item.track) : [];
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
       {/* Recently Played History Data Table */}
@@ -54,7 +57,7 @@ export function HistoryAndPlaylists() {
           </div>
 
           <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
-            {recentTracks.length === 0 && !loadingRecent ? (
+            {validRecentTracks.length === 0 && !loadingRecent ? (
               <div className="py-12 text-center space-y-2 text-muted-foreground font-mono text-xs">
                 <p className="font-bold text-foreground">No recent streams recorded.</p>
                 <p className="text-[10px] text-muted-foreground/70">
@@ -62,7 +65,7 @@ export function HistoryAndPlaylists() {
                 </p>
               </div>
             ) : (
-              recentTracks.map((item, idx) => {
+              validRecentTracks.map((item, idx) => {
                 const track = item.track;
                 const isThisPlaying = isPlaying && playingTrackId === track?.id;
                 const previewUrl = (track as { preview_url?: string | null })?.preview_url || undefined;
@@ -72,7 +75,7 @@ export function HistoryAndPlaylists() {
 
                 return (
                   <motion.div
-                    key={idx}
+                    key={track?.id || idx}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.2, delay: idx * 0.015 }}
@@ -177,7 +180,7 @@ export function HistoryAndPlaylists() {
           </div>
 
           <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
-            {playlists.length === 0 && !loadingPlaylists ? (
+            {validPlaylists.length === 0 && !loadingPlaylists ? (
               <div className="py-12 text-center space-y-2 text-muted-foreground font-mono text-xs">
                 <p className="font-bold text-foreground">No playlists found in your library.</p>
                 <p className="text-[10px] text-muted-foreground/70">
@@ -185,16 +188,16 @@ export function HistoryAndPlaylists() {
                 </p>
               </div>
             ) : (
-              playlists.map((playlist: any, idx: number) => {
+              validPlaylists.map((playlist: any, idx: number) => {
                 const playlistCover =
                   playlist?.images?.[0]?.url ||
                   "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300";
-                const ownerName = (playlist as { owner?: { display_name?: string } }).owner?.display_name || "Spotify";
-                const spotifyUrl = (playlist as { external_urls?: { spotify: string } }).external_urls?.spotify || "#";
+                const ownerName = playlist?.owner?.display_name || "Spotify";
+                const spotifyUrl = playlist?.external_urls?.spotify || "#";
 
                 return (
                   <motion.div
-                    key={(playlist as { id?: string }).id || idx}
+                    key={playlist?.id || idx}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.2, delay: idx * 0.015 }}
@@ -218,7 +221,7 @@ export function HistoryAndPlaylists() {
                           className="font-mono text-xs sm:text-sm font-medium truncate group-hover:text-primary transition-colors cursor-pointer text-foreground"
                           onClick={() => window.open(spotifyUrl, "_blank")}
                         >
-                          {playlist?.name}
+                          {playlist?.name || "Untitled Playlist"}
                         </h4>
                         <p className="text-[10px] text-muted-foreground truncate font-mono mt-0.5">
                           {ownerName}

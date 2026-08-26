@@ -69,7 +69,12 @@ export const authConfig = {
     Spotify({
       clientId,
       clientSecret,
-      authorization: `https://accounts.spotify.com/authorize?scope=${encodeURIComponent(scopes)}`,
+      authorization: {
+        params: {
+          scope: scopes,
+          show_dialog: true,
+        },
+      },
       checks: ["state"],
     }),
   ],
