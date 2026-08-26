@@ -17,8 +17,6 @@ import {
   Laptop,
   Sparkles,
 } from "lucide-react";
-import { TrackDeepDiveData } from "@/lib/vault-db-track-dive";
-import { getAllValidPlaysFromDB } from "@/lib/vault-db";
 import { motion, AnimatePresence } from "motion/react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { useSession } from "next-auth/react";
@@ -33,7 +31,7 @@ interface TrackDeepDiveProps {
 
 export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onClose }: TrackDeepDiveProps) {
   const { data: session } = useSession();
-  const [data, setData] = useState<TrackDeepDiveData | null>(null);
+  const [data, setData] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   // Audio Preview State
@@ -46,31 +44,11 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
 
     let isMounted = true;
 
-    // 100% Server-Side Execution via REST API (/api/vault/track-dive)
+    // Pure Server API GET Call (Zero Client Extraction)
     const fetchTrackData = async () => {
       setIsLoading(true);
       try {
-        const rawPlays = await getAllValidPlaysFromDB();
-        const accessToken = (session as any)?.accessToken;
-
-        // Filter only plays for this track to send a minimal payload to server
-        const trackPlays = rawPlays.filter(
-          (p: any) =>
-            p.master_metadata_track_name?.toLowerCase() === selectedTrack.name.toLowerCase() &&
-            p.master_metadata_album_artist_name?.toLowerCase() === selectedTrack.artist.toLowerCase()
-        );
-
-        const res = await fetch("/api/vault/track-dive", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            trackName: selectedTrack.name,
-            artistName: selectedTrack.artist,
-            plays: trackPlays,
-            dateRange,
-            accessToken,
-          }),
-        });
+        const res = await fetch(`/api/vault/track-dive?trackName=${encodeURIComponent(selectedTrack.name)}&artistName=${encodeURIComponent(selectedTrack.artist)}`);
 
         if (res.ok) {
           const result = await res.json();

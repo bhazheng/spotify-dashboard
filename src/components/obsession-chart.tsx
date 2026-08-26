@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Activity, Loader2 } from "lucide-react";
-import { getAllValidPlaysFromDB } from "@/lib/vault-db";
+import { ApiErrorCard } from "@/components/ui/api-error-card";
 
 interface ObsessionChartProps {
   artistName: string;
@@ -14,128 +14,141 @@ interface ObsessionChartProps {
 export function ObsessionChart({ artistName, isDataInDatabase }: ObsessionChartProps) {
   const [chartData, setChartData] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorDetails, setErrorDetails] = useState<any>(null);
 
   useEffect(() => {
     if (!isDataInDatabase || !artistName) return;
 
     let isMounted = true;
 
-    const processData = async () => {
+    const fetchTimelineData = async () => {
       setIsLoading(true);
+      setErrorDetails(null);
       try {
-        // High-speed RAM calculation (< 2ms) bypassing slow IndexedDB cursor
-        const allPlays = await getAllValidPlaysFromDB();
-        const targetArtistLower = artistName.toLowerCase();
-        const monthlyCounts: Record<string, number> = {};
+        const res = await fetch(`/api/vault/artist-dive?artistName=${encodeURIComponent(artistName)}`);
 
-        for (let i = 0; i < allPlays.length; i++) {
-          const p = allPlays[i];
-          if (p.ms_played >= 25000 && p.master_metadata_album_artist_name?.toLowerCase() === targetArtistLower) {
-            const ym = p.ts.slice(0, 7);
-            monthlyCounts[ym] = (monthlyCounts[ym] || 0) + 1;
-          }
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          throw {
+            statusCode: res.status,
+            error: "Timeline Computation Failed",
+            message: errJson.message || `Server returned HTTP ${res.status}`,
+          };
         }
 
-        const sorted = Object.keys(monthlyCounts)
-          .sort()
-          .map((key) => {
-            const [yyyy, mm] = key.split("-");
-            const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-            const label = `${monthNames[parseInt(mm, 10) - 1]} '${yyyy.substring(2)}`;
-
-            return {
-              rawDate: key,
-              dateLabel: label,
-              plays: monthlyCounts[key],
-            };
-          });
-
+        const data = await res.json();
+        
+        if (isMounted && data.timeline) {
+          setChartData(data.timeline);
+        }
+      } catch (err: any) {
         if (isMounted) {
-          setChartData(sorted);
+          setErrorDetails(err);
         }
-      } catch (err) {
-        console.error("ObsessionChart error:", err);
       } finally {
         if (isMounted) setIsLoading(false);
       }
     };
 
-    processData();
+    fetchTimelineData();
 
     return () => {
       isMounted = false;
     };
-  }, [isDataInDatabase, artistName]);
+  }, [artistName, isDataInDatabase]);
+
+  if (!isDataInDatabase || (!isLoading && chartData.length === 0 && !errorDetails)) {
+    return null;
+  }
 
   return (
-    <Card className="liquid-glass border-none overflow-hidden">
-      <CardHeader className="p-4 sm:p-5 border-b border-white/5 bg-black/10">
-        <CardTitle className="text-sm sm:text-base font-mono flex items-center gap-2 text-primary">
-          <Activity className="h-4 w-4" />
-          <span>Obsession Timeline: {artistName}</span>
-          {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground ml-1" />}
-        </CardTitle>
-        <CardDescription className="text-[10px] sm:text-[11px] font-mono">
-          Monthly listening volume. Peaks indicate heavy obsession phases.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="p-0 pt-4 pb-4">
-        {isLoading && chartData.length === 0 ? (
-          <div className="h-[200px] flex flex-col items-center justify-center gap-2">
-            <Loader2 className="h-5 w-5 text-primary animate-spin" />
-            <p className="text-[10px] font-mono text-muted-foreground">Plotting obsession curve...</p>
+    <Card className="liquid-glass border-none overflow-hidden shadow-none rounded-none bg-transparent">
+      <CardHeader className="px-4 py-3 sm:px-5 sm:py-4 border-b border-white/5 bg-black/10">
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="text-xs sm:text-sm font-mono flex items-center gap-2 text-foreground">
+              <Activity className="h-4 w-4 text-accent" />
+              <span>Obsession Velocity</span>
+              {isLoading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground ml-1" />}
+            </CardTitle>
+            <CardDescription className="text-[10px] sm:text-[11px] font-mono text-muted-foreground mt-0.5">
+              Monthly stream frequency curve
+            </CardDescription>
           </div>
-        ) : chartData.length === 0 ? (
-          <div className="h-[120px] flex items-center justify-center text-xs font-mono text-muted-foreground">
-            No monthly play history recorded for this artist.
+        </div>
+      </CardHeader>
+      <CardContent className="p-0">
+        {errorDetails ? (
+          <div className="p-4">
+            <ApiErrorCard
+              statusCode={errorDetails.statusCode}
+              error={errorDetails.error}
+              message={errorDetails.message}
+              endpoint={`/api/vault/artist-dive?artistName=${artistName}`}
+            />
           </div>
         ) : (
-          <div className="h-[200px] w-full min-w-0 pr-4">
-            <ResponsiveContainer width="100%" height="100%" debounce={50} minWidth={0} minHeight={0}>
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="obsessionGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#fabd2f" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#fabd2f" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                <XAxis
-                  dataKey="dateLabel"
-                  tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 9, fontFamily: "monospace" }}
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={20}
-                />
-                <YAxis
-                  tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 9, fontFamily: "monospace" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  isAnimationActive={false}
-                  contentStyle={{
-                    backgroundColor: "rgba(0,0,0,0.85)",
-                    borderColor: "rgba(255,255,255,0.1)",
-                    borderRadius: "8px",
-                    fontSize: "11px",
-                    fontFamily: "monospace",
-                    pointerEvents: "none",
-                  }}
-                  itemStyle={{ color: "#fabd2f" }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="plays"
-                  name="Plays"
-                  stroke="#fabd2f"
-                  strokeWidth={2}
-                  fillOpacity={1}
-                  fill="url(#obsessionGrad)"
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+          <div className="h-[180px] sm:h-[220px] w-full pt-4">
+            {isLoading ? (
+              <div className="h-full w-full flex items-center justify-center text-xs font-mono text-muted-foreground">
+                <Loader2 className="h-5 w-5 animate-spin text-accent mr-2" />
+                Calculating timeline...
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                <AreaChart data={chartData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="obsessionColor" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#8ec07c" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#8ec07c" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
+                  <XAxis
+                    dataKey="ym"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 10, fontFamily: "monospace" }}
+                    minTickGap={30}
+                    tickFormatter={(val) => {
+                      const d = new Date(val + "-01T00:00:00Z");
+                      return isNaN(d.getTime()) ? val : d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+                    }}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 10, fontFamily: "monospace" }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "rgba(0,0,0,0.85)",
+                      borderColor: "rgba(142,192,124,0.3)",
+                      borderRadius: "8px",
+                      fontSize: "11px",
+                      fontFamily: "monospace",
+                      color: "#8ec07c",
+                    }}
+                    itemStyle={{ color: "#8ec07c" }}
+                    labelFormatter={(val) => {
+                      const d = new Date(val + "-01T00:00:00Z");
+                      return isNaN(d.getTime()) ? val : d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+                    }}
+                    formatter={(val: any) => [`${Number(val).toLocaleString()} plays`, "Frequency"]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="plays"
+                    stroke="#8ec07c"
+                    strokeWidth={2}
+                    fillOpacity={1}
+                    fill="url(#obsessionColor)"
+                    isAnimationActive={true}
+                    animationDuration={800}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         )}
       </CardContent>

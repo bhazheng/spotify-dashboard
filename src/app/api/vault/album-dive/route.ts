@@ -1,54 +1,34 @@
 import { NextRequest } from "next/server";
-import { DeepDiveService, spotifyFetch, RestResponse } from "@/server";
-import { PlayLog, DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
+import { RestResponse, auth } from "@/server";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
+
+export async function GET(req: NextRequest) {
   try {
-    const body = await req.json();
-    const {
-      albumName,
-      artistName,
-      plays,
-      dateRange,
-      timezone,
-      accessToken,
-    }: {
-      albumName: string;
-      artistName: string;
-      plays: PlayLog[];
-      dateRange?: DateRangeFilter | null;
-      timezone?: ClientTimezoneInfo | null;
-      accessToken?: string;
-    } = body;
+    const session = await auth();
+    const { searchParams } = new URL(req.url);
+    const albumName = searchParams.get("albumName");
+    const artistName = searchParams.get("artistName");
+    const userId = searchParams.get("userId") || (session?.user as any)?.id || session?.user?.email || "default-user";
 
-    if (!albumName || !artistName || !plays || !Array.isArray(plays)) {
-      return RestResponse.badRequest("Invalid payload. Required 'albumName', 'artistName' strings and 'plays' array.");
+    if (!albumName || !artistName) {
+      return RestResponse.badRequest("Missing required query parameters: 'albumName' and 'artistName'.");
     }
 
-    const data = DeepDiveService.getAlbumDeepDive(albumName, artistName, plays, dateRange, timezone);
+    const workerRes = await fetch(
+      `${WORKER_URL}/api/vault/album?albumName=${encodeURIComponent(albumName)}&artistName=${encodeURIComponent(artistName)}&userId=${encodeURIComponent(userId)}`,
+      { headers: { "X-User-Id": userId } }
+    );
 
-    // Optional background enrichment
-    if (accessToken && !data.imageUrl) {
-      try {
-        const query = encodeURIComponent(`album:${albumName} artist:${artistName}`);
-        const searchRes = await spotifyFetch<any>(`/search?q=${query}&type=album&limit=1`, accessToken);
-        const found = searchRes?.albums?.items?.[0];
-        if (found) {
-          data.imageUrl = found.images?.[0]?.url;
-          data.spotifyUri = found.uri;
-        }
-      } catch {
-        // Handled silently
-      }
+    if (!workerRes.ok) {
+      return RestResponse.serverError("Failed to fetch album deep dive from D1.");
     }
 
-    return RestResponse.success(data, {
-      cacheControl: "private, max-age=60, stale-while-revalidate=300",
-    });
+    const data = await workerRes.json();
+    return RestResponse.success(data, { cacheControl: "public, max-age=60" });
   } catch (error) {
-    console.error("[POST /api/vault/album-dive] Error:", error);
     return RestResponse.serverError(error);
   }
 }

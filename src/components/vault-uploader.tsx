@@ -3,7 +3,6 @@
 import React, { useState, useCallback, useEffect } from "react";
 import { useDropzone } from "react-dropzone";
 import { useSession } from "next-auth/react";
-import JSZip from "jszip";
 import {
   Upload,
   FileArchive,
@@ -11,7 +10,6 @@ import {
   Database,
   AlertCircle,
   Cloud,
-  HardDrive,
   HelpCircle,
   ChevronDown,
   ChevronUp,
@@ -20,10 +18,9 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ApiErrorCard } from "@/components/ui/api-error-card";
 import { motion, AnimatePresence } from "motion/react";
-
-import { ingestHistoryChunk, clearVaultDB, getGlobalTrackMap, invalidateTrackCache, getVaultInitialData, getStatsByDateRange } from "@/lib/vault-db";
-import { checkCloudHealth, batchIngestToCloudD1, backupZipToCloudR2 } from "@/lib/cloud-vault";
+import { checkCloudHealth } from "@/lib/cloud-vault";
 
 export interface VaultStats {
   totalPlays: number;
@@ -41,11 +38,11 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
   const userId = (session?.user as any)?.id || session?.user?.email || "default-user";
   const [isProcessing, setIsProcessing] = useState(false);
   const [progressText, setProgressText] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [errorDetails, setErrorDetails] = useState<{ statusCode: number; message: string; error: string } | null>(null);
   const [isCloudAvailable, setIsCloudAvailable] = useState<boolean | null>(null);
   const [showTutorial, setShowTutorial] = useState(false);
 
-  // Check if Cloudflare Worker local or remote is reachable on mount
+  // Check if Edge Worker is reachable on mount
   useEffect(() => {
     let isMounted = true;
     checkCloudHealth().then((available: boolean) => {
@@ -56,83 +53,45 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
     };
   }, []);
 
+  // 100% Server-Side Ingestion Handler
   const processZip = async (file: File) => {
     setIsProcessing(true);
-    setError(null);
-    setProgressText("Reading ZIP archive in browser memory...");
+    setErrorDetails(null);
+    setProgressText("Uploading ZIP directly to Server for server-side unpacking, preprocessing & D1/R2 ingestion...");
 
     try {
-      const zip = new JSZip();
-      const zipContent = await zip.loadAsync(file);
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("userId", userId);
 
-      // Find all Streaming_History_Audio_*.json or endsong_*.json files
-      const historyFiles: JSZip.JSZipObject[] = [];
-      zipContent.forEach((relativePath, zipEntry) => {
-        const isStreamingAudio =
-          (relativePath.includes("Streaming_History_Audio_") || relativePath.includes("endsong_")) &&
-          relativePath.endsWith(".json");
-        if (isStreamingAudio && !zipEntry.dir) {
-          historyFiles.push(zipEntry);
-        }
+      const res = await fetch("/api/vault/ingest-zip", {
+        method: "POST",
+        body: formData,
       });
 
-      if (historyFiles.length === 0) {
-        throw new Error(
-          "No Streaming History Audio JSON files found. Are you sure this is the 'Extended Streaming History' zip from Spotify?"
-        );
-      }
-
-      setProgressText(`Found ${historyFiles.length} history files. Clearing local database & cache...`);
-      invalidateTrackCache();
-      await clearVaultDB();
-
-      // Step 1: Upload Raw Master Archive to Cloudflare R2 via API
-      setProgressText("Backing up master ZIP archive to Cloudflare R2 Object Storage...");
-      try {
-        await backupZipToCloudR2(file, userId);
-      } catch (r2Err) {
-        console.warn("[VaultUploader] R2 backup upload warning:", r2Err);
-      }
-
-      // Step 2: Stream Raw Chunks directly to Server REST API for Server-Side Preprocessing & D1 Ingestion
-      for (let i = 0; i < historyFiles.length; i++) {
-        setProgressText(`Uploading chunk ${i + 1} of ${historyFiles.length} to Server (Preprocessing & D1 SQL Ingest)...`);
-        const jsonString = await historyFiles[i].async("string");
-        const chunkData = JSON.parse(jsonString);
-
-        if (Array.isArray(chunkData) && chunkData.length > 0) {
-          // A: Instant offline local storage in IndexedDB
-          await ingestHistoryChunk(chunkData);
-
-          // B: Server-Side Preprocessing & Sanitization via REST API to Cloudflare D1
-          try {
-            await batchIngestToCloudD1(chunkData, userId);
-          } catch (d1Err) {
-            console.warn("[VaultUploader] D1 batch ingest error:", d1Err);
-          }
-        }
-      }
-
-      // Step 3: Warm up memory cache & compute initial stats in 1 native pass
-      setProgressText("Warming up memory cache for instant query execution...");
-      await getGlobalTrackMap();
-
-      setProgressText("Aggregating statistics...");
-      const initial = await getVaultInitialData();
-
-      if (initial) {
-        onDataParsed(initial.defaultStats);
-      } else {
-        const fallbackStats = await getStatsByDateRange(0, Date.now(), "ms");
-        onDataParsed({
-          ...fallbackStats,
-          isDataInDatabase: true,
-          storageTarget: isCloudAvailable ? "hybrid" : "indexeddb",
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        setErrorDetails({
+          statusCode: res.status,
+          error: errJson.error || "Server Ingest Failed",
+          message: errJson.message || `Server returned HTTP status ${res.status}`,
         });
+        return;
+      }
+
+      const responseJson = await res.json();
+      const summary = responseJson.summary;
+
+      if (summary) {
+        onDataParsed(summary);
       }
     } catch (err: any) {
-      console.error(err);
-      setError(err.message || "Failed to process zip file. Make sure it contains valid JSON streaming history files.");
+      console.error("[VaultUploader] Error:", err);
+      setErrorDetails({
+        statusCode: 500,
+        error: "Network / Transport Error",
+        message: err.message || "Failed to communicate with the server-side ingestion API.",
+      });
     } finally {
       setIsProcessing(false);
       setProgressText("");
@@ -166,7 +125,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
             Import Extended Streaming History
           </CardTitle>
           <CardDescription className="text-xs sm:text-sm font-mono text-muted-foreground">
-            Drop your official <span className="text-foreground font-bold">my_spotify_data.zip</span> to unlock lifetime ML analysis.
+            Drop your official <span className="text-foreground font-bold">my_spotify_data.zip</span>. The server unzips, preprocesses, and ingests directly into D1 &amp; R2.
           </CardDescription>
 
           {/* Cloudflare D1/R2 Local Status Banner */}
@@ -175,13 +134,9 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
               <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary flex items-center gap-1">
                 <Cloud className="h-3 w-3" /> Cloudflare D1 (SQL) + R2 Connected
               </Badge>
-            ) : isCloudAvailable === false ? (
-              <Badge className="bg-white/10 text-muted-foreground border border-white/10 flex items-center gap-1">
-                <HardDrive className="h-3 w-3" /> Local IndexedDB Mode Active
-              </Badge>
             ) : (
-              <Badge className="bg-white/5 text-muted-foreground border border-white/10 animate-pulse">
-                Checking Edge Services...
+              <Badge className="bg-white/5 text-muted-foreground border border-white/10">
+                Server-Side Ingest Pipeline Ready
               </Badge>
             )}
           </div>
@@ -202,7 +157,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
               <div className="flex flex-col items-center gap-3">
                 <Loader2 className="h-10 w-10 text-primary animate-spin" />
                 <p className="text-sm font-mono text-foreground font-semibold">{progressText}</p>
-                <p className="text-xs font-mono text-muted-foreground">Server-side preprocessing &amp; database ingestion in progress...</p>
+                <p className="text-xs font-mono text-muted-foreground">100% Server-side unzipping &amp; database ingestion in progress...</p>
               </div>
             ) : (
               <>
@@ -216,23 +171,20 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
                   <p className="text-xs font-mono text-muted-foreground">or click to browse from your computer</p>
                 </div>
                 <div className="text-[10px] font-mono text-muted-foreground/60 border border-white/5 bg-black/20 px-3 py-1.5 rounded-md">
-                  Supports: Streaming_History_Audio_2016 - 2026 (.json / .zip)
+                  Single Multi-Part POST to /api/vault/ingest-zip
                 </div>
               </>
             )}
           </div>
 
           <AnimatePresence>
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs font-mono flex items-center gap-2"
-              >
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </motion.div>
+            {errorDetails && (
+              <ApiErrorCard
+                statusCode={errorDetails.statusCode}
+                error={errorDetails.error}
+                message={errorDetails.message}
+                endpoint="/api/vault/ingest-zip"
+              />
             )}
           </AnimatePresence>
         </CardContent>

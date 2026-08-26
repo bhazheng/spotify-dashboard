@@ -1,8 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ServerArtistDeepDiveData } from "@/server/services/deep-dive-service";
-import { getAllValidPlaysFromDB } from "@/lib/vault-db";
 import { ObsessionChart } from "@/components/obsession-chart";
 import { motion, AnimatePresence } from "motion/react";
 import { X, ExternalLink, Disc3, Clock, Trophy, Loader2 } from "lucide-react";
@@ -19,7 +17,7 @@ interface ArtistDeepDiveProps {
 
 export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClose }: ArtistDeepDiveProps) {
   const { data: session } = useSession();
-  const [data, setData] = useState<ServerArtistDeepDiveData | null>(null);
+  const [data, setData] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -27,31 +25,14 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
 
     let isMounted = true;
 
-    // 100% Server-Side Extraction via REST API (/api/vault/artist-dive)
+    // Pure Server API GET Call (Zero Client Extraction)
     const fetchArtistData = async () => {
       setIsLoading(true);
       try {
-        const rawPlays = await getAllValidPlaysFromDB();
-        const accessToken = (session as any)?.accessToken;
-
-        // Filter only relevant artist plays to send a featherweight payload to the server
-        const artistPlays = rawPlays.filter(
-          (p) => p.master_metadata_album_artist_name?.toLowerCase() === artistName.toLowerCase()
-        );
-
-        const res = await fetch("/api/vault/artist-dive", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            artistName,
-            plays: artistPlays,
-            dateRange,
-            accessToken,
-          }),
-        });
+        const res = await fetch(`/api/vault/artist-dive?artistName=${encodeURIComponent(artistName)}`);
 
         if (res.ok) {
-          const result: ServerArtistDeepDiveData = await res.json();
+          const result = await res.json();
           if (isMounted) {
             setData(result);
           }
@@ -131,7 +112,7 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
 
                 {/* Genres & Stats Badges */}
                 <div className="flex items-center gap-2 mt-2 flex-wrap">
-                  {data?.genres?.slice(0, 3).map((genre) => (
+                  {data?.genres?.slice(0, 3).map((genre: string) => (
                     <Badge
                       key={genre}
                       className="text-[9px] font-mono capitalize bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary px-2 py-0.5"
@@ -207,7 +188,7 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                       No tracks found in this time range.
                     </p>
                   )}
-                  {data?.topTracks.map((track, idx) => (
+                  {data?.topTracks.map((track: any, idx: number) => (
                     <div
                       key={track.name + idx}
                       className="p-2.5 rounded-lg bg-black/20 border border-white/5 flex items-center justify-between hover:bg-white/5 transition-colors gap-3"
@@ -246,7 +227,7 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                       No albums found in this time range.
                     </p>
                   )}
-                  {data?.topAlbums.map((album, idx) => (
+                  {data?.topAlbums.map((album: any, idx: number) => (
                     <div
                       key={album.name + idx}
                       className="p-2.5 rounded-lg bg-black/20 border border-white/5 flex items-center justify-between hover:bg-white/5 transition-colors gap-3"

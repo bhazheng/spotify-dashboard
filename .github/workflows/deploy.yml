@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 1. High-Speed Unified Next.js Frontend Pipeline (Typecheck + Turbo Cache + OpenNext + Deploy)
-  deploy-frontend:
+  # 1. High-Speed Unified Next.js Fullstack Pipeline (OpenNext + D1 + R2 Bindings)
+  deploy-fullstack:
     runs-on: ubuntu-latest
     name: Build & Deploy Next.js (Cloudflare Edge)
     steps:
@@ -108,7 +108,7 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          echo "### ❌ Frontend Deployment Failed" >> $GITHUB_STEP_SUMMARY
+          echo "### ❌ Fullstack Deployment Failed" >> $GITHUB_STEP_SUMMARY
           echo "#### Wrangler & Cloudflare Debug Logs:" >> $GITHUB_STEP_SUMMARY
           echo '```text' >> $GITHUB_STEP_SUMMARY
           if [ -d "/home/runner/.config/.wrangler/logs" ]; then
@@ -120,102 +120,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: frontend-deploy-error-logs
+          name: deploy-error-logs
           path: |
             /home/runner/.config/.wrangler/logs/
             .open-next/
-          retention-days: 7
-
-  # 2. Parallel Cloudflare Edge Backend Worker Job (D1 SQLite + R2 Storage)
-  deploy-worker:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    name: Deploy Backend Worker (D1 & R2)
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Setup Node.js 22 LTS
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.7.0
-          run_install: false
-
-      - name: Get pnpm store directory
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-worker-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-worker-
-
-      - name: Install Worker dependencies
-        working-directory: worker
-        run: pnpm install --frozen-lockfile=false --prefer-offline
-
-      - name: Provision D1 Database ID & Setup Bindings
-        shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CUSTOM_D1_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
-        run: |
-          if [ -n "$CUSTOM_D1_ID" ]; then
-            echo "Injecting provided D1 Database ID..."
-            sed -i "s/database_id = .*/database_id = \"$CUSTOM_D1_ID\"/" worker/wrangler.toml
-          else
-            D1_OUTPUT=$(npx wrangler d1 list --json 2>/dev/null || true)
-            D1_ID=$(echo "$D1_OUTPUT" | grep -o '"uuid":"[^"]*' | grep -o '[^"]*$' | head -n 1)
-            if [ -n "$D1_ID" ]; then
-              sed -i "s/database_id = .*/database_id = \"$D1_ID\"/" worker/wrangler.toml
-            else
-              NEW_D1_OUT=$(npx wrangler d1 create spotify-vault-db 2>&1 || true)
-              NEW_D1_ID=$(echo "$NEW_D1_OUT" | grep -o '[a-f0-9]\{8\}-[a-f0-9]\{4\}-[a-f0-9]\{4\}-[a-f0-9]\{4\}-[a-f0-9]\{12\}' | head -n 1)
-              if [ -n "$NEW_D1_ID" ]; then
-                sed -i "s/database_id = .*/database_id = \"$NEW_D1_ID\"/" worker/wrangler.toml
-              fi
-            fi
-          fi
-
-      - name: Deploy Worker via Wrangler
-        uses: cloudflare/wrangler-action@v3
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: "worker"
-          command: deploy
-
-      - name: Capture & Display Worker Error Logs on Failure
-        if: failure()
-        shell: bash
-        run: |
-          echo "### ❌ Backend Worker Deployment Failed" >> $GITHUB_STEP_SUMMARY
-          echo "#### Wrangler Worker Debug Logs:" >> $GITHUB_STEP_SUMMARY
-          echo '```text' >> $GITHUB_STEP_SUMMARY
-          if [ -d "/home/runner/.config/.wrangler/logs" ]; then
-            cat /home/runner/.config/.wrangler/logs/*.log 2>/dev/null | tail -n 100 >> $GITHUB_STEP_SUMMARY
-          fi
-          echo '```' >> $GITHUB_STEP_SUMMARY
-
-      - name: Upload Worker Error Logs Artifact
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: worker-deploy-error-logs
-          path: /home/runner/.config/.wrangler/logs/
           retention-days: 7

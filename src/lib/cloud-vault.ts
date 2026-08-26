@@ -1,7 +1,7 @@
 import { VaultStats } from "@/components/vault-uploader";
 
-// Production fallback: Worker URL from environment variable, or same-origin fallback
-const CLOUD_API_URL = process.env.NEXT_PUBLIC_WORKER_URL || (typeof window !== "undefined" && window.location.hostname === "localhost" ? "http://127.0.0.1:8787" : "");
+// Production fallback: Use relative origin since everything is on one monolithic server now
+const CLOUD_API_URL = typeof window !== "undefined" && window.location.hostname === "localhost" ? "http://127.0.0.1:8787" : "";
 
 export interface CloudStatsResponse extends Omit<VaultStats, "storageTarget"> {
   storageTarget: "indexeddb" | "cloudflare-d1-r2" | "hybrid";

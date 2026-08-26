@@ -17,8 +17,6 @@ import {
   Sparkles,
   Music,
 } from "lucide-react";
-import { ServerAlbumDeepDiveData } from "@/server/services/deep-dive-service";
-import { getAllValidPlaysFromDB } from "@/lib/vault-db";
 import { motion, AnimatePresence } from "motion/react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { useSession } from "next-auth/react";
@@ -33,7 +31,7 @@ interface AlbumDeepDiveProps {
 
 export function AlbumDeepDive({ selectedAlbum, isDataInDatabase, dateRange, onClose }: AlbumDeepDiveProps) {
   const { data: session } = useSession();
-  const [data, setData] = useState<ServerAlbumDeepDiveData | null>(null);
+  const [data, setData] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   // Audio Preview State
@@ -45,34 +43,14 @@ export function AlbumDeepDive({ selectedAlbum, isDataInDatabase, dateRange, onCl
 
     let isMounted = true;
 
-    // 100% Server-Side Execution via REST API (/api/vault/album-dive)
+    // Pure Server API GET Call (Zero Client Extraction)
     const fetchAlbumData = async () => {
       setIsLoading(true);
       try {
-        const rawPlays = await getAllValidPlaysFromDB();
-        const accessToken = (session as any)?.accessToken;
-
-        // Filter only plays for this album to send a minimal payload to server
-        const albumPlays = rawPlays.filter(
-          (p) =>
-            p.master_metadata_album_album_name?.toLowerCase() === selectedAlbum.name.toLowerCase() &&
-            p.master_metadata_album_artist_name?.toLowerCase() === selectedAlbum.artist.toLowerCase()
-        );
-
-        const res = await fetch("/api/vault/album-dive", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            albumName: selectedAlbum.name,
-            artistName: selectedAlbum.artist,
-            plays: albumPlays,
-            dateRange,
-            accessToken,
-          }),
-        });
+        const res = await fetch(`/api/vault/album-dive?albumName=${encodeURIComponent(selectedAlbum.name)}&artistName=${encodeURIComponent(selectedAlbum.artist)}`);
 
         if (res.ok) {
-          const result: ServerAlbumDeepDiveData = await res.json();
+          const result = await res.json();
           if (isMounted) {
             setData(result);
           }
@@ -297,7 +275,7 @@ export function AlbumDeepDive({ selectedAlbum, isDataInDatabase, dateRange, onCl
                   </h4>
 
                   <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto custom-scrollbar pr-1">
-                    {data.tracklist.map((track, idx) => (
+                    {data.tracklist.map((track: any, idx: number) => (
                       <div
                         key={track.name + idx}
                         className="flex items-center justify-between p-2.5 rounded-lg bg-black/20 border border-white/5 hover:bg-white/5 hover:border-accent/30 transition-all group"
