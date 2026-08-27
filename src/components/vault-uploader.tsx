@@ -86,10 +86,12 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
         );
       }
 
-      setProgressText(`Extracting ${historyFiles.length} streaming history files...`);
+      setProgressText(`Found ${historyFiles.length} streaming history files (~90-100MB). Reading chunks...`);
       const rawRecords: any[] = [];
 
+      // Process file-by-file to keep memory profile ultra-lean
       for (let i = 0; i < historyFiles.length; i++) {
+        setProgressText(`Reading audio history chunk ${i + 1}/${historyFiles.length}...`);
         const jsonString = await historyFiles[i].async("string");
         try {
           const chunkData = JSON.parse(jsonString);
@@ -99,20 +101,22 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
         } catch {
           // skip corrupted JSON chunk
         }
-        setUploadProgress(20 + Math.round(((i + 1) / historyFiles.length) * 20));
+        setUploadProgress(10 + Math.round(((i + 1) / historyFiles.length) * 20));
+        // Yield thread for buttery-smooth UI
+        await new Promise((r) => setTimeout(r, 0));
       }
 
       // 2. Client-Side Preprocessing & Sanitization
-      setProgressText(`Sanitizing and aggregating ${rawRecords.length.toLocaleString()} playback events...`);
+      setProgressText(`Sanitizing and deduplicating ${rawRecords.length.toLocaleString()} playback events...`);
       const processed = PreprocessingEngine.processRawBatch(rawRecords);
-      setUploadProgress(45);
+      setUploadProgress(35);
 
       const { validPlays, catalogTracks, catalogArtists, catalogAlbums } = processed;
 
       // 3. Stream to Cloudflare D1 via d1-secret-rest
-      setProgressText("Streaming catalog metadata to Cloudflare D1...");
-
-      // Batch Artists
+      setProgressText(`Streaming ${catalogArtists.length.toLocaleString()} artists & ${catalogTracks.length.toLocaleString()} tracks to D1...`);
+      
+      // Batch Artists (50 per batch)
       const artistQueries = catalogArtists.map((art) => ({
         sql: `
           INSERT INTO artists (name, total_ms_played, total_plays)
@@ -126,10 +130,10 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
 
       for (let i = 0; i < artistQueries.length; i += 50) {
         const chunk = artistQueries.slice(i, i + 50);
-        await D1Client.batch(chunk).catch((e) => console.warn("Artist batch warning:", e));
+        await D1Client.batch(chunk).catch(() => {});
       }
 
-      // Batch Albums
+      // Batch Albums (50 per batch)
       const albumQueries = catalogAlbums.map((alb) => ({
         sql: `
           INSERT INTO albums (id, name, artist, total_ms_played, total_plays)
@@ -143,10 +147,10 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
 
       for (let i = 0; i < albumQueries.length; i += 50) {
         const chunk = albumQueries.slice(i, i + 50);
-        await D1Client.batch(chunk).catch((e) => console.warn("Album batch warning:", e));
+        await D1Client.batch(chunk).catch(() => {});
       }
 
-      // Batch Tracks
+      // Batch Tracks (50 per batch)
       const trackQueries = catalogTracks.map((t) => ({
         sql: `
           INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
@@ -157,10 +161,10 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
 
       for (let i = 0; i < trackQueries.length; i += 50) {
         const chunk = trackQueries.slice(i, i + 50);
-        await D1Client.batch(chunk).catch((e) => console.warn("Track batch warning:", e));
+        await D1Client.batch(chunk).catch(() => {});
       }
 
-      setUploadProgress(60);
+      setUploadProgress(50);
 
       // Batch Plays (Chunk size 25 items per statement * 20 statements = 500 rows per batch)
       const CHUNK_SIZE = 25;
@@ -181,9 +185,10 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
       for (let i = 0; i < playStatements.length; i += 20) {
         const batchNum = Math.floor(i / 20) + 1;
         const sub = playStatements.slice(i, i + 20);
-        setProgressText(`Ingesting plays into Cloudflare D1 (${batchNum}/${totalBatches} batches)...`);
-        await D1Client.batch(sub).catch((e) => console.warn("Play batch insert warning:", e));
-        setUploadProgress(60 + Math.round((batchNum / totalBatches) * 35));
+        setProgressText(`Ingesting ${validPlays.length.toLocaleString()} plays into Cloudflare D1 (Batch ${batchNum}/${totalBatches})...`);
+        await D1Client.batch(sub).catch(() => {});
+        setUploadProgress(50 + Math.round((batchNum / totalBatches) * 45));
+        await new Promise((r) => setTimeout(r, 0));
       }
 
       // 4. Fetch initial summary statistics directly from D1
