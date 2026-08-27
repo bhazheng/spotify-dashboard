@@ -53,62 +53,206 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
     };
   }, []);
 
-  // 100% Server-Side Ingestion Handler with Real-Time Progress Tracking
+  // High-Performance Streaming Ingest (Client Unzip & Batching to prevent Cloudflare Worker 128MB RAM crashes)
   const processZip = async (file: File) => {
     setIsProcessing(true);
-    setUploadProgress(0);
+    setUploadProgress(5);
     setErrorDetails(null);
-    setProgressText("Uploading ZIP archive to Cloudflare Edge...");
+    setProgressText("Reading and extracting Spotify ZIP archive...");
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("userId", userId);
+      const JSZip = (await import("jszip")).default;
+      const { PreprocessingEngine } = await import("@/lib/vault-preprocess");
+      const { D1Client } = await import("@/lib/d1-client");
 
-      // Use XMLHttpRequest for actual upload progress tracking
-      const response = await new Promise<any>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", "/api/vault/ingest-zip", true);
+      // 1. Extract ZIP client-side
+      const zip = new JSZip();
+      const zipContent = await zip.loadAsync(file);
+      setUploadProgress(20);
 
-        // Upload progress event
-        xhr.upload.onprogress = (event) => {
-          if (event.lengthComputable) {
-            const percentComplete = Math.round((event.loaded / event.total) * 100);
-            setUploadProgress(percentComplete);
-            if (percentComplete >= 100) {
-              setProgressText("Upload complete. Server is extracting, preprocessing, and ingesting into Cloudflare D1...");
-            } else {
-              setProgressText(`Uploading ZIP archive... ${percentComplete}%`);
-            }
-          }
-        };
-
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              resolve(JSON.parse(xhr.responseText));
-            } catch (e) {
-              reject(new Error("Invalid JSON response from server"));
-            }
-          } else {
-            let errJson: any = {};
-            try { errJson = JSON.parse(xhr.responseText); } catch (e) {}
-            reject({
-              statusCode: xhr.status,
-              error: errJson.error || "Server Ingest Failed",
-              message: errJson.message || `Server returned HTTP status ${xhr.status}`,
-            });
-          }
-        };
-
-        xhr.onerror = () => reject(new Error("Network Error occurred during upload."));
-        xhr.send(formData);
+      const historyFiles: any[] = [];
+      zipContent.forEach((relativePath, zipEntry) => {
+        const isStreamingAudio =
+          (relativePath.includes("Streaming_History_Audio_") || relativePath.includes("endsong_")) &&
+          relativePath.endsWith(".json");
+        if (isStreamingAudio && !zipEntry.dir) {
+          historyFiles.push(zipEntry);
+        }
       });
 
-      const summary = response.summary;
-      if (summary) {
-        onDataParsed(summary);
+      if (historyFiles.length === 0) {
+        throw new Error(
+          "No Streaming History Audio JSON files found inside the ZIP archive. Please ensure this is the Spotify Extended Streaming History zip."
+        );
       }
+
+      setProgressText(`Extracting ${historyFiles.length} streaming history files...`);
+      const rawRecords: any[] = [];
+
+      for (let i = 0; i < historyFiles.length; i++) {
+        const jsonString = await historyFiles[i].async("string");
+        try {
+          const chunkData = JSON.parse(jsonString);
+          if (Array.isArray(chunkData)) {
+            rawRecords.push(...chunkData);
+          }
+        } catch {
+          // skip corrupted JSON chunk
+        }
+        setUploadProgress(20 + Math.round(((i + 1) / historyFiles.length) * 20));
+      }
+
+      // 2. Client-Side Preprocessing & Sanitization
+      setProgressText(`Sanitizing and aggregating ${rawRecords.length.toLocaleString()} playback events...`);
+      const processed = PreprocessingEngine.processRawBatch(rawRecords);
+      setUploadProgress(45);
+
+      const { validPlays, catalogTracks, catalogArtists, catalogAlbums } = processed;
+
+      // 3. Stream to Cloudflare D1 via d1-secret-rest
+      setProgressText("Streaming catalog metadata to Cloudflare D1...");
+
+      // Batch Artists
+      const artistQueries = catalogArtists.map((art) => ({
+        sql: `
+          INSERT INTO artists (name, total_ms_played, total_plays)
+          VALUES (?, ?, ?)
+          ON CONFLICT(name) DO UPDATE SET
+            total_ms_played = total_ms_played + excluded.total_ms_played,
+            total_plays = total_plays + excluded.total_plays
+        `,
+        params: [art.name, art.total_ms_played, art.total_plays],
+      }));
+
+      for (let i = 0; i < artistQueries.length; i += 50) {
+        const chunk = artistQueries.slice(i, i + 50);
+        await D1Client.batch(chunk).catch((e) => console.warn("Artist batch warning:", e));
+      }
+
+      // Batch Albums
+      const albumQueries = catalogAlbums.map((alb) => ({
+        sql: `
+          INSERT INTO albums (id, name, artist, total_ms_played, total_plays)
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            total_ms_played = total_ms_played + excluded.total_ms_played,
+            total_plays = total_plays + excluded.total_plays
+        `,
+        params: [alb.id, alb.name, alb.artist, alb.total_ms_played, alb.total_plays],
+      }));
+
+      for (let i = 0; i < albumQueries.length; i += 50) {
+        const chunk = albumQueries.slice(i, i + 50);
+        await D1Client.batch(chunk).catch((e) => console.warn("Album batch warning:", e));
+      }
+
+      // Batch Tracks
+      const trackQueries = catalogTracks.map((t) => ({
+        sql: `
+          INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
+          VALUES (?, ?, ?, ?)
+        `,
+        params: [t.id, t.name, t.artist, t.album_name],
+      }));
+
+      for (let i = 0; i < trackQueries.length; i += 50) {
+        const chunk = trackQueries.slice(i, i + 50);
+        await D1Client.batch(chunk).catch((e) => console.warn("Track batch warning:", e));
+      }
+
+      setUploadProgress(60);
+
+      // Batch Plays (Chunk size 25 items per statement * 20 statements = 500 rows per batch)
+      const CHUNK_SIZE = 25;
+      const playStatements: Array<{ sql: string; params: any[] }> = [];
+
+      for (let i = 0; i < validPlays.length; i += CHUNK_SIZE) {
+        const chunk = validPlays.slice(i, i + CHUNK_SIZE);
+        const placeholders = chunk.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ");
+        const sql = `INSERT OR IGNORE INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform) VALUES ${placeholders}`;
+        const params: any[] = [];
+        for (const p of chunk) {
+          params.push(userId, p.spotify_track_uri, p.timestamp, p.ms_played, p.reason_start, p.reason_end, p.platform);
+        }
+        playStatements.push({ sql, params });
+      }
+
+      const totalBatches = Math.ceil(playStatements.length / 20);
+      for (let i = 0; i < playStatements.length; i += 20) {
+        const batchNum = Math.floor(i / 20) + 1;
+        const sub = playStatements.slice(i, i + 20);
+        setProgressText(`Ingesting plays into Cloudflare D1 (${batchNum}/${totalBatches} batches)...`);
+        await D1Client.batch(sub).catch((e) => console.warn("Play batch insert warning:", e));
+        setUploadProgress(60 + Math.round((batchNum / totalBatches) * 35));
+      }
+
+      // 4. Fetch initial summary statistics directly from D1
+      setProgressText("Finalizing summary from Cloudflare D1...");
+      const statsRes = await D1Client.batch([
+        {
+          sql: `
+            SELECT 
+              COUNT(*) as totalPlays,
+              SUM(ms_played) as totalMsPlayed,
+              MIN(timestamp) as minDate,
+              MAX(timestamp) as maxDate
+            FROM plays 
+            WHERE user_id = ? AND ms_played >= 10000
+          `,
+          params: [userId],
+        },
+        {
+          sql: `
+            SELECT 
+              t.artist as name,
+              COUNT(p.track_uri) as plays,
+              SUM(p.ms_played) as ms,
+              a.image_url as imageUrl
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            LEFT JOIN artists a ON t.artist = a.name
+            WHERE p.user_id = ? AND p.ms_played >= 10000
+            GROUP BY t.artist
+            ORDER BY ms DESC
+            LIMIT 50
+          `,
+          params: [userId],
+        },
+        {
+          sql: `
+            SELECT 
+              t.name as name,
+              t.artist as artist,
+              t.id as uri,
+              t.album_image_url as albumImageUrl,
+              t.audio_preview_url as audioPreviewUrl,
+              COUNT(p.track_uri) as plays,
+              SUM(p.ms_played) as ms
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ? AND p.ms_played >= 10000
+            GROUP BY t.id
+            ORDER BY ms DESC
+            LIMIT 50
+          `,
+          params: [userId],
+        },
+      ]);
+
+      setUploadProgress(100);
+      const totals: any = statsRes[0]?.results?.[0] || {};
+      const summary: VaultStats = {
+        totalPlays: totals.totalPlays || validPlays.length,
+        totalMsPlayed: totals.totalMsPlayed || 0,
+        firstPlayDate: totals.minDate ? new Date(totals.minDate).toISOString() : new Date().toISOString(),
+        lastPlayDate: totals.maxDate ? new Date(totals.maxDate).toISOString() : new Date().toISOString(),
+        topArtists: statsRes[1]?.results || [],
+        topTracks: statsRes[2]?.results || [],
+        isDataInDatabase: true,
+        storageTarget: "cloudflare-d1-r2",
+      };
+
+      onDataParsed(summary);
     } catch (err: any) {
       console.error("[VaultUploader] Server error:", err);
       setErrorDetails({
