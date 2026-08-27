@@ -85,12 +85,13 @@ export const authConfig = {
   basePath: "/api/auth",
   providers: [
     Spotify({
-      clientId: clientId || process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "dummy_spotify_client_id",
-      clientSecret: clientSecret || process.env.SPOTIFY_CLIENT_SECRET || process.env.AUTH_SPOTIFY_SECRET || "dummy_spotify_client_secret",
+      clientId: clientId || process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "",
+      clientSecret: clientSecret || process.env.SPOTIFY_CLIENT_SECRET || process.env.AUTH_SPOTIFY_SECRET || "",
       authorization: {
+        url: "https://accounts.spotify.com/authorize",
         params: {
           scope: scopes,
-          show_dialog: true,
+          show_dialog: "true",
         },
       },
     }),
