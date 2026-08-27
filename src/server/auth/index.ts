@@ -97,6 +97,16 @@ export const authConfig = {
     }),
   ],
   callbacks: {
+    async redirect({ url, baseUrl }: { url: string; baseUrl: string }) {
+      if (url.startsWith("/")) return `${baseUrl}${url}`;
+      try {
+        const parsed = new URL(url);
+        if (parsed.origin === baseUrl || parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") {
+          return url;
+        }
+      } catch {}
+      return baseUrl;
+    },
     async jwt({ token, account, user }: any) {
       if (account && user) {
         return {
