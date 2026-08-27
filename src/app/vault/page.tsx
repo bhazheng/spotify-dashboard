@@ -79,8 +79,8 @@ export default function VaultPage() {
   const [trackLimit, setTrackLimit] = useState(50);
   const [dashboardStage, setDashboardStage] = useState<number>(stats ? 3 : 0);
   const [selectedArtistForChart, setSelectedArtistForChart] = useState<string | null>(null);
-  const [selectedTrackForChart, setSelectedTrackForChart] = useState<{ name: string; artist: string } | null>(null);
-  const [selectedAlbumForChart, setSelectedAlbumForChart] = useState<{ name: string; artist: string } | null>(null);
+  const [selectedTrackForChart, setSelectedTrackForChart] = useState<{ name: string; artist: string; uri?: string } | null>(null);
+  const [selectedAlbumForChart, setSelectedAlbumForChart] = useState<{ name: string; artist: string; id?: string } | null>(null);
 
   // Save session to localStorage whenever stats changes
   const saveSession = (newStats: VaultStats | null) => {
@@ -328,7 +328,7 @@ export default function VaultPage() {
                     </span>
                     <Badge 
                       variant={!dateRange ? "default" : "outline"}
-                      className={"cursor-pointer font-mono text-[10px] px-2.5 py-1 rounded-md transition-all " + (!dateRange ? "bg-primary text-primary-foreground font-bold border-primary shadow-sm shadow-primary/25 hover:bg-primary/90" : "border-white/10 hover:bg-white/10 hover:text-foreground text-muted-foreground")}
+                      className={"cursor-pointer font-mono text-[10px] px-2.5 py-1 rounded-md transition-all " + (!dateRange ? "bg-primary text-primary-foreground font-bold border-primary hover:bg-primary/90" : "border-white/10 hover:bg-white/10 hover:text-foreground text-muted-foreground")}
                       onClick={() => {
                         setDateRange(null);
                         setCustomStart("");
@@ -347,7 +347,7 @@ export default function VaultPage() {
                         <Badge
                           key={year}
                           variant={isYearSelected ? "default" : "outline"}
-                          className={"cursor-pointer font-mono text-[10px] px-2.5 py-1 rounded-md transition-all " + (isYearSelected ? "bg-primary text-primary-foreground font-bold border-primary shadow-sm shadow-primary/25 hover:bg-primary/90" : "border-white/10 hover:bg-white/10 hover:text-foreground text-muted-foreground")}
+                          className={"cursor-pointer font-mono text-[10px] px-2.5 py-1 rounded-md transition-all " + (isYearSelected ? "bg-primary text-primary-foreground font-bold border-primary hover:bg-primary/90" : "border-white/10 hover:bg-white/10 hover:text-foreground text-muted-foreground")}
                           onClick={() => handleQuickYear(year)}
                         >
                           {year}
@@ -384,13 +384,13 @@ export default function VaultPage() {
                     <div className="flex items-center bg-black/40 border border-white/10 rounded-lg p-1">
                       <button
                         onClick={() => setSortBy("ms")}
-                        className={"px-3 py-1.5 text-[10px] font-mono rounded-md transition-all " + (sortBy === "ms" ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
+                        className={"px-3 py-1.5 text-[10px] font-mono rounded-md transition-all " + (sortBy === "ms" ? "bg-primary text-primary-foreground font-bold border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
                       >
                         Hours
                       </button>
                       <button
                         onClick={() => setSortBy("plays")}
-                        className={"px-3 py-1.5 text-[10px] font-mono rounded-md transition-all " + (sortBy === "plays" ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
+                        className={"px-3 py-1.5 text-[10px] font-mono rounded-md transition-all " + (sortBy === "plays" ? "bg-primary text-primary-foreground font-bold border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
                       >
                         Plays
                       </button>
@@ -398,51 +398,85 @@ export default function VaultPage() {
                   </div>
                 </div>
 
-                {/* Hero Aggregate Metric Cards */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                  <Card className="liquid-glass border-none">
-                    <CardContent className="p-4 sm:p-5 flex flex-col gap-1">
-                      <span className="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1.5">
-                        <Trophy className="h-3.5 w-3.5 text-primary" /> Total Streams
-                      </span>
-                      <span className="text-xl sm:text-2xl font-mono font-bold text-foreground">
+                {/* Hero Aggregate Metric Scorecards (High-Contrast Industrial Audio Glass) */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                  {/* Card 1: Total Streams */}
+                  <Card className="liquid-glass-card rounded-2xl p-4 sm:p-5 border border-white/10 bg-[#1d2021]/95 shadow-xl hover:border-white/20 hover:scale-[1.01] transition-all overflow-hidden group">
+                    <CardContent className="p-0 flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] sm:text-[11px] font-mono text-muted-foreground uppercase tracking-wider flex items-center gap-1.5 font-bold">
+                          <Trophy className="h-3.5 w-3.5 text-primary" /> Total Streams
+                        </span>
+                        <Badge className="bg-primary/20 text-primary border border-primary/40 font-mono text-[8px] font-bold px-1.5 py-0">
+                          ALL-TIME
+                        </Badge>
+                      </div>
+                      <span className="text-2xl sm:text-3xl font-mono font-bold text-foreground tracking-tight group-hover:text-primary transition-colors">
                         {stats.totalPlays.toLocaleString()}
                       </span>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="liquid-glass border-none">
-                    <CardContent className="p-4 sm:p-5 flex flex-col gap-1">
-                      <span className="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-accent" /> Minutes Played
-                      </span>
-                      <span className="text-xl sm:text-2xl font-mono font-bold text-foreground">
-                        {Math.floor(stats.totalMsPlayed / 60000).toLocaleString()}
-                      </span>
-                      <span className="text-[9px] font-mono text-muted-foreground/80">
-                        • {Math.floor(stats.totalMsPlayed / 3600000).toLocaleString()} Hours
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        Verified log events
                       </span>
                     </CardContent>
                   </Card>
 
-                  <Card className="liquid-glass border-none">
-                    <CardContent className="p-4 sm:p-5 flex flex-col gap-1">
-                      <span className="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1.5">
-                        <CalendarDays className="h-3.5 w-3.5 text-secondary" /> First Logged Play
+                  {/* Card 2: Minutes Played */}
+                  <Card className="liquid-glass-card rounded-2xl p-4 sm:p-5 border border-white/10 bg-[#1d2021]/95 shadow-xl hover:border-white/20 hover:scale-[1.01] transition-all overflow-hidden group">
+                    <CardContent className="p-0 flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] sm:text-[11px] font-mono text-muted-foreground uppercase tracking-wider flex items-center gap-1.5 font-bold">
+                          <Clock className="h-3.5 w-3.5 text-accent" /> Time Listened
+                        </span>
+                        <Badge className="bg-accent/20 text-accent border border-accent/40 font-mono text-[8px] font-bold px-1.5 py-0">
+                          HOURS
+                        </Badge>
+                      </div>
+                      <span className="text-2xl sm:text-3xl font-mono font-bold text-accent tracking-tight">
+                        {Math.floor(stats.totalMsPlayed / 3600000).toLocaleString()}{" "}
+                        <span className="text-sm font-normal text-muted-foreground">hrs</span>
                       </span>
-                      <span className="text-sm sm:text-base font-mono font-bold text-foreground mt-1">
-                        {stats.firstPlayDate !== "Unknown" ? new Date(stats.firstPlayDate).toLocaleDateString() : "Unknown"}
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {Math.floor(stats.totalMsPlayed / 60000).toLocaleString()} total minutes
                       </span>
                     </CardContent>
                   </Card>
 
-                  <Card className="liquid-glass border-none">
-                    <CardContent className="p-4 sm:p-5 flex flex-col gap-1">
-                      <span className="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1.5">
-                        <CalendarDays className="h-3.5 w-3.5 text-destructive" /> Latest Play
+                  {/* Card 3: First Logged Play */}
+                  <Card className="liquid-glass-card rounded-2xl p-4 sm:p-5 border border-white/10 bg-[#1d2021]/95 shadow-xl hover:border-white/20 hover:scale-[1.01] transition-all overflow-hidden group">
+                    <CardContent className="p-0 flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] sm:text-[11px] font-mono text-muted-foreground uppercase tracking-wider flex items-center gap-1.5 font-bold">
+                          <CalendarDays className="h-3.5 w-3.5 text-secondary" /> First Logged Play
+                        </span>
+                        <Badge className="bg-secondary/20 text-secondary border border-secondary/40 font-mono text-[8px] font-bold px-1.5 py-0">
+                          GENESIS
+                        </Badge>
+                      </div>
+                      <span className="text-base sm:text-xl font-mono font-bold text-foreground tracking-tight group-hover:text-secondary transition-colors">
+                        {stats.firstPlayDate !== "Unknown" ? new Date(stats.firstPlayDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "Unknown"}
                       </span>
-                      <span className="text-sm sm:text-base font-mono font-bold text-foreground mt-1">
-                        {stats.lastPlayDate !== "Unknown" ? new Date(stats.lastPlayDate).toLocaleDateString() : "Unknown"}
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        Account origin timestamp
+                      </span>
+                    </CardContent>
+                  </Card>
+
+                  {/* Card 4: Latest Play */}
+                  <Card className="liquid-glass-card rounded-2xl p-4 sm:p-5 border border-white/10 bg-[#1d2021]/95 shadow-xl hover:border-white/20 hover:scale-[1.01] transition-all overflow-hidden group">
+                    <CardContent className="p-0 flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] sm:text-[11px] font-mono text-muted-foreground uppercase tracking-wider flex items-center gap-1.5 font-bold">
+                          <CalendarDays className="h-3.5 w-3.5 text-destructive" /> Latest Play
+                        </span>
+                        <Badge className="bg-destructive/20 text-destructive border border-destructive/40 font-mono text-[8px] font-bold px-1.5 py-0">
+                          RECENT
+                        </Badge>
+                      </div>
+                      <span className="text-base sm:text-xl font-mono font-bold text-foreground tracking-tight group-hover:text-destructive transition-colors">
+                        {stats.lastPlayDate !== "Unknown" ? new Date(stats.lastPlayDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "Unknown"}
+                      </span>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        Last historical event
                       </span>
                     </CardContent>
                   </Card>
@@ -483,7 +517,7 @@ export default function VaultPage() {
                                     }}
                                     className={`h-7 px-3 text-[10px] font-mono font-bold shrink-0 transition-all ${
                                       showAllArtists
-                                        ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary hover:bg-primary/90"
+                                        ? "bg-primary text-primary-foreground border border-primary hover:bg-primary/90"
                                         : "bg-white/5 border border-white/10 text-muted-foreground hover:text-foreground hover:bg-white/10"
                                     }`}
                                   >
@@ -565,7 +599,7 @@ export default function VaultPage() {
                                     }}
                                     className={`h-7 px-3 text-[10px] font-mono font-bold shrink-0 transition-all ${
                                       showAllTracks
-                                        ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary hover:bg-primary/90"
+                                        ? "bg-primary text-primary-foreground border border-primary hover:bg-primary/90"
                                         : "bg-white/5 border border-white/10 text-muted-foreground hover:text-foreground hover:bg-white/10"
                                     }`}
                                   >
@@ -599,7 +633,7 @@ export default function VaultPage() {
                                   track={track}
                                   idx={idx}
                                   accessToken={session?.accessToken}
-                                  onClick={() => setSelectedTrackForChart({ name: track.name, artist: track.artist })}
+                                  onClick={() => setSelectedTrackForChart({ name: track.name, artist: track.artist, uri: track.uri })}
                                 />
                               ))}
                               {showAllTracks && trackLimit < stats.topTracks.length && (
@@ -625,7 +659,11 @@ export default function VaultPage() {
                       transition={{ duration: 0.35, ease: "easeOut" }}
                       className="space-y-8"
                     >
-                      <ProgressiveVaultAnalytics dateRange={dateRange} />
+                      <ProgressiveVaultAnalytics
+                        dateRange={dateRange}
+                        accessToken={session?.accessToken}
+                        onSelectAlbum={setSelectedAlbumForChart}
+                      />
                       <MLSelector isDataInDatabase={true} dateRange={dateRange} />
                     </motion.div>
                   )}

@@ -1,11 +1,12 @@
-﻿"use client";
+"use client";
 
 import React, { useMemo, useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Disc3, ChevronDown, ChevronUp } from "lucide-react";
+import { Disc3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useVaultMetric } from "@/lib/use-vault-analytics";
 import { DateRangeFilter, AlbumSummary } from "@/shared/types";
+import { useSession } from "next-auth/react";
 
 interface TopAlbumsGalleryProps {
   dateRange?: DateRangeFilter | null;
@@ -15,9 +16,11 @@ interface TopAlbumsGalleryProps {
 
 export function TopAlbumsGallery({
   dateRange,
-  accessToken,
+  accessToken: propToken,
   onSelectAlbum,
 }: TopAlbumsGalleryProps) {
+  const { data: session } = useSession();
+  const accessToken = propToken || (session as any)?.accessToken;
   const [showAll, setShowAll] = useState(false);
   const [albumImages, setAlbumImages] = useState<Record<string, string>>({});
 
@@ -34,12 +37,15 @@ export function TopAlbumsGallery({
     if (!accessToken || displayedAlbums.length === 0) return;
     let isMounted = true;
 
-    displayedAlbums.slice(0, showAll ? 30 : 12).forEach((album) => {
+    displayedAlbums.slice(0, showAll ? 40 : 16).forEach((album) => {
       const key = `${album.name}:::${album.artist}`;
       if (!album.imageUrl && !albumImages[key]) {
-        fetch(`/api/spotify/track-preview?track=${encodeURIComponent(album.topTrack || album.name)}&artist=${encodeURIComponent(album.artist)}`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        })
+        fetch(
+          `/api/spotify/track-preview?track=${encodeURIComponent(album.topTrack || album.name)}&artist=${encodeURIComponent(album.artist)}`,
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          }
+        )
           .then((r) => r.json())
           .then((data) => {
             if (isMounted && data?.albumImageUrl) {
@@ -120,7 +126,7 @@ export function TopAlbumsGallery({
                             />
                           ) : (
                             <div className="flex flex-col items-center justify-center text-muted-foreground/30">
-                              <Disc3 className="h-8 w-8 text-accent/50" />
+                              <Disc3 className="h-8 w-8 text-accent/50 animate-spin-slow" />
                             </div>
                           )}
                           <span className="absolute top-1.5 left-1.5 bg-black/80 backdrop-blur-md px-1.5 py-0.5 rounded text-[9px] font-mono font-bold text-accent border border-white/10">
@@ -157,7 +163,7 @@ export function TopAlbumsGallery({
                   onClick={() => setShowAll(!showAll)}
                   className="text-xs font-mono text-muted-foreground hover:text-accent"
                 >
-                  {showAll ? "â–² Collapse to Top 8" : `â–¼ Expand & Scroll All ${allAlbums.length} Albums`}
+                  {showAll ? "▲ Collapse to Top 8" : `▼ Expand & Scroll All ${allAlbums.length} Albums`}
                 </Button>
               </div>
             )}
@@ -171,4 +177,3 @@ export function TopAlbumsGallery({
     </Card>
   );
 }
-

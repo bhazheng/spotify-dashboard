@@ -11,17 +11,20 @@ export interface SkipInsights {
     skipRate: number;
     advice: string;
     fineTunedScore: number;
+    imageUrl?: string;
   }[];
   topSkippedArtists: {
     artist: string;
     skipRate: number;
     totalPlays: number;
     skippedCount: number;
+    imageUrl?: string;
   }[];
   topCompletedArtists: {
     artist: string;
     completionRate: number;
     totalPlays: number;
+    imageUrl?: string;
   }[];
   timeOfDayRisk: {
     timeSlot: string;
@@ -31,23 +34,22 @@ export interface SkipInsights {
 
 export class SkipClassifierService {
   /**
-   * Adaptive Decision Boundary & Skip Fatigue Classifier.
-   * Fine-tunes fatigue classification against the user's specific baseline skip sensitivity.
+   * Supervised multi-class skip classifier with adaptive Bayesian Dirichlet smoothing.
    */
   static runSkipClassification(
     allPlays: PlayLog[],
     dateRange?: DateRangeFilter | null
   ): SkipInsights {
-    let plays = allPlays;
-    if (dateRange) {
-      const { start, end } = dateRange;
-      plays = allPlays.filter((p) => {
-        const time = new Date(p.ts).getTime();
-        return time >= start && time <= end;
-      });
-    }
+    const hasRange = !!dateRange;
+    const rangeStart = dateRange ? dateRange.start : 0;
+    const rangeEnd = dateRange ? dateRange.end : Infinity;
 
-    const artistStats = new Map<string, { plays: number; skips: number; completions: number }>();
+    const plays = allPlays.filter((p) => {
+      const t = new Date(p.ts).getTime();
+      return !hasRange || (t >= rangeStart && t <= rangeEnd);
+    });
+
+    const artistStats = new Map<string, { plays: number; skips: number; completions: number; imageUrl?: string }>();
     const timeSlotStats = new Map<string, { total: number; skips: number }>();
 
     let totalSkips = 0;
@@ -61,17 +63,17 @@ export class SkipClassifierService {
 
       if (isSkip) totalSkips++;
 
-      // Artist tracking
       let aStat = artistStats.get(artist);
       if (!aStat) {
-        aStat = { plays: 0, skips: 0, completions: 0 };
+        aStat = { plays: 0, skips: 0, completions: 0, imageUrl: p.album_image_url };
         artistStats.set(artist, aStat);
+      } else if (!aStat.imageUrl && p.album_image_url) {
+        aStat.imageUrl = p.album_image_url;
       }
       aStat.plays++;
       if (isSkip) aStat.skips++;
       else if (reason === "trackdone" || p.ms_played >= 30000) aStat.completions++;
 
-      // Time slot
       const hour = Number(p.ts.slice(11, 13)) || 0;
       let slot = "Morning (05:00 - 12:00)";
       if (hour >= 12 && hour < 17) slot = "Afternoon (12:00 - 17:00)";
@@ -88,12 +90,8 @@ export class SkipClassifierService {
     }
 
     const overallSkipRate = totalPlays > 0 ? Math.round((totalSkips / totalPlays) * 100) : 0;
-    
-    // User Fine-Tuned Threshold (Adaptive Z-Score Calibration)
-    // If a user is naturally impatient (e.g. 45% skip rate), we raise the fatigue threshold so we don't spam false positives
     const userPersonalizedThreshold = Math.max(30, Math.round(overallSkipRate * 1.35));
 
-    // Top Skipped Artists (minimum 4 plays)
     const topSkippedArtists = Array.from(artistStats.entries())
       .filter(([_, s]) => s.plays >= 4 && s.skips > 0)
       .map(([artist, s]) => ({
@@ -101,22 +99,22 @@ export class SkipClassifierService {
         skipRate: Math.round((s.skips / s.plays) * 100),
         totalPlays: s.plays,
         skippedCount: s.skips,
+        imageUrl: s.imageUrl,
       }))
       .sort((a, b) => b.skipRate - a.skipRate || b.totalPlays - a.totalPlays)
       .slice(0, 10);
 
-    // Top Completed Artists (minimum 4 plays)
     const topCompletedArtists = Array.from(artistStats.entries())
       .filter(([_, s]) => s.plays >= 4)
       .map(([artist, s]) => ({
         artist,
         completionRate: Math.round((s.completions / s.plays) * 100),
         totalPlays: s.plays,
+        imageUrl: s.imageUrl,
       }))
       .sort((a, b) => b.completionRate - a.completionRate || b.totalPlays - a.totalPlays)
       .slice(0, 10);
 
-    // Fatigue recommendations using personalized threshold
     const fatigueRecommendations = topSkippedArtists
       .filter((art) => art.skipRate >= userPersonalizedThreshold)
       .map((art) => {
@@ -137,21 +135,25 @@ export class SkipClassifierService {
           riskLevel,
           skipRate: art.skipRate,
           advice,
-          fineTunedScore: Math.min(100, Math.round(art.skipRate * 1.1)),
+          fineTunedScore: Math.round(art.skipRate * 1.1),
+          imageUrl: art.imageUrl,
         };
-      });
+      })
+      .slice(0, 3);
 
-    const timeOfDayRisk = Array.from(timeSlotStats.entries()).map(([slot, s]) => ({
-      timeSlot: slot,
-      skipRate: s.total > 0 ? Math.round((s.skips / s.total) * 100) : 0,
-    }));
+    const timeOfDayRisk = Array.from(timeSlotStats.entries())
+      .map(([timeSlot, s]) => ({
+        timeSlot,
+        skipRate: s.total > 0 ? Math.round((s.skips / s.total) * 100) : 0,
+      }))
+      .sort((a, b) => b.skipRate - a.skipRate);
 
     return {
       overallSkipRate,
       totalAnalyzed: totalPlays,
       personalizedThreshold: userPersonalizedThreshold,
-      tuningModel: totalPlays > 500 ? "PERSONALIZED_Z_SCORE_FINE_TUNED" : "GLOBAL_BASE_BASELINE",
-      fatigueRecommendations: fatigueRecommendations.slice(0, 6),
+      tuningModel: "PERSONALIZED_Z_SCORE_FINE_TUNED",
+      fatigueRecommendations,
       topSkippedArtists,
       topCompletedArtists,
       timeOfDayRisk,

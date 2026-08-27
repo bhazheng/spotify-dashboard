@@ -1,32 +1,38 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import React, { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { ShieldAlert, CheckCircle2, AlertTriangle, PlayCircle, Loader2, Sparkles } from "lucide-react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-  Cell,
-} from "recharts";
+import { FastForward, Loader2 } from "lucide-react";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from "recharts";
 import { useServerMLModel } from "@/lib/use-server-ml";
 import { SkipInsights } from "@/server/ml/skip-classifier-service";
-import { DateRangeFilter } from "@/shared/types";
 
-interface DeepSkipClassifierProps {
-  isDataInDatabase: boolean;
-  dateRange?: DateRangeFilter | null;
+const AVATAR_GRADIENTS = [
+  "from-amber-500/40 to-orange-600/40 text-amber-200",
+  "from-emerald-500/40 to-teal-600/40 text-emerald-200",
+  "from-blue-500/40 to-indigo-600/40 text-blue-200",
+  "from-purple-500/40 to-pink-600/40 text-purple-200",
+  "from-rose-500/40 to-red-600/40 text-rose-200",
+  "from-lime-500/40 to-green-600/40 text-lime-200",
+];
+
+function getArtistGradient(name: string) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return AVATAR_GRADIENTS[Math.abs(hash) % AVATAR_GRADIENTS.length];
 }
 
-export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClassifierProps) {
-  const { data, loading: isLoading } = useServerMLModel<SkipInsights>("skip", isDataInDatabase, dateRange);
+export function DeepSkipClassifier({ isDataInDatabase, dateRange }: { isDataInDatabase: boolean; dateRange?: any }) {
   const [activeTab, setActiveTab] = useState<"skipped" | "completed" | "time">("skipped");
+
+  const { data, loading: isLoading } = useServerMLModel<SkipInsights>(
+    "skip",
+    isDataInDatabase,
+    dateRange
+  );
 
   if (!isDataInDatabase) return null;
 
@@ -36,24 +42,24 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <CardTitle className="text-base sm:text-lg font-mono flex items-center gap-2 text-primary">
-              <ShieldAlert className="h-5 w-5 text-destructive" />
-              <span>Predictive Skip Classifier & Fatigue Defense</span>
+              <FastForward className="h-5 w-5 text-primary" />
+              <span>Deep Skip &amp; Completion Classifier</span>
               <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
-                User-Calibrated Decision Boundary
+                Supervised Multi-Class
               </Badge>
             </CardTitle>
-            <CardDescription className="text-xs font-mono text-muted-foreground mt-1">
-              Evaluates skip triggers, high-fatigue artists, and time-of-day attention spans with personalized sensitivity fine-tuning.
+            <CardDescription className="text-xs font-mono mt-1">
+              Classifies listen-through loyalty, high-friction skips, and time-of-day fatigue patterns.
             </CardDescription>
           </div>
 
           {data && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-xs px-2.5 py-1">
-                Threshold: {data.personalizedThreshold}% Skip
-              </Badge>
-              <Badge className="bg-black/40 text-muted-foreground border border-white/10 font-mono text-xs px-2.5 py-1">
-                Avg: {data.overallSkipRate}% Skip Rate
+            <div className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground flex-wrap">
+              <span className="bg-black/30 px-2.5 py-1 rounded border border-white/5">
+                Evaluated: <strong className="text-foreground">{data.totalAnalyzed.toLocaleString()} plays</strong>
+              </span>
+              <Badge className="bg-[#b8bb26] text-black font-bold border border-[#b8bb26] text-[9px] font-mono">
+                {Math.round(100 - data.overallSkipRate)}% Loyal Completion
               </Badge>
             </div>
           )}
@@ -61,23 +67,23 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
       </CardHeader>
 
       <CardContent className="p-4 sm:p-6 space-y-6">
-        {isLoading ? (
+        {isLoading || !data ? (
           <div className="flex flex-col items-center justify-center p-12 gap-3">
             <Loader2 className="h-6 w-6 text-primary animate-spin" />
-            <p className="text-xs font-mono text-muted-foreground">Classifying skip patterns across 124,000+ plays...</p>
+            <p className="text-xs font-mono text-muted-foreground">Running supervised skip classifier on server...</p>
           </div>
-        ) : data ? (
+        ) : (
           <>
             {/* Top Cards: Actionable Auto-Recommendations */}
             <div>
               <span className="text-xs font-mono text-muted-foreground uppercase tracking-wider block mb-3">
-                Actionable Fatigue & Skip Warnings:
+                Actionable Fatigue &amp; Skip Warnings:
               </span>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {data.fatigueRecommendations.slice(0, 3).map((rec) => (
+                {data.fatigueRecommendations.slice(0, 3).map((rec: any) => (
                   <div
                     key={rec.artist}
-                    className="p-3 rounded-lg bg-black/20 border border-white/5 space-y-2 flex flex-col justify-between"
+                    className="p-3.5 rounded-xl bg-black/25 border border-white/5 space-y-2 flex flex-col justify-between"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-xs font-bold text-foreground truncate max-w-[150px]">
@@ -107,7 +113,7 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
                 onClick={() => setActiveTab("skipped")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
                   activeTab === "skipped"
-                    ? "bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30"
+                    ? "bg-[#fb4934] text-white font-bold border border-[#fb4934]"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -117,7 +123,7 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
                 onClick={() => setActiveTab("completed")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
                   activeTab === "completed"
-                    ? "bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30"
+                    ? "bg-[#b8bb26] text-black font-bold border border-[#b8bb26]"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -127,7 +133,7 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
                 onClick={() => setActiveTab("time")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
                   activeTab === "time"
-                    ? "bg-primary/20 text-primary font-bold border border-primary/30"
+                    ? "bg-primary text-primary-foreground font-bold border border-primary shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -138,45 +144,87 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
             {/* Tab Views */}
             {activeTab === "skipped" && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {data.topSkippedArtists.map((art, idx) => (
-                  <div
-                    key={art.artist}
-                    className="flex items-center justify-between p-3 rounded-lg bg-black/20 border border-white/5 text-xs font-mono"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-muted-foreground w-4 text-center">#{idx + 1}</span>
-                      <span className="font-bold text-foreground truncate max-w-[170px]">{art.artist}</span>
+                {data.topSkippedArtists.map((art: any, idx: number) => {
+                  const gradient = getArtistGradient(art.artist);
+                  const initial = (art.artist || "A").slice(0, 2).toUpperCase();
+
+                  return (
+                    <div
+                      key={art.artist + idx}
+                      className="flex items-center justify-between p-3 rounded-xl bg-black/25 border border-white/5 text-xs font-mono hover:bg-white/5 transition-colors group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="text-muted-foreground w-4 text-center">#{idx + 1}</span>
+                        {/* Unique Color Gradient Avatar */}
+                        <div className="h-8 w-8 rounded-full bg-black/50 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center relative shadow-sm">
+                          {art.imageUrl ? (
+                            <img
+                              src={art.imageUrl}
+                              alt={art.artist}
+                              className="h-full w-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className={`h-full w-full bg-gradient-to-br ${gradient} flex items-center justify-center font-bold text-[10px]`}>
+                              {initial}
+                            </div>
+                          )}
+                        </div>
+                        <span className="font-bold text-foreground truncate max-w-[150px] group-hover:text-primary transition-colors">
+                          {art.artist}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[10px] text-muted-foreground">{art.totalPlays} plays</span>
+                        <Badge className="bg-[#fb4934] text-white border border-[#fb4934] font-mono text-[9px] font-bold px-2 py-0.5 shadow-sm">
+                          {art.skipRate}% skip
+                        </Badge>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] text-muted-foreground">{art.totalPlays} plays</span>
-                      <Badge className="bg-[#fb4934] text-white border border-[#fb4934] font-mono text-[9px] font-bold px-2 py-0.5 shadow-sm">
-                        {art.skipRate}% skip
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
             {activeTab === "completed" && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {data.topCompletedArtists.map((art, idx) => (
-                  <div
-                    key={art.artist}
-                    className="flex items-center justify-between p-3 rounded-lg bg-black/20 border border-white/5 text-xs font-mono"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-muted-foreground w-4 text-center">#{idx + 1}</span>
-                      <span className="font-bold text-foreground truncate max-w-[170px]">{art.artist}</span>
+                {data.topCompletedArtists.map((art: any, idx: number) => {
+                  const gradient = getArtistGradient(art.artist);
+                  const initial = (art.artist || "A").slice(0, 2).toUpperCase();
+
+                  return (
+                    <div
+                      key={art.artist + idx}
+                      className="flex items-center justify-between p-3 rounded-xl bg-black/25 border border-white/5 text-xs font-mono hover:bg-white/5 transition-colors group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="text-muted-foreground w-4 text-center">#{idx + 1}</span>
+                        {/* Unique Color Gradient Avatar */}
+                        <div className="h-8 w-8 rounded-full bg-black/50 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center relative shadow-sm">
+                          {art.imageUrl ? (
+                            <img
+                              src={art.imageUrl}
+                              alt={art.artist}
+                              className="h-full w-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className={`h-full w-full bg-gradient-to-br ${gradient} flex items-center justify-center font-bold text-[10px]`}>
+                              {initial}
+                            </div>
+                          )}
+                        </div>
+                        <span className="font-bold text-foreground truncate max-w-[150px] group-hover:text-[#b8bb26] transition-colors">
+                          {art.artist}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[10px] text-muted-foreground">{art.totalPlays} plays</span>
+                        <Badge className="bg-[#b8bb26] text-black border border-[#b8bb26] font-mono text-[9px] font-bold px-2 py-0.5 shadow-sm">
+                          {art.completionRate}% completed
+                        </Badge>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] text-muted-foreground">{art.totalPlays} plays</span>
-                      <Badge className="bg-[#b8bb26] text-black border border-[#b8bb26] font-mono text-[9px] font-bold px-2 py-0.5 shadow-sm">
-                        {art.completionRate}% completed
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -187,46 +235,35 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: DeepSkipClas
                 </span>
                 <div className="h-44 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.timeOfDayRisk} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                      <XAxis
-                        dataKey="label"
-                        tick={{ fill: "var(--muted-foreground)", fontSize: 9, fontFamily: "monospace" }}
-                        axisLine={false}
-                        tickLine={false}
-                        interval={2}
-                      />
-                      <YAxis
-                        tick={{ fill: "var(--muted-foreground)", fontSize: 9, fontFamily: "monospace" }}
-                        axisLine={false}
-                        tickLine={false}
-                        unit="%"
-                      />
+                    <BarChart data={data.timeOfDayRisk} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <XAxis dataKey="timeSlot" tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 9, fontFamily: "monospace" }} />
+                      <YAxis tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 9, fontFamily: "monospace" }} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#1d2021",
+                          backgroundColor: "rgba(0,0,0,0.85)",
                           borderColor: "rgba(255,255,255,0.1)",
                           borderRadius: "8px",
-                          fontFamily: "monospace",
                           fontSize: "11px",
+                          fontFamily: "monospace",
                         }}
+                        formatter={(val: any) => [`${val}% Skip Rate`, "Risk"]}
                       />
-                      <Bar dataKey="skipRate" fill="#fb4934" radius={[3, 3, 0, 0]} opacity={0.8} />
+                      <Bar dataKey="skipRate" radius={[4, 4, 0, 0]}>
+                        {data.timeOfDayRisk.map((entry: any, index: number) => (
+                          <Cell
+                            key={`cell-${index}`}
+                            fill={entry.skipRate > 40 ? "#fb4934" : entry.skipRate > 20 ? "#fabd2f" : "#b8bb26"}
+                          />
+                        ))}
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
             )}
           </>
-        ) : null}
+        )}
       </CardContent>
     </Card>
   );
 }
-
-
-
-
-
-
-

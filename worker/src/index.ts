@@ -142,7 +142,7 @@ export default {
         );
       }
 
-      // 3.5. D1: Raw Play History (GET /api/vault/plays) - Chunked Paged Batches with Offset
+      // 3.5. D1: Raw Play History (GET /api/vault/plays)
       if (url.pathname === "/api/vault/plays" && request.method === "GET") {
         const start = parseInt(url.searchParams.get("start") || "0", 10);
         const end = parseInt(url.searchParams.get("end") || String(Date.now()), 10);
@@ -171,7 +171,152 @@ export default {
         return Response.json(res.results || [], { headers: CORS_HEADERS });
       }
 
-      // 4. D1: Master Catalog Tracks (GET & PUT /api/vault/tracks)
+      // 4. D1: User-Scoped Track Deep Dive (GET /api/vault/track - ID Point Lookup)
+      if (url.pathname === "/api/vault/track" && request.method === "GET") {
+        const id = url.searchParams.get("id") || url.searchParams.get("uri");
+        const trackName = url.searchParams.get("trackName") || "";
+        const artistName = url.searchParams.get("artistName") || "";
+        const canonicalTrackId = id || `local:${artistName.toLowerCase()}:${trackName.toLowerCase()}`;
+
+        const [trackInfoRes, timelineRes, totalsRes] = await env.DB.batch([
+          env.DB.prepare(`
+            SELECT id as spotifyUri, name, artist, album_name as albumName, album_image_url as albumImageUrl, audio_preview_url as audioPreviewUrl
+            FROM tracks
+            WHERE id = ? OR (LOWER(name) = LOWER(?) AND LOWER(artist) = LOWER(?))
+            LIMIT 1
+          `).bind(canonicalTrackId, trackName, artistName),
+          env.DB.prepare(`
+            SELECT 
+              strftime('%Y-%m', datetime(p.timestamp / 1000, 'unixepoch')) as ym,
+              COUNT(p.id) as plays,
+              SUM(p.ms_played) as ms
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ? AND (p.track_uri = ? OR (LOWER(t.name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
+            GROUP BY ym
+            ORDER BY ym ASC
+          `).bind(userId, canonicalTrackId, trackName, artistName),
+          env.DB.prepare(`
+            SELECT 
+              COUNT(p.id) as totalPlays,
+              SUM(p.ms_played) as totalMs,
+              MIN(p.timestamp) as firstPlayed,
+              MAX(p.timestamp) as lastPlayed,
+              SUM(CASE WHEN LOWER(p.reason_end) = 'fwdbtn' OR (p.ms_played < 30000 AND LOWER(p.reason_end) != 'trackdone') THEN 1 ELSE 0 END) as skips,
+              SUM(CASE WHEN LOWER(p.reason_end) = 'trackdone' OR p.ms_played >= 30000 THEN 1 ELSE 0 END) as completions
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ? AND (p.track_uri = ? OR (LOWER(t.name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
+          `).bind(userId, canonicalTrackId, trackName, artistName),
+        ]);
+
+        const trackInfo: any = trackInfoRes.results?.[0] || { name: trackName, artist: artistName };
+        const totals: any = totalsRes.results?.[0] || {};
+        const totalP = totals.totalPlays || 0;
+        const skipP = totals.skips || 0;
+        const compP = totals.completions || 0;
+
+        return Response.json(
+          {
+            name: trackInfo.name || trackName,
+            artist: trackInfo.artist || artistName,
+            albumName: trackInfo.albumName || "Unknown Album",
+            albumImageUrl: trackInfo.albumImageUrl,
+            audioPreviewUrl: trackInfo.audioPreviewUrl,
+            spotifyUri: trackInfo.spotifyUri || canonicalTrackId,
+            totalPlays: totalP,
+            totalMs: totals.totalMs || 0,
+            firstPlayed: totals.firstPlayed ? new Date(totals.firstPlayed).toISOString().slice(0, 10) : "Unknown",
+            lastPlayed: totals.lastPlayed ? new Date(totals.lastPlayed).toISOString().slice(0, 10) : "Unknown",
+            skips: skipP,
+            completions: compP,
+            skipRate: totalP > 0 ? Math.round((skipP / totalP) * 100) : 0,
+            completionRate: totalP > 0 ? Math.round((compP / totalP) * 100) : 0,
+            progressionTimeline: (timelineRes.results || []).map((row: any) => ({
+              month: row.ym,
+              plays: row.plays,
+              hours: Number((row.ms / 3600000).toFixed(1)),
+            })),
+          },
+          { headers: CORS_HEADERS }
+        );
+      }
+
+      // 5. D1: User-Scoped Album Deep Dive (GET /api/vault/album - ID Point Lookup)
+      if (url.pathname === "/api/vault/album" && request.method === "GET") {
+        const id = url.searchParams.get("id");
+        const albumName = url.searchParams.get("albumName") || "";
+        const artistName = url.searchParams.get("artistName") || "";
+        const canonicalAlbumId = id || `${albumName}:::${artistName}`;
+
+        const [albumInfoRes, tracklistRes, timelineRes, totalsRes] = await env.DB.batch([
+          env.DB.prepare(`
+            SELECT id, name, artist, image_url as imageUrl, release_date as releaseDate
+            FROM albums
+            WHERE id = ? OR (LOWER(name) = LOWER(?) AND LOWER(artist) = LOWER(?))
+            LIMIT 1
+          `).bind(canonicalAlbumId, albumName, artistName),
+          env.DB.prepare(`
+            SELECT 
+              t.name,
+              t.id as spotifyUri,
+              COUNT(p.id) as plays,
+              SUM(p.ms_played) as ms
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ? AND (t.album_name = ? OR (LOWER(t.album_name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
+            GROUP BY t.id
+            ORDER BY plays DESC
+          `).bind(userId, albumName || canonicalAlbumId.split(":::")[0], albumName, artistName),
+          env.DB.prepare(`
+            SELECT 
+              strftime('%Y-%m', datetime(p.timestamp / 1000, 'unixepoch')) as ym,
+              COUNT(p.id) as plays,
+              SUM(p.ms_played) as ms
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ? AND (t.album_name = ? OR (LOWER(t.album_name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
+            GROUP BY ym
+            ORDER BY ym ASC
+          `).bind(userId, albumName || canonicalAlbumId.split(":::")[0], albumName, artistName),
+          env.DB.prepare(`
+            SELECT 
+              COUNT(p.id) as totalPlays,
+              SUM(p.ms_played) as totalMs,
+              MIN(p.timestamp) as firstPlayed,
+              MAX(p.timestamp) as lastPlayed
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ? AND (t.album_name = ? OR (LOWER(t.album_name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
+          `).bind(userId, albumName || canonicalAlbumId.split(":::")[0], albumName, artistName),
+        ]);
+
+        const albumInfo: any = albumInfoRes.results?.[0] || { name: albumName || canonicalAlbumId.split(":::")[0], artist: artistName };
+        const totals: any = totalsRes.results?.[0] || {};
+
+        return Response.json(
+          {
+            id: canonicalAlbumId,
+            name: albumInfo.name || albumName,
+            artist: albumInfo.artist || artistName,
+            imageUrl: albumInfo.imageUrl,
+            releaseDate: albumInfo.releaseDate || "Unknown",
+            totalPlays: totals.totalPlays || 0,
+            totalMs: totals.totalMs || 0,
+            firstPlayed: totals.firstPlayed ? new Date(totals.firstPlayed).toISOString().slice(0, 10) : "Unknown",
+            lastPlayed: totals.lastPlayed ? new Date(totals.lastPlayed).toISOString().slice(0, 10) : "Unknown",
+            tracklist: tracklistRes.results || [],
+            monthlyProgression: (timelineRes.results || []).map((row: any) => ({
+              month: row.ym,
+              plays: row.plays,
+              hours: Number((row.ms / 3600000).toFixed(1)),
+            })),
+          },
+          { headers: CORS_HEADERS }
+        );
+      }
+
+      // 6. D1: Master Catalog Tracks (GET & PUT /api/vault/tracks)
       if (url.pathname === "/api/vault/tracks" && request.method === "GET") {
         const query = url.searchParams.get("q") || "";
         const limit = parseInt(url.searchParams.get("limit") || "50", 10);
@@ -206,14 +351,14 @@ export default {
         return Response.json({ success: true, id }, { headers: CORS_HEADERS });
       }
 
-      // 5. D1: Master Catalog Artists (GET /api/vault/artists)
+      // 7. D1: Master Catalog Artists (GET /api/vault/artists)
       if (url.pathname === "/api/vault/artists" && request.method === "GET") {
         const limit = parseInt(url.searchParams.get("limit") || "50", 10);
         const res = await env.DB.prepare(`SELECT * FROM artists ORDER BY total_plays DESC LIMIT ?`).bind(limit).all();
         return Response.json(res.results || [], { headers: CORS_HEADERS });
       }
 
-      // 6. D1: Master Catalog Albums (GET, POST, PUT /api/vault/albums)
+      // 8. D1: Master Catalog Albums (GET, POST, PUT /api/vault/albums)
       if (url.pathname === "/api/vault/albums" && request.method === "GET") {
         const query = url.searchParams.get("q") || "";
         const limit = parseInt(url.searchParams.get("limit") || "50", 10);
@@ -258,11 +403,23 @@ export default {
         return Response.json({ success: true, id }, { headers: CORS_HEADERS });
       }
 
-      // 7. D1: User-Scoped Artist Deep Dive
-      if (url.pathname.startsWith("/api/vault/artist/") && request.method === "GET") {
-        const artistName = decodeURIComponent(url.pathname.split("/").pop() || "");
+      // 9. D1: User-Scoped Artist Deep Dive (GET /api/vault/artist)
+      if ((url.pathname === "/api/vault/artist" || url.pathname.startsWith("/api/vault/artist/")) && request.method === "GET") {
+        const queryArtist = url.searchParams.get("artistName") || url.searchParams.get("name");
+        const pathArtist = url.pathname.startsWith("/api/vault/artist/") ? decodeURIComponent(url.pathname.replace("/api/vault/artist/", "")) : "";
+        const artistName = (queryArtist || pathArtist || "").trim();
+
+        if (!artistName) {
+          return Response.json({ error: "Missing artist name" }, { status: 400, headers: CORS_HEADERS });
+        }
         
-        const [tracksRes, timelineRes] = await env.DB.batch([
+        const [artistInfoRes, tracksRes, albumsRes, timelineRes, totalsRes] = await env.DB.batch([
+          env.DB.prepare(`
+            SELECT name, genres, image_url as imageUrl, spotify_uri as spotifyUri
+            FROM artists
+            WHERE LOWER(name) = LOWER(?)
+            LIMIT 1
+          `).bind(artistName),
           env.DB.prepare(`
             SELECT 
               t.name,
@@ -273,10 +430,22 @@ export default {
               SUM(p.ms_played) as ms
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?) AND p.ms_played >= 10000
+            WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?)
             GROUP BY t.id
             ORDER BY plays DESC
             LIMIT 20
+          `).bind(userId, artistName),
+          env.DB.prepare(`
+            SELECT 
+              t.album_name as name,
+              COUNT(p.id) as plays,
+              SUM(p.ms_played) as ms
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?) AND t.album_name IS NOT NULL
+            GROUP BY t.album_name
+            ORDER BY plays DESC
+            LIMIT 15
           `).bind(userId, artistName),
           env.DB.prepare(`
             SELECT 
@@ -285,22 +454,40 @@ export default {
               SUM(p.ms_played) as ms
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?) AND p.ms_played >= 10000
+            WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?)
             GROUP BY ym
             ORDER BY ym ASC
           `).bind(userId, artistName),
+          env.DB.prepare(`
+            SELECT 
+              COUNT(p.id) as totalPlays,
+              SUM(p.ms_played) as totalMs
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?)
+          `).bind(userId, artistName),
         ]);
+
+        const artistInfo: any = artistInfoRes.results?.[0] || { name: artistName };
+        const totals: any = totalsRes.results?.[0] || {};
 
         return Response.json(
           {
+            name: artistInfo.name || artistName,
+            imageUrl: artistInfo.imageUrl,
+            genres: artistInfo.genres ? (typeof artistInfo.genres === "string" ? artistInfo.genres.split(",") : artistInfo.genres) : [],
+            spotifyUri: artistInfo.spotifyUri,
+            totalPlays: totals.totalPlays || 0,
+            totalMs: totals.totalMs || 0,
             topTracks: tracksRes.results || [],
+            topAlbums: albumsRes.results || [],
             timeline: timelineRes.results || [],
           },
           { headers: CORS_HEADERS }
         );
       }
 
-      // 8. D1: Server-Side Preprocessing, Sanitization, and De-duplicated Batch Ingestion
+      // 10. D1: Server-Side Preprocessing, Sanitization, and De-duplicated Batch Ingestion
       if (url.pathname === "/api/vault/batch-ingest" && request.method === "POST") {
         const body = (await request.json()) as any;
         const rawRecords = Array.isArray(body) ? body : body.records;
@@ -336,7 +523,10 @@ export default {
           if (isNaN(timestamp)) continue;
 
           let trackId = item.spotify_track_uri || item.spotifyTrackUri || "";
-          if (!trackId || typeof trackId !== "string" || !trackId.startsWith("spotify:track:")) {
+          let spotifyId: string | null = null;
+          if (trackId && typeof trackId === "string" && trackId.startsWith("spotify:track:")) {
+            spotifyId = trackId.replace("spotify:track:", "");
+          } else {
             trackId = `local:${artistName.toLowerCase()}:${trackName.toLowerCase()}`;
           }
 
@@ -349,15 +539,15 @@ export default {
 
           const albumKey = `${albumName}:::${artistName}`;
           let al = albumMap.get(albumKey);
-          if (!al) { al = { name: albumName, artist, plays: 0, ms: 0 }; albumMap.set(albumKey, al); }
+          if (!al) { al = { name: albumName, artist: artistName, plays: 0, ms: 0 }; albumMap.set(albumKey, al); }
           al.plays++; al.ms += msPlayed;
 
-          // 1. Global Shared Catalog: Tracks (De-duplicated with INSERT OR IGNORE)
+          // 1. Global Shared Catalog: Tracks (De-duplicated with INSERT OR IGNORE, populated with 22-char ID, spotify_id, and spotify_uri)
           trackStatements.push(
             env.DB.prepare(`
-              INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
-              VALUES (?, ?, ?, ?)
-            `).bind(trackId, trackName, artistName, albumName)
+              INSERT OR IGNORE INTO tracks (id, spotify_id, spotify_uri, name, artist, album_name)
+              VALUES (?, ?, ?, ?, ?, ?)
+            `).bind(trackId, spotifyId, spotifyId ? `spotify:track:${spotifyId}` : null, trackName, artistName, albumName)
           );
 
           // 2. User-Scoped Isolated: Plays (De-duplicated with INSERT OR IGNORE via idx_plays_unique_event)
@@ -403,25 +593,25 @@ export default {
           );
         });
 
-        const batchLimit = 50;
-        const tasks: Promise<any>[] = [];
-
-        const queueBatches = (statements: any[]) => {
+        // Execute batches in strict relational dependency order:
+        // 1. Artists (Parents) -> 2. Albums (Children of Artists) -> 3. Tracks (Children of Albums/Artists) -> 4. Plays (Children of Tracks)
+        const queueBatches = async (statements: any[]) => {
+          const batchTasks: Promise<any>[] = [];
           for (let i = 0; i < statements.length; i += batchLimit) {
             const sub = statements.slice(i, i + batchLimit);
             if (sub.length > 0) {
-              tasks.push(env.DB.batch(sub));
+              batchTasks.push(env.DB.batch(sub));
             }
+          }
+          if (batchTasks.length > 0) {
+            await Promise.all(batchTasks);
           }
         };
 
-        queueBatches(trackStatements);
-        queueBatches(artistStatements);
-        queueBatches(albumStatements);
-        queueBatches(playStatements);
-
-        // Execute all batches concurrently in Miniflare
-        await Promise.all(tasks);
+        await queueBatches(artistStatements);
+        await queueBatches(albumStatements);
+        await queueBatches(trackStatements);
+        await queueBatches(playStatements);
 
         // Cloudflare D1 Best Practice: Optimize query planner stats after bulk insert
         try {

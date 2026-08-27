@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -75,14 +75,14 @@ export function Navbar({ user }: NavbarProps) {
         <nav className="hidden lg:flex items-center gap-1 p-1 bg-white/5 border border-white/10 rounded-xl">
           <Link
             href="/"
-            className={"px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 " + (isLiveActive ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
+            className={"px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 " + (isLiveActive ? "bg-primary text-primary-foreground font-bold border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
           >
             <Radio className="h-3.5 w-3.5" />
             Live API Dashboard
           </Link>
           <Link
             href="/vault"
-            className={"px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 " + (isVaultActive ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
+            className={"px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 " + (isVaultActive ? "bg-primary text-primary-foreground font-bold border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
           >
             <Database className="h-3.5 w-3.5" />
             Offline Data Vault
@@ -98,7 +98,7 @@ export function Navbar({ user }: NavbarProps) {
                   <span className="text-xs sm:text-sm font-bold font-mono text-foreground truncate max-w-[130px] md:max-w-[180px]">
                     {displayName}
                   </span>
-                  <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-[8px] px-1.5 py-0 shrink-0">
+                  <Badge className="bg-primary text-primary-foreground font-bold border border-primary font-mono text-[8px] px-1.5 py-0 shrink-0">
                     LIVE
                   </Badge>
                 </div>
@@ -201,7 +201,7 @@ export function Navbar({ user }: NavbarProps) {
                   </div>
                 </div>
 
-                <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-[8px] px-1.5 py-0 shrink-0">
+                <Badge className="bg-primary text-primary-foreground font-bold border-primary font-mono text-[8px] px-1.5 py-0 shrink-0">
                   LIVE
                 </Badge>
               </div>
@@ -212,7 +212,7 @@ export function Navbar({ user }: NavbarProps) {
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className={"p-2.5 rounded-lg text-xs font-mono transition-all flex items-center justify-center gap-1.5 " + (isLiveActive ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "bg-white/5 text-muted-foreground hover:text-foreground")}
+                className={"p-2.5 rounded-lg text-xs font-mono transition-all flex items-center justify-center gap-1.5 " + (isLiveActive ? "bg-primary text-primary-foreground font-bold border border-primary" : "bg-white/5 text-muted-foreground hover:text-foreground")}
               >
                 <Radio className="h-3.5 w-3.5" />
                 Live Dashboard
@@ -220,7 +220,7 @@ export function Navbar({ user }: NavbarProps) {
               <Link
                 href="/vault"
                 onClick={() => setMobileMenuOpen(false)}
-                className={"p-2.5 rounded-lg text-xs font-mono transition-all flex items-center justify-center gap-1.5 " + (isVaultActive ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" : "bg-white/5 text-muted-foreground hover:text-foreground")}
+                className={"p-2.5 rounded-lg text-xs font-mono transition-all flex items-center justify-center gap-1.5 " + (isVaultActive ? "bg-primary text-primary-foreground font-bold border border-primary" : "bg-white/5 text-muted-foreground hover:text-foreground")}
               >
                 <Database className="h-3.5 w-3.5" />
                 Offline Vault

@@ -35,6 +35,32 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
           const result = await res.json();
           if (isMounted) {
             setData(result);
+            setIsLoading(false);
+          }
+
+          // Background Auto-Enrichment for missing artist photo, followers, or genres from Spotify API
+          const accessToken = (session as any)?.accessToken;
+          if (accessToken && (!result.imageUrl || !result.followers || !result.genres?.length) && isMounted) {
+            fetch(`/api/spotify/artist-image?artist=${encodeURIComponent(artistName)}`, {
+              headers: { Authorization: `Bearer ${accessToken}` },
+            })
+              .then((r) => r.json())
+              .then((apiData) => {
+                if (isMounted && apiData && !apiData.error) {
+                  setData((prev: any) =>
+                    prev
+                      ? {
+                          ...prev,
+                          imageUrl: prev.imageUrl || apiData.imageUrl,
+                          genres: (prev.genres && prev.genres.length > 0) ? prev.genres : apiData.genres,
+                          followers: prev.followers || apiData.followers,
+                          spotifyUri: prev.spotifyUri || apiData.spotifyUri,
+                        }
+                      : prev
+                  );
+                }
+              })
+              .catch(() => {});
           }
         }
       } catch (err) {
@@ -115,7 +141,7 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                   {data?.genres?.slice(0, 3).map((genre: string) => (
                     <Badge
                       key={genre}
-                      className="text-[9px] font-mono capitalize bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary px-2 py-0.5"
+                      className="text-[9px] font-mono capitalize bg-primary text-primary-foreground font-bold border-primary px-2 py-0.5"
                     >
                       {genre}
                     </Badge>
@@ -145,7 +171,7 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                   <Trophy className="h-3 w-3 text-primary" /> Total Plays
                 </span>
                 <p className="text-lg font-mono font-bold text-foreground">
-                  {data?.totalPlays.toLocaleString() || 0} plays
+                  {data?.totalPlays?.toLocaleString() || 0} plays
                 </p>
               </div>
 
@@ -163,7 +189,7 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                   <Disc3 className="h-3 w-3 text-secondary" /> Unique Tracks
                 </span>
                 <p className="text-lg font-mono font-bold text-foreground">
-                  {data?.topTracks.length || 0} tracks
+                  {data?.topTracks?.length || 0} tracks
                 </p>
               </div>
             </div>
@@ -183,12 +209,12 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                 </h4>
 
                 <div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto custom-scrollbar pr-1">
-                  {!isLoading && data?.topTracks.length === 0 && (
+                  {!isLoading && (!data?.topTracks || data.topTracks.length === 0) && (
                     <p className="text-xs font-mono text-muted-foreground py-4 text-center">
                       No tracks found in this time range.
                     </p>
                   )}
-                  {data?.topTracks.map((track: any, idx: number) => (
+                  {data?.topTracks?.map((track: any, idx: number) => (
                     <div
                       key={track.name + idx}
                       className="p-2.5 rounded-lg bg-black/20 border border-white/5 flex items-center justify-between hover:bg-white/5 transition-colors gap-3"
@@ -207,7 +233,7 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                         </div>
                       </div>
                       <span className="font-mono text-xs font-bold text-primary shrink-0">
-                        {track.plays.toLocaleString()} plays
+                        {track.plays?.toLocaleString() || 0} plays
                       </span>
                     </div>
                   ))}
@@ -222,12 +248,12 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                 </h4>
 
                 <div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto custom-scrollbar pr-1">
-                  {!isLoading && data?.topAlbums.length === 0 && (
+                  {!isLoading && (!data?.topAlbums || data.topAlbums.length === 0) && (
                     <p className="text-xs font-mono text-muted-foreground py-4 text-center">
                       No albums found in this time range.
                     </p>
                   )}
-                  {data?.topAlbums.map((album: any, idx: number) => (
+                  {data?.topAlbums?.map((album: any, idx: number) => (
                     <div
                       key={album.name + idx}
                       className="p-2.5 rounded-lg bg-black/20 border border-white/5 flex items-center justify-between hover:bg-white/5 transition-colors gap-3"
@@ -246,7 +272,7 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                         </div>
                       </div>
                       <span className="font-mono text-xs font-bold text-accent shrink-0">
-                        {album.plays.toLocaleString()} plays
+                        {album.plays?.toLocaleString() || 0} plays
                       </span>
                     </div>
                   ))}

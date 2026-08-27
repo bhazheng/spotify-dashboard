@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,9 +29,7 @@ export function UserProfileCard({ user }: UserProfileCardProps) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
     >
-      <Card className="liquid-glass-card rounded-2xl border border-white/10 overflow-hidden relative">
-        <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-primary via-secondary to-accent opacity-70" />
-        
+      <Card className="liquid-glass-card rounded-2xl border border-white/10 overflow-hidden">
         <CardContent className="p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4 sm:gap-6 w-full md:w-auto">
             {/* Avatar Section */}

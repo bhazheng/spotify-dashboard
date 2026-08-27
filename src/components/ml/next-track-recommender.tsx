@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Compass, Sparkles, Loader2, ArrowRight } from "lucide-react";
+import { Compass, Sparkles, Loader2, ArrowRight, Disc3 } from "lucide-react";
 import { useServerMLModel } from "@/lib/use-server-ml";
 import { MarkovModelSummary, MarkovRecommendation } from "@/server/ml/markov-service";
 
@@ -11,6 +11,23 @@ interface MarkovData {
   summary: MarkovModelSummary;
   recommendation?: MarkovRecommendation;
   topTrackList: string[];
+}
+
+const ART_GRADIENTS = [
+  "from-amber-500/30 to-orange-600/30 text-amber-300",
+  "from-emerald-500/30 to-teal-600/30 text-emerald-300",
+  "from-blue-500/30 to-indigo-600/30 text-blue-300",
+  "from-purple-500/30 to-pink-600/30 text-purple-300",
+  "from-rose-500/30 to-red-600/30 text-rose-300",
+  "from-lime-500/30 to-green-600/30 text-lime-300",
+];
+
+function getGradient(name: string) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return ART_GRADIENTS[Math.abs(hash) % ART_GRADIENTS.length];
 }
 
 export function NextTrackRecommender({ isDataInDatabase, dateRange }: { isDataInDatabase: boolean; dateRange?: any }) {
@@ -102,9 +119,19 @@ export function NextTrackRecommender({ isDataInDatabase, dateRange }: { isDataIn
             {/* Current Seed & Predictions View */}
             <div className="bg-black/20 border border-white/5 rounded-xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-white/5 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="h-8 w-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-mono font-bold text-xs">
-                    SEED
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-lg bg-black/40 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center relative shadow-sm">
+                    {recommendation?.seedAlbumImageUrl ? (
+                      <img
+                        src={recommendation.seedAlbumImageUrl}
+                        alt="Seed"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-full w-full bg-gradient-to-br from-primary/30 to-amber-600/30 flex items-center justify-center text-primary">
+                        <Disc3 className="h-5 w-5" />
+                      </div>
+                    )}
                   </div>
                   <div>
                     <span className="text-[10px] font-mono text-muted-foreground uppercase">Current Seed Track</span>
@@ -125,35 +152,56 @@ export function NextTrackRecommender({ isDataInDatabase, dateRange }: { isDataIn
                 </p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {recommendation.predictions.map((pred: any, idx: number) => (
-                    <div
-                      key={pred.track + idx}
-                      onClick={() => handleSelectTrack(`${pred.track}:::${pred.artist}`)}
-                      className="group bg-white/5 hover:bg-primary/10 border border-white/5 hover:border-primary/30 rounded-lg p-3 cursor-pointer transition-all flex flex-col justify-between gap-3"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-1">
-                          <h4 className="font-mono text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
-                            {pred.track}
-                          </h4>
-                          <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary font-mono text-[8px] px-1.5 py-0.5">
-                            {pred.probability}%
-                          </Badge>
-                        </div>
-                        <p className="font-mono text-[10px] text-muted-foreground truncate mt-0.5">{pred.artist}</p>
-                      </div>
+                  {recommendation.predictions.map((pred: any, idx: number) => {
+                    const gradient = getGradient(pred.track + pred.artist);
 
-                      <div className="flex items-center justify-between text-[9px] font-mono text-muted-foreground border-t border-white/5 pt-2">
-                        <span>
-                          Count: <strong className="text-foreground">{pred.count}x</strong>
-                        </span>
-                        <div className="flex items-center gap-1 text-primary group-hover:translate-x-0.5 transition-transform">
-                          <span>Transition</span>
-                          <ArrowRight className="h-2.5 w-2.5" />
+                    return (
+                      <div
+                        key={pred.track + idx}
+                        onClick={() => handleSelectTrack(`${pred.track}:::${pred.artist}`)}
+                        className="group bg-white/5 hover:bg-primary/10 border border-white/5 hover:border-primary/30 rounded-xl p-3 cursor-pointer transition-all flex flex-col justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          {/* Dynamic Track Cover or Color Vinyl Gradient */}
+                          <div className="h-10 w-10 rounded-lg bg-black/40 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center relative shadow-sm">
+                            {pred.albumImageUrl ? (
+                              <img
+                                src={pred.albumImageUrl}
+                                alt={pred.track}
+                                className="h-full w-full object-cover group-hover:scale-105 transition-transform"
+                              />
+                            ) : (
+                              <div className={`h-full w-full bg-gradient-to-br ${gradient} flex items-center justify-center`}>
+                                <Disc3 className="h-5 w-5 opacity-75" />
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-1">
+                              <h4 className="font-mono text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
+                                {pred.track}
+                              </h4>
+                              <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary font-mono text-[8px] px-1.5 py-0.5 shrink-0">
+                                {pred.probability}%
+                              </Badge>
+                            </div>
+                            <p className="font-mono text-[10px] text-muted-foreground truncate mt-0.5">{pred.artist}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[9px] font-mono text-muted-foreground border-t border-white/5 pt-2">
+                          <span>
+                            Sequence: <strong className="text-foreground">{pred.count}x</strong>
+                          </span>
+                          <div className="flex items-center gap-1 text-primary group-hover:translate-x-0.5 transition-transform">
+                            <span>Transition</span>
+                            <ArrowRight className="h-2.5 w-2.5" />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

@@ -122,12 +122,12 @@ export async function POST(req: NextRequest) {
       const artistStatements: any[] = [];
       const albumStatements: any[] = [];
 
-      tracksMap.forEach((track) => {
+      tracksMap.forEach((track: any) => {
         trackStatements.push(
           d1Database.prepare(`
-            INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
-            VALUES (?, ?, ?, ?)
-          `).bind(track.id, track.name, track.artist, track.albumName)
+            INSERT OR IGNORE INTO tracks (id, spotify_id, spotify_uri, name, artist, album_name)
+            VALUES (?, ?, ?, ?, ?, ?)
+          `).bind(track.id, track.spotify_id || null, track.spotify_uri || null, track.name, track.artist, track.albumName)
         );
       });
 
@@ -165,24 +165,24 @@ export async function POST(req: NextRequest) {
       });
 
       const batchLimit = 50;
-      const tasks: (() => Promise<any>)[] = [];
-
-      const queueBatches = (statements: any[]) => {
+      const queueBatches = async (statements: any[]) => {
+        const batchTasks: (() => Promise<any>)[] = [];
         for (let i = 0; i < statements.length; i += batchLimit) {
           const sub = statements.slice(i, i + batchLimit);
           if (sub.length > 0) {
-            tasks.push(() => d1Database.batch(sub));
+            batchTasks.push(() => d1Database.batch(sub));
           }
+        }
+        if (batchTasks.length > 0) {
+          await executeConcurrentBatches(batchTasks, 15);
         }
       };
 
-      queueBatches(trackStatements);
-      queueBatches(artistStatements);
-      queueBatches(albumStatements);
-      queueBatches(playStatements);
-
-      // Execute all batches concurrently with a limit of 15 simultaneous requests
-      await executeConcurrentBatches(tasks, 15);
+      // Execute in strict relational order: Artists -> Albums -> Tracks -> Plays
+      await queueBatches(artistStatements);
+      await queueBatches(albumStatements);
+      await queueBatches(trackStatements);
+      await queueBatches(playStatements);
 
       // Cloudflare D1 Best Practice: Optimize query planner stats after bulk insert
       try {

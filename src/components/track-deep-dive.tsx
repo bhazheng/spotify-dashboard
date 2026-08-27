@@ -23,7 +23,7 @@ import { useSession } from "next-auth/react";
 import { DateRangeFilter } from "@/shared/types";
 
 interface TrackDeepDiveProps {
-  selectedTrack: { name: string; artist: string } | null;
+  selectedTrack: { name: string; artist: string; uri?: string } | null;
   isDataInDatabase: boolean;
   dateRange: DateRangeFilter | null;
   onClose: () => void;
@@ -44,11 +44,17 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
 
     let isMounted = true;
 
-    // Pure Server API GET Call (Zero Client Extraction)
+    // High-Speed Primary Key ID / URI Server API Query
     const fetchTrackData = async () => {
       setIsLoading(true);
       try {
-        const res = await fetch(`/api/vault/track-dive?trackName=${encodeURIComponent(selectedTrack.name)}&artistName=${encodeURIComponent(selectedTrack.artist)}`);
+        const queryParams = new URLSearchParams({
+          trackName: selectedTrack.name,
+          artistName: selectedTrack.artist,
+          ...(selectedTrack.uri && { uri: selectedTrack.uri, id: selectedTrack.uri }),
+        });
+
+        const res = await fetch(`/api/vault/track-dive?${queryParams.toString()}`);
 
         if (res.ok) {
           const result = await res.json();

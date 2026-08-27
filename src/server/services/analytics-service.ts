@@ -374,12 +374,15 @@ export class AnalyticsService {
       };
     });
 
-    // Format Calendar
+    // Format Calendar (Accurate year target resolution)
     const datesWithData = Object.keys(dailyMap).sort();
     let targetYear = new Date().getFullYear();
-    if (dateRange) {
+
+    if (dateRange && dateRange.start > 946684800000) {
+      // If start is after year 2000, use that year
       targetYear = new Date(dateRange.start).getFullYear();
     } else if (datesWithData.length > 0) {
+      // Default to the most recent active streaming year
       targetYear = Number(datesWithData[datesWithData.length - 1].slice(0, 4)) || targetYear;
     }
 
@@ -390,6 +393,12 @@ export class AnalyticsService {
     let maxPlayMs = 0;
     let bDay: { dateStr: string; plays: number; hours: number } | null = null;
     let activeDays = 0;
+
+    // Pad beginning of year to align with day-of-week (Sunday = 0)
+    const firstDayOfWeek = startDate.getDay();
+    for (let p = 0; p < firstDayOfWeek; p++) {
+      daysArray.push({ dateStr: `pad-start-${p}`, plays: 0, ms: 0 });
+    }
 
     while (curr <= endDate) {
       const y = curr.getFullYear();
@@ -411,7 +420,7 @@ export class AnalyticsService {
 
     let maxStreak = 0;
     let currentStreak = 0;
-    for (let i = 0; i < daysArray.length; i++) {
+    for (let i = firstDayOfWeek; i < daysArray.length; i++) {
       if (daysArray[i].plays > 0) {
         currentStreak++;
         if (currentStreak > maxStreak) maxStreak = currentStreak;

@@ -1,67 +1,48 @@
-﻿"use client";
+"use client";
 
-import React, { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import React, { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Code,
-  Moon,
-  Car,
-  Sparkles,
-  Zap,
-  Clock,
-  Laptop,
-  Smartphone,
-  Calendar,
-  Layers,
-  Loader2,
-} from "lucide-react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from "recharts";
+import { Moon, Sun, Laptop, Clock, Layers, Loader2, Music2 } from "lucide-react";
 import { useServerMLModel } from "@/lib/use-server-ml";
 import { ClusteringResult, ContextCluster } from "@/server/ml/kmeans-service";
-import { DateRangeFilter } from "@/shared/types";
 
-interface ContextClustererProps {
-  isDataInDatabase: boolean;
-  dateRange?: DateRangeFilter | null;
+const CLUSTER_AVATAR_GRADIENTS = [
+  "from-amber-500/40 to-orange-600/40 text-amber-200",
+  "from-emerald-500/40 to-teal-600/40 text-emerald-200",
+  "from-blue-500/40 to-indigo-600/40 text-blue-200",
+  "from-purple-500/40 to-pink-600/40 text-purple-200",
+  "from-rose-500/40 to-red-600/40 text-rose-200",
+  "from-lime-500/40 to-green-600/40 text-lime-200",
+];
+
+function getClusterArtistGradient(name: string) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return CLUSTER_AVATAR_GRADIENTS[Math.abs(hash) % CLUSTER_AVATAR_GRADIENTS.length];
 }
 
-export function ContextClusterer({ isDataInDatabase, dateRange }: ContextClustererProps) {
-  const { data, loading: isLoading } = useServerMLModel<ClusteringResult>("kmeans", isDataInDatabase, dateRange);
+export function ContextClusterer({ isDataInDatabase, dateRange }: { isDataInDatabase: boolean; dateRange?: any }) {
   const [selectedCluster, setSelectedCluster] = useState<ContextCluster | null>(null);
 
-  useEffect(() => {
-    if (data?.clusters && data.clusters.length > 0 && !selectedCluster) {
-      setSelectedCluster(data.clusters[0]);
-    }
-  }, [data, selectedCluster]);
+  const { data, loading: isLoading } = useServerMLModel<ClusteringResult>(
+    "kmeans",
+    isDataInDatabase,
+    dateRange
+  );
 
-  if (!isDataInDatabase) return null;
-
-  const renderClusterIcon = (iconName: string) => {
-    switch (iconName) {
-      case "Code":
-        return <Code className="h-4 w-4" />;
-      case "Moon":
-        return <Moon className="h-4 w-4" />;
-      case "Car":
-        return <Car className="h-4 w-4" />;
-      case "Sparkles":
-        return <Sparkles className="h-4 w-4" />;
-      case "Zap":
-        return <Zap className="h-4 w-4" />;
-      default:
-        return <Layers className="h-4 w-4" />;
+  const renderClusterIcon = (icon: string) => {
+    switch (icon) {
+      case "Moon": return <Moon className="h-4 w-4" />;
+      case "Sun": return <Sun className="h-4 w-4" />;
+      case "Laptop": return <Laptop className="h-4 w-4" />;
+      default: return <Music2 className="h-4 w-4" />;
     }
   };
+
+  if (!isDataInDatabase) return null;
 
   return (
     <Card className="liquid-glass border-none overflow-hidden">
@@ -70,18 +51,18 @@ export function ContextClusterer({ isDataInDatabase, dateRange }: ContextCluster
           <div>
             <CardTitle className="text-base sm:text-lg font-mono flex items-center gap-2 text-primary">
               <Layers className="h-5 w-5 text-primary" />
-              <span>Unsupervised Listening Context & Mood Archetypes</span>
+              <span>Contextual Listening Clusterer (K-Means)</span>
               <Badge className="bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border-primary text-[8px] font-mono">
-                K-Means Clustering
+                Unsupervised ML (k=4)
               </Badge>
             </CardTitle>
-            <CardDescription className="text-xs font-mono text-muted-foreground mt-1">
-              Discovers hidden behavioral clusters (work, late-night, commute, weekend) across 10 years of streaming.
+            <CardDescription className="text-xs font-mono mt-1">
+              Unsupervised clustering of your streams by time-of-day, day-of-week, skip fatigue, and hardware platform.
             </CardDescription>
           </div>
 
           {data && (
-            <div className="text-[10px] font-mono text-muted-foreground bg-black/20 px-3 py-1.5 rounded-md border border-white/5">
+            <div className="text-[10px] font-mono text-muted-foreground bg-black/30 px-3 py-1.5 rounded-lg border border-white/5">
               Vectorized <span className="text-primary font-bold">{data.totalAnalyzed.toLocaleString()}</span> valid plays
             </div>
           )}
@@ -92,13 +73,13 @@ export function ContextClusterer({ isDataInDatabase, dateRange }: ContextCluster
         {isLoading ? (
           <div className="flex flex-col items-center justify-center p-12 gap-3">
             <Loader2 className="h-6 w-6 text-primary animate-spin" />
-            <p className="text-xs font-mono text-muted-foreground">Converging K-Means multidimensional centroids...</p>
+            <p className="text-xs font-mono text-muted-foreground">Converging K-Means multidimensional centroids on server...</p>
           </div>
         ) : data ? (
           <>
             {/* Cluster Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {data.clusters.map((cluster) => {
+              {data.clusters.map((cluster: ContextCluster) => {
                 const isSelected = selectedCluster?.id === cluster.id;
                 return (
                   <div
@@ -146,43 +127,65 @@ export function ContextClusterer({ isDataInDatabase, dateRange }: ContextCluster
               })}
             </div>
 
-            {/* Selected Cluster Deep Dive Panel */}
+            {/* Selected Cluster Deep-Dive Section */}
             {selectedCluster && (
-              <div className="bg-black/20 border border-white/5 rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="p-4 sm:p-5 rounded-2xl bg-black/30 border border-white/10 space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm sm:text-base font-mono font-bold text-primary">
-                      {selectedCluster.name} Deep Profile
+                    <span className="text-xs font-mono font-bold text-foreground">
+                      Deep Dive: Cluster {selectedCluster.id + 1} — {selectedCluster.name}
                     </span>
-                    <Badge variant="outline" className="text-[9px] font-mono">
-                      {selectedCluster.size.toLocaleString()} plays ({selectedCluster.percentage}%)
+                    <Badge className={`text-[9px] font-mono ${selectedCluster.color}`}>
+                      {selectedCluster.size.toLocaleString()} streams ({selectedCluster.percentage}%)
                     </Badge>
                   </div>
                   <span className="text-[10px] font-mono text-muted-foreground">
-                    Avg track duration: {Math.floor(selectedCluster.avgDurationSec / 60)}m {selectedCluster.avgDurationSec % 60}s
+                    Avg Session: ~{selectedCluster.avgSessionMinutes} mins
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {/* Left: Top Associated Artists in Cluster */}
-                  <div className="space-y-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Left: Top Artists in Cluster */}
+                  <div className="space-y-3">
                     <span className="text-xs font-mono text-muted-foreground uppercase tracking-wider block">
-                      Dominant Soundtrack & Artists:
+                      Representative Artists:
                     </span>
                     <div className="space-y-2">
-                      {selectedCluster.sampleArtists.map((a, idx) => (
-                        <div
-                          key={a.name}
-                          className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 text-xs font-mono"
-                        >
-                          <span className="font-semibold text-foreground truncate max-w-[200px]">
-                            {idx + 1}. {a.name}
-                          </span>
-                          <span className="text-muted-foreground text-[10px]">
-                            {a.count.toLocaleString()} cluster plays
-                          </span>
-                        </div>
-                      ))}
+                      {selectedCluster.sampleArtists.map((a: any, idx: number) => {
+                        const gradient = getClusterArtistGradient(a.name);
+                        const initial = (a.name || "A").slice(0, 2).toUpperCase();
+
+                        return (
+                          <div
+                            key={a.name + idx}
+                            className="flex items-center justify-between p-2.5 rounded-xl bg-black/30 border border-white/5 text-xs font-mono hover:bg-white/5 transition-colors group"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="text-muted-foreground w-4 text-center">#{idx + 1}</span>
+                              {/* Unique Dynamic Avatar */}
+                              <div className="h-7 w-7 rounded-full bg-black/50 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center relative shadow-sm">
+                                {a.imageUrl ? (
+                                  <img
+                                    src={a.imageUrl}
+                                    alt={a.name}
+                                    className="h-full w-full object-cover group-hover:scale-105 transition-transform"
+                                  />
+                                ) : (
+                                  <div className={`h-full w-full bg-gradient-to-br ${gradient} flex items-center justify-center font-bold text-[9px]`}>
+                                    {initial}
+                                  </div>
+                                )}
+                              </div>
+                              <span className="font-bold text-foreground truncate max-w-[150px] group-hover:text-primary transition-colors">
+                                {a.name}
+                              </span>
+                            </div>
+                            <span className="text-muted-foreground text-[10px]">
+                              {a.count.toLocaleString()} plays
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -207,7 +210,7 @@ export function ContextClusterer({ isDataInDatabase, dateRange }: ContextCluster
 
                       <div>
                         <div className="flex justify-between text-[10px] font-mono text-muted-foreground mb-1">
-                          <span>Weekend Affinity (Sat & Sun)</span>
+                          <span>Weekend Affinity (Sat &amp; Sun)</span>
                           <span className="text-foreground font-bold">{selectedCluster.characteristics.weekendAffinity}%</span>
                         </div>
                         <div className="w-full bg-black/40 h-2 rounded-full overflow-hidden">
@@ -235,50 +238,9 @@ export function ContextClusterer({ isDataInDatabase, dateRange }: ContextCluster
                 </div>
               </div>
             )}
-
-            {/* 24-Hour Overall Distribution Chart */}
-            <div>
-              <span className="text-xs font-mono text-muted-foreground uppercase tracking-wider block mb-3">
-                24-Hour Hourly Listening Heat Distribution:
-              </span>
-              <div className="h-44 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.hourlyDistribution} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fill: "var(--muted-foreground)", fontSize: 9, fontFamily: "monospace" }}
-                      axisLine={false}
-                      tickLine={false}
-                      interval={2}
-                    />
-                    <YAxis
-                      tick={{ fill: "var(--muted-foreground)", fontSize: 9, fontFamily: "monospace" }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#1d2021",
-                        borderColor: "rgba(255,255,255,0.1)",
-                        borderRadius: "8px",
-                        fontFamily: "monospace",
-                        fontSize: "11px",
-                      }}
-                    />
-                    <Bar dataKey="count" fill="var(--primary)" radius={[3, 3, 0, 0]} opacity={0.8} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
           </>
         ) : null}
       </CardContent>
     </Card>
   );
 }
-
-
-
-
-

@@ -23,7 +23,7 @@ import { useSession } from "next-auth/react";
 import { DateRangeFilter } from "@/shared/types";
 
 interface AlbumDeepDiveProps {
-  selectedAlbum: { name: string; artist: string } | null;
+  selectedAlbum: { name: string; artist: string; id?: string } | null;
   isDataInDatabase: boolean;
   dateRange: DateRangeFilter | null;
   onClose: () => void;
@@ -43,11 +43,17 @@ export function AlbumDeepDive({ selectedAlbum, isDataInDatabase, dateRange, onCl
 
     let isMounted = true;
 
-    // Pure Server API GET Call (Zero Client Extraction)
+    // High-Speed Primary Key ID / URI Server API Query
     const fetchAlbumData = async () => {
       setIsLoading(true);
       try {
-        const res = await fetch(`/api/vault/album-dive?albumName=${encodeURIComponent(selectedAlbum.name)}&artistName=${encodeURIComponent(selectedAlbum.artist)}`);
+        const queryParams = new URLSearchParams({
+          albumName: selectedAlbum.name,
+          artistName: selectedAlbum.artist,
+          ...(selectedAlbum.id && { id: selectedAlbum.id }),
+        });
+
+        const res = await fetch(`/api/vault/album-dive?${queryParams.toString()}`);
 
         if (res.ok) {
           const result = await res.json();

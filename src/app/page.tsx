@@ -166,7 +166,6 @@ export default function DashboardPage() {
               className="py-12 sm:py-20 max-w-xl mx-auto space-y-6"
             >
               <Card className="liquid-glass-card border border-white/15 rounded-3xl shadow-2xl overflow-hidden backdrop-blur-3xl">
-                <div className="h-1.5 bg-gradient-to-r from-primary via-secondary to-accent" />
                 <CardContent className="pt-10 pb-10 px-6 sm:px-12 text-center space-y-6">
                   <div className="h-16 w-16 mx-auto rounded-2xl bg-primary/20 flex items-center justify-center border border-primary/40 text-primary shadow-[0_0_24px_rgba(184,187,38,0.3)]">
                     <AudioWaveform className="h-8 w-8 animate-pulse" />

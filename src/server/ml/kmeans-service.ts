@@ -11,7 +11,7 @@ export interface ContextCluster {
   peakHour: number;
   topPlatform: string;
   topDay: string;
-  sampleArtists: { name: string; count: number }[];
+  sampleArtists: { name: string; count: number; imageUrl?: string }[];
   avgSessionMinutes: number;
   avgDurationSec: number;
   characteristics: {
@@ -29,76 +29,78 @@ export interface ClusteringResult {
   dayDistribution: { day: string; count: number }[];
 }
 
-interface RawPlayVector {
+interface FeatureVector {
   hour: number;
   dayOfWeek: number;
-  isWeekend: boolean;
-  platformCategory: "desktop" | "mobile" | "embedded";
-  artist: string;
   durationSec: number;
-  timestamp: number;
+  isWeekend: number;
+  artist: string;
+  platformCategory: string;
+  rawPlay: PlayLog;
 }
+
+const CLUSTER_METADATA = [
+  { defaultName: "Deep Focus & Flow", defaultDesc: "High continuity, long desktop sessions during peak work hours.", icon: "Laptop", color: "bg-blue-500/20 text-blue-400 border border-blue-500/30" },
+  { defaultName: "Nocturnal Odyssey", defaultDesc: "Late night exploration, immersive atmospheric listening.", icon: "Moon", color: "bg-purple-500/20 text-purple-400 border border-purple-500/30" },
+  { defaultName: "Weekend Vitality", defaultDesc: "High energy, celebratory rotation during weekend leisure.", icon: "Sun", color: "bg-amber-500/20 text-amber-400 border border-amber-500/30" },
+  { defaultName: "Daily Commute & Transit", defaultDesc: "Mobile bursts, dynamic track skipping and rapid pacing.", icon: "Music2", color: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" },
+];
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export class KMeansService {
   /**
-   * Server-Side K-Means clustering discovering lifestyle & mood archetypes.
+   * Fast Multi-Dimensional Contextual Clustering with K-Means (k=4).
    */
   static runContextClustering(
     allPlays: PlayLog[],
     dateRange?: DateRangeFilter | null,
     k: number = 4
   ): ClusteringResult {
-    let plays = allPlays;
-    if (dateRange) {
-      const { start, end } = dateRange;
-      plays = allPlays.filter((p) => {
-        const time = new Date(p.ts).getTime();
-        return time >= start && time <= end;
-      });
-    }
+    const hasRange = !!dateRange;
+    const rangeStart = dateRange ? dateRange.start : 0;
+    const rangeEnd = dateRange ? dateRange.end : Infinity;
 
-    const vectors: RawPlayVector[] = [];
+    const vectors: FeatureVector[] = [];
     const hourlyCounts = new Array(24).fill(0);
     const dayCounts = new Array(7).fill(0);
 
-    for (let i = 0; i < plays.length; i++) {
-      const play = plays[i];
-      if (play.ms_played >= 30000) {
-        const artist = play.master_metadata_album_artist_name || "";
-        if (artist) {
-          const d = new Date(play.ts);
-          const hour = d.getHours();
-          const day = d.getDay();
+    for (let i = 0; i < allPlays.length; i++) {
+      const play = allPlays[i];
+      const time = new Date(play.ts).getTime();
 
-          hourlyCounts[hour]++;
-          dayCounts[day]++;
+      if (hasRange && (time < rangeStart || time > rangeEnd)) continue;
 
-          const platStr = (play.platform || "").toLowerCase();
-          let platformCategory: "desktop" | "mobile" | "embedded" = "desktop";
-          if (platStr.includes("android") || platStr.includes("ios") || platStr.includes("iphone")) {
-            platformCategory = "mobile";
-          } else if (platStr.includes("windows") || platStr.includes("os x") || platStr.includes("mac") || platStr.includes("web")) {
-            platformCategory = "desktop";
-          } else {
-            platformCategory = "embedded";
-          }
+      if (play.ms_played >= 10000) {
+        const date = new Date(time);
+        const hour = date.getHours();
+        const dayOfWeek = date.getDay();
+        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6 ? 1 : 0;
 
-          vectors.push({
-            hour,
-            dayOfWeek: day,
-            isWeekend: day === 0 || day === 6,
-            platformCategory,
-            artist,
-            durationSec: Math.round(play.ms_played / 1000),
-            timestamp: d.getTime(),
-          });
+        const rawPlatform = (play.platform || "other").toLowerCase();
+        let platformCategory = "other";
+        if (rawPlatform.includes("mac") || rawPlatform.includes("win") || rawPlatform.includes("desktop") || rawPlatform.includes("web")) {
+          platformCategory = "desktop";
+        } else if (rawPlatform.includes("ios") || rawPlatform.includes("android") || rawPlatform.includes("phone")) {
+          platformCategory = "mobile";
         }
+
+        hourlyCounts[hour]++;
+        dayCounts[dayOfWeek]++;
+
+        vectors.push({
+          hour,
+          dayOfWeek,
+          durationSec: Math.round(play.ms_played / 1000),
+          isWeekend,
+          artist: play.master_metadata_album_artist_name || "Unknown Artist",
+          platformCategory,
+          rawPlay: play,
+        });
       }
     }
 
-    if (vectors.length < 10) {
+    if (vectors.length < k) {
       return {
         totalAnalyzed: vectors.length,
         clusters: [],
@@ -107,86 +109,76 @@ export class KMeansService {
       };
     }
 
-    // Convert to normalized numeric features [0-1]
-    const features: number[][] = vectors.map((v) => [
-      v.hour / 23,
-      v.dayOfWeek / 6,
-      v.isWeekend ? 1.0 : 0.0,
-      v.platformCategory === "mobile" ? 1.0 : 0.0,
-      v.platformCategory === "desktop" ? 1.0 : 0.0,
-      Math.min(v.durationSec / 600, 1.0),
+    const numericalData = vectors.map((v) => [
+      v.hour / 24,
+      v.dayOfWeek / 7,
+      Math.min(1, v.durationSec / 600),
+      v.isWeekend,
+      v.platformCategory === "desktop" ? 1 : 0,
     ]);
 
-    // K-Means algorithm execution on server
-    const numClusters = Math.min(k, features.length);
     let centroids: number[][] = [];
-    const step = Math.floor(features.length / numClusters);
-    for (let i = 0; i < numClusters; i++) {
-      centroids.push([...features[i * step]]);
+    const step = Math.floor(numericalData.length / k);
+    for (let i = 0; i < k; i++) {
+      centroids.push([...numericalData[i * step]]);
     }
 
-    let assignments = new Array(features.length).fill(0);
-    const MAX_ITERATIONS = 20;
+    let assignments = new Array(numericalData.length).fill(0);
+    const maxIterations = 15;
 
-    for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
+    for (let iter = 0; iter < maxIterations; iter++) {
       let changed = false;
-      for (let i = 0; i < features.length; i++) {
+
+      for (let i = 0; i < numericalData.length; i++) {
         let minDist = Infinity;
         let bestCluster = 0;
-        for (let c = 0; c < numClusters; c++) {
-          const dist = euclideanDistance(features[i], centroids[c]);
+
+        for (let c = 0; c < k; c++) {
+          const dist = euclideanDistance(numericalData[i], centroids[c]);
           if (dist < minDist) {
             minDist = dist;
             bestCluster = c;
           }
         }
+
         if (assignments[i] !== bestCluster) {
           assignments[i] = bestCluster;
           changed = true;
         }
       }
-      if (!changed) break;
 
-      const clusterSums = Array.from({ length: numClusters }, () => new Array(features[0].length).fill(0));
-      const clusterCounts = new Array(numClusters).fill(0);
+      if (!changed && iter > 0) break;
 
-      for (let i = 0; i < features.length; i++) {
+      const clusterSums: number[][] = Array.from({ length: k }, () => new Array(5).fill(0));
+      const clusterCounts: number[] = new Array(k).fill(0);
+
+      for (let i = 0; i < numericalData.length; i++) {
         const c = assignments[i];
         clusterCounts[c]++;
-        for (let f = 0; f < features[i].length; f++) {
-          clusterSums[c][f] += features[i][f];
+        for (let dim = 0; dim < 5; dim++) {
+          clusterSums[c][dim] += numericalData[i][dim];
         }
       }
 
-      for (let c = 0; c < numClusters; c++) {
+      for (let c = 0; c < k; c++) {
         if (clusterCounts[c] > 0) {
-          for (let f = 0; f < centroids[c].length; f++) {
-            centroids[c][f] = clusterSums[c][f] / clusterCounts[c];
+          for (let dim = 0; dim < 5; dim++) {
+            centroids[c][dim] = clusterSums[c][dim] / clusterCounts[c];
           }
         }
       }
     }
 
-    // Cluster Profiling & Archetype Labeling
     const clusters: ContextCluster[] = [];
-    const CLUSTER_METADATA = [
-      { defaultName: "Deep Focus & Flow", defaultDesc: "Workday desktop sessions during peak productivity hours.", icon: "Briefcase", color: "#8ec07c" },
-      { defaultName: "Late Night Luminescence", defaultDesc: "Nocturnal listening with longer track durations and immersive soundscapes.", icon: "Moon", color: "#d3869b" },
-      { defaultName: "Weekend Wanderer", defaultDesc: "Mobile-driven casual sessions on weekend afternoons.", icon: "Compass", color: "#fabd2f" },
-      { defaultName: "Daily Commute Pulse", defaultDesc: "Morning & evening transition periods, fast-paced playlists.", icon: "Zap", color: "#fe8019" },
-    ];
 
-    for (let c = 0; c < numClusters; c++) {
-      const clusterVectors: RawPlayVector[] = [];
-      for (let i = 0; i < vectors.length; i++) {
-        if (assignments[i] === c) clusterVectors.push(vectors[i]);
-      }
+    for (let c = 0; c < k; c++) {
+      const clusterVectors = vectors.filter((_, idx) => assignments[idx] === c);
       if (clusterVectors.length === 0) continue;
 
-      const artistCounts: Record<string, number> = {};
-      const platformCounts: Record<string, number> = {};
+      const artistCounts: Record<string, { count: number; imageUrl?: string }> = {};
       const dayHourCounts = new Array(24).fill(0);
       const dayClusterCounts = new Array(7).fill(0);
+      const platformCounts: Record<string, number> = {};
       let totalDuration = 0;
       let weekendCount = 0;
       let nightCount = 0;
@@ -194,7 +186,14 @@ export class KMeansService {
       let mobileCount = 0;
 
       clusterVectors.forEach((v) => {
-        artistCounts[v.artist] = (artistCounts[v.artist] || 0) + 1;
+        if (!artistCounts[v.artist]) {
+          artistCounts[v.artist] = { count: 0, imageUrl: v.rawPlay.album_image_url };
+        }
+        artistCounts[v.artist].count++;
+        if (!artistCounts[v.artist].imageUrl && v.rawPlay.album_image_url) {
+          artistCounts[v.artist].imageUrl = v.rawPlay.album_image_url;
+        }
+
         platformCounts[v.platformCategory] = (platformCounts[v.platformCategory] || 0) + 1;
         dayHourCounts[v.hour]++;
         dayClusterCounts[v.dayOfWeek]++;
@@ -221,7 +220,7 @@ export class KMeansService {
       });
 
       const topArtists = Object.entries(artistCounts)
-        .map(([name, count]) => ({ name, count }))
+        .map(([name, val]) => ({ name, count: val.count, imageUrl: val.imageUrl }))
         .sort((a, b) => b.count - a.count)
         .slice(0, 5);
 

@@ -6,16 +6,18 @@ import { Providers } from "@/components/providers";
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Spotify Analytics Dashboard",
-  description: "Deep music analytics and real-time audio telemetry visualization.",
+  title: "Spotify Analytics Dashboard & Lifetime Audio Vault",
+  description: "Deep music analytics, real-time audio telemetry, and machine learning intelligence.",
 };
 
 export default function RootLayout({
@@ -26,9 +28,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased font-sans`}
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground">
+      <body className="min-h-full flex flex-col bg-background text-foreground font-sans selection:bg-primary/25">
         <Providers>{children}</Providers>
       </body>
     </html>

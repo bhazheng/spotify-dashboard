@@ -34,13 +34,13 @@ export async function POST(req: NextRequest) {
       const artistStatements: any[] = [];
       const albumStatements: any[] = [];
 
-      // A. Tracks statements
-      tracksMap.forEach((track) => {
+      // A. Tracks statements (Populated with 22-char ID, spotify_id, and spotify_uri)
+      tracksMap.forEach((track: any) => {
         trackStatements.push(
           d1Database.prepare(`
-            INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
-            VALUES (?, ?, ?, ?)
-          `).bind(track.id, track.name, track.artist, track.albumName)
+            INSERT OR IGNORE INTO tracks (id, spotify_id, spotify_uri, name, artist, album_name)
+            VALUES (?, ?, ?, ?, ?, ?)
+          `).bind(track.id, track.spotify_id || null, track.spotify_uri || null, track.name, track.artist, track.albumName)
         );
       });
 
@@ -88,21 +88,25 @@ export async function POST(req: NextRequest) {
         );
       });
 
-      // Execute safe batch chunks of 50
-      for (let i = 0; i < trackStatements.length; i += 50) {
-        const sub = trackStatements.slice(i, i + 50);
-        if (sub.length > 0) await d1Database.batch(sub);
-      }
-      for (let i = 0; i < playStatements.length; i += 50) {
-        const sub = playStatements.slice(i, i + 50);
-        if (sub.length > 0) await d1Database.batch(sub);
-      }
+      // Execute safe batch chunks in relational hierarchy:
+      // 1. Artists (Parents)
       for (let i = 0; i < artistStatements.length; i += 50) {
         const sub = artistStatements.slice(i, i + 50);
         if (sub.length > 0) await d1Database.batch(sub);
       }
+      // 2. Albums (Children of Artists)
       for (let i = 0; i < albumStatements.length; i += 50) {
         const sub = albumStatements.slice(i, i + 50);
+        if (sub.length > 0) await d1Database.batch(sub);
+      }
+      // 3. Tracks (Children of Artists & Albums)
+      for (let i = 0; i < trackStatements.length; i += 50) {
+        const sub = trackStatements.slice(i, i + 50);
+        if (sub.length > 0) await d1Database.batch(sub);
+      }
+      // 4. Plays (Children of Tracks)
+      for (let i = 0; i < playStatements.length; i += 50) {
+        const sub = playStatements.slice(i, i + 50);
         if (sub.length > 0) await d1Database.batch(sub);
       }
 

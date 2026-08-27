@@ -1,7 +1,6 @@
 /**
  * Server-Side Preprocessing & Sanitization Service.
- * Validates, cleans, normalizes, and aggregates raw Spotify streaming logs on the Server Tier.
- * Preserves ALL valid streaming events (including short skips and sub-second plays) for downstream behavioral ML analysis.
+ * Standardizes every Spotify event on the 22-character Spotify ID standard.
  */
 
 export interface CleanedPlayRecord {
@@ -11,6 +10,8 @@ export interface CleanedPlayRecord {
   artistName: string;
   albumName: string;
   trackId: string;
+  spotifyId: string | null;
+  spotifyUri: string | null;
   reasonStart: string;
   reasonEnd: string;
   platform: string;
@@ -18,7 +19,7 @@ export interface CleanedPlayRecord {
 
 export interface ServerPreprocessingResult {
   cleanedPlays: CleanedPlayRecord[];
-  tracksMap: Map<string, { id: string; name: string; artist: string; albumName: string }>;
+  tracksMap: Map<string, { id: string; spotify_id: string | null; spotify_uri: string | null; name: string; artist: string; albumName: string }>;
   artistsMap: Map<string, { plays: number; ms: number }>;
   albumsMap: Map<string, { name: string; artist: string; plays: number; ms: number }>;
   metrics: {
@@ -34,7 +35,7 @@ export class PreprocessingService {
    */
   static processRawBatch(rawRecords: any[]): ServerPreprocessingResult {
     const cleanedPlays: CleanedPlayRecord[] = [];
-    const tracksMap = new Map<string, { id: string; name: string; artist: string; albumName: string }>();
+    const tracksMap = new Map<string, { id: string; spotify_id: string | null; spotify_uri: string | null; name: string; artist: string; albumName: string }>();
     const artistsMap = new Map<string, { plays: number; ms: number }>();
     const albumsMap = new Map<string, { name: string; artist: string; plays: number; ms: number }>();
 
@@ -65,10 +66,22 @@ export class PreprocessingService {
         continue;
       }
 
-      // Normalize URI
-      let trackId = item.spotify_track_uri || item.spotifyTrackUri || "";
-      if (!trackId || typeof trackId !== "string" || !trackId.startsWith("spotify:track:")) {
-        trackId = `local:${artistName.toLowerCase()}:${trackName.toLowerCase()}`;
+      // Canonical 22-Character Spotify Track ID Extraction (e.g. 0JBq4P9Jpp37F1PteCgGL1)
+      const rawUri = (item.spotify_track_uri || item.spotifyTrackUri || "").trim();
+      let spotifyId: string | null = null;
+      let spotifyUri: string | null = null;
+      let canonicalId = "";
+
+      if (rawUri && rawUri.startsWith("spotify:track:")) {
+        spotifyId = rawUri.replace("spotify:track:", "").trim();
+        spotifyUri = rawUri;
+        canonicalId = spotifyId || `local:${artistName.toLowerCase()}:${trackName.toLowerCase()}`;
+      } else if (rawUri && rawUri.length === 22 && !rawUri.includes(":")) {
+        spotifyId = rawUri;
+        spotifyUri = `spotify:track:${rawUri}`;
+        canonicalId = rawUri;
+      } else {
+        canonicalId = `local:${artistName.toLowerCase()}:${trackName.toLowerCase()}`;
       }
 
       cleanedPlays.push({
@@ -77,16 +90,20 @@ export class PreprocessingService {
         trackName,
         artistName,
         albumName,
-        trackId,
+        trackId: canonicalId,
+        spotifyId,
+        spotifyUri,
         reasonStart: String(item.reason_start || ""),
         reasonEnd: String(item.reason_end || ""),
         platform: String(item.platform || ""),
       });
 
       // Track catalog
-      if (!tracksMap.has(trackId)) {
-        tracksMap.set(trackId, {
-          id: trackId,
+      if (!tracksMap.has(canonicalId)) {
+        tracksMap.set(canonicalId, {
+          id: canonicalId,
+          spotify_id: spotifyId,
+          spotify_uri: spotifyUri,
           name: trackName,
           artist: artistName,
           albumName,

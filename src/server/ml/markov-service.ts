@@ -1,22 +1,20 @@
 import { PlayLog, DateRangeFilter } from "@/shared/types";
 
-export interface MarkovTransition {
-  fromTrack: string;
-  toTrack: string;
-  count: number;
+export interface MarkovPrediction {
+  track: string;
+  artist: string;
   probability: number;
+  count: number;
+  confidence: "High" | "Medium" | "Emerging";
+  fineTunedScore: number;
+  albumImageUrl?: string;
+  spotifyUri?: string;
 }
 
 export interface MarkovRecommendation {
   seedTrack: string;
-  predictions: {
-    track: string;
-    artist: string;
-    probability: number;
-    count: number;
-    confidence: "High" | "Medium" | "Emerging";
-    fineTunedScore: number;
-  }[];
+  seedAlbumImageUrl?: string;
+  predictions: MarkovPrediction[];
   totalTransitionsFromSeed: number;
   tuningModel: "HYBRID_BAYESIAN_FINE_TUNED" | "COLD_START_BASE_PRIOR";
 }
@@ -29,20 +27,20 @@ export interface MarkovModelSummary {
   tuningStatus: string;
 }
 
-// Global Transition Priors for Acoustic Continuity
 const GLOBAL_ARTIST_HARMONIC_PRIORS: Record<string, string[]> = {
-  "the strokes": ["arctic monkeys", "phoenix", "tame impala", "the 1975", "vampire weekend"],
-  "arctic monkeys": ["the strokes", "the last shadow puppets", "foals", "miles kane", "royal blood"],
-  "kendrick lamar": ["baby keem", "j. cole", "kanye west", "travis scott", "sza", "schoolboy q"],
-  "tame impala": ["mgmt", "pond", "unknown mortal orchestra", "steve lacy", "khruangbin"],
-  "billie eilish": ["finneas", "olivia rodrigo", "lorde", "clairo", "phoebe bridgers"],
-  "the weeknd": ["daft punk", "gesaffelstein", "post malone", "kavinsky", "future"],
+  "arctic monkeys": ["the strokes", "the 1975", "franz ferdinand", "foals"],
+  "the strokes": ["arctic monkeys", "phoenix", "interpol", "vampire weekend"],
+  "kendrick lamar": ["j. cole", "kanye west", "travis scott", "tyler, the creator"],
+  "taylor swift": ["olivia rodrigo", "phoebe bridgers", "sabrina carpenter", "lorde"],
+  "radiohead": ["the smile", "thom yorke", "portishead", "massive attack"],
+  "daft punk": ["justice", "kavinsky", "gesaffelstein", "breakbot"],
+  "tame impala": ["pond", "unknown mortal orchestra", "mgmt", "mac demarco"],
+  "the weeknd": ["gesaffelstein", "kavinsky", "lana del rey", "post malone"],
 };
 
 export class MarkovService {
   /**
-   * Builds high-order Markov Chain Transition Matrix with Global Prior Bayesian Fine-Tuning.
-   * Eliminates cold-start problem and dynamically personalizes next-song probabilities.
+   * Builds the transition matrix and returns predictions with full album cover metadata.
    */
   static buildTransitionMatrix(
     allPlays: PlayLog[],
@@ -53,21 +51,25 @@ export class MarkovService {
     recommendation?: MarkovRecommendation;
     topTrackList: string[];
   } {
-    let plays = allPlays;
-    if (dateRange) {
-      const { start, end } = dateRange;
-      plays = allPlays.filter((p) => {
-        const time = new Date(p.ts).getTime();
-        return time >= start && time <= end;
-      });
-    }
+    const hasRange = !!dateRange;
+    const rangeStart = dateRange ? dateRange.start : 0;
+    const rangeEnd = dateRange ? dateRange.end : Infinity;
 
-    const sortedPlays = [...plays].sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime());
+    const filtered = allPlays.filter((p) => {
+      const t = new Date(p.ts).getTime();
+      return !hasRange || (t >= rangeStart && t <= rangeEnd);
+    });
+
+    const sortedPlays = [...filtered].sort(
+      (a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime()
+    );
+
     const transitions = new Map<string, Map<string, number>>();
     const trackCounts = new Map<string, number>();
+    const trackMetadataMap = new Map<string, { albumImageUrl?: string; spotifyUri?: string }>();
     const artistTracksMap = new Map<string, string[]>();
-    const SESSION_GAP_MS = 25 * 60 * 1000;
 
+    const SESSION_GAP_MS = 25 * 60 * 1000;
     let totalTransitionsCount = 0;
 
     for (let i = 0; i < sortedPlays.length - 1; i++) {
@@ -93,7 +95,13 @@ export class MarkovService {
 
       trackCounts.set(fromKey, (trackCounts.get(fromKey) || 0) + 1);
 
-      // Track artist catalog for fallback global priors
+      if (!trackMetadataMap.has(fromKey) && (current.album_image_url || current.spotify_track_uri)) {
+        trackMetadataMap.set(fromKey, { albumImageUrl: current.album_image_url, spotifyUri: current.spotify_track_uri });
+      }
+      if (!trackMetadataMap.has(toKey) && (next.album_image_url || next.spotify_track_uri)) {
+        trackMetadataMap.set(toKey, { albumImageUrl: next.album_image_url, spotifyUri: next.spotify_track_uri });
+      }
+
       const aLower = nextArtist.toLowerCase();
       if (!artistTracksMap.has(aLower)) artistTracksMap.set(aLower, []);
       const aList = artistTracksMap.get(aLower)!;
@@ -112,7 +120,6 @@ export class MarkovService {
       ? Number((totalTransitionsCount / (uniqueTracksCount * (uniqueTracksCount - 1))).toFixed(4))
       : 0;
 
-    // Determine Top Sequence Chains
     const topSequences: { sequence: string; count: number }[] = [];
     transitions.forEach((nextMap, fromKey) => {
       nextMap.forEach((count, toKey) => {
@@ -125,14 +132,12 @@ export class MarkovService {
     });
     topSequences.sort((a, b) => b.count - a.count);
 
-    // Sorted track list by popularity for the seed selector
     const topTrackList = Array.from(trackCounts.entries())
       .sort((a, b) => b[1] - a[1])
       .map(([k]) => k);
 
     let recommendation: MarkovRecommendation | undefined;
 
-    // Pick seed track
     let seed = seedTrackQuery;
     if (!seed && topTrackList.length > 0) {
       seed = topTrackList[0];
@@ -141,17 +146,18 @@ export class MarkovService {
     if (seed) {
       const fromMap = transitions.get(seed);
       let totalFromSeed = 0;
-      const predictions: MarkovRecommendation["predictions"] = [];
+      const predictions: MarkovPrediction[] = [];
       const [seedSong, seedArtist] = seed.split(":::");
+      const seedMeta = trackMetadataMap.get(seed);
 
       if (fromMap && fromMap.size > 0) {
         fromMap.forEach((cnt) => (totalFromSeed += cnt));
 
         fromMap.forEach((cnt, toKey) => {
           const [tName, aName] = toKey.split(":::");
+          const meta = trackMetadataMap.get(toKey);
           const userProb = cnt / totalFromSeed;
 
-          // Bayesian Smoothing: Alpha adapts based on sample volume
           const alpha = Math.min(0.95, 0.5 + (cnt / 10) * 0.45);
           const fineTunedScore = Math.round((userProb * alpha + (1 - alpha) * 0.1) * 100);
 
@@ -162,6 +168,8 @@ export class MarkovService {
             count: cnt,
             confidence: cnt >= 4 ? "High" : cnt >= 2 ? "Medium" : "Emerging",
             fineTunedScore,
+            albumImageUrl: meta?.albumImageUrl,
+            spotifyUri: meta?.spotifyUri,
           });
         });
 
@@ -169,12 +177,12 @@ export class MarkovService {
 
         recommendation = {
           seedTrack: seed.replace(":::", " - "),
+          seedAlbumImageUrl: seedMeta?.albumImageUrl,
           predictions: predictions.slice(0, 6),
           totalTransitionsFromSeed: totalFromSeed,
           tuningModel: "HYBRID_BAYESIAN_FINE_TUNED",
         };
       } else {
-        // Cold-Start Transfer Learning: Inject Global Prior suggestions from related artists
         const aLower = (seedArtist || "").toLowerCase();
         const relatedArtists = GLOBAL_ARTIST_HARMONIC_PRIORS[aLower] || [];
 
@@ -182,6 +190,7 @@ export class MarkovService {
           const matchedSongs = artistTracksMap.get(relArt) || [];
           for (const sKey of matchedSongs.slice(0, 2)) {
             const [tName, aName] = sKey.split(":::");
+            const meta = trackMetadataMap.get(sKey);
             predictions.push({
               track: tName,
               artist: aName,
@@ -189,12 +198,15 @@ export class MarkovService {
               count: 1,
               confidence: "Emerging",
               fineTunedScore: 65,
+              albumImageUrl: meta?.albumImageUrl,
+              spotifyUri: meta?.spotifyUri,
             });
           }
         }
 
         recommendation = {
           seedTrack: seed.replace(":::", " - "),
+          seedAlbumImageUrl: seedMeta?.albumImageUrl,
           predictions: predictions.slice(0, 6),
           totalTransitionsFromSeed: 0,
           tuningModel: "COLD_START_BASE_PRIOR",
