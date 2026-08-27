@@ -83,6 +83,9 @@ export const authConfig = {
   secret,
   trustHost: true,
   basePath: "/api/auth",
+  redirectProxyUrl: process.env.NODE_ENV === "production" 
+    ? "https://spotify-dashboard.bhazheng.workers.dev/api/auth/callback/spotify"
+    : "http://127.0.0.1:3000/api/auth/callback/spotify",
   providers: [
     Spotify({
       clientId: clientId || process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "",
@@ -92,9 +95,6 @@ export const authConfig = {
         params: {
           scope: scopes,
           show_dialog: "true",
-          redirect_uri: process.env.NODE_ENV === "production" 
-            ? "https://spotify-dashboard.bhazheng.workers.dev/api/auth/callback/spotify"
-            : "http://127.0.0.1:3000/api/auth/callback/spotify",
         },
       },
       client: {
