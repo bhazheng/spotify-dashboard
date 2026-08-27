@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
       } catch (r2Err) {
         console.warn("[ingest-zip] R2 put warning:", r2Err);
       }
-    } else if (WORKER_URL && !WORKER_URL.includes("localhost") && !WORKER_URL.includes("127.0.0.1")) {
+    } else if (WORKER_URL && !WORKER_URL.includes("127.0.0.1")) {
       // Fallback forward ZIP to Cloudflare Edge Worker
       try {
         const workerFormData = new FormData();
@@ -209,7 +209,7 @@ export async function POST(req: NextRequest) {
       }
     } else {
       // Local Dev / Non-native D1 Worker Forwarding
-      if (WORKER_URL && !WORKER_URL.includes("localhost") && !WORKER_URL.includes("127.0.0.1")) {
+      if (WORKER_URL && !WORKER_URL.includes("127.0.0.1")) {
         try {
           await fetch(`${WORKER_URL}/api/vault/batch-ingest`, {
             method: "POST",
