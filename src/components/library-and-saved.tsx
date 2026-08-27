@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,88 +53,97 @@ export function LibraryAndSaved() {
           </div>
 
           <div className="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
-            {savedTracks.map((item, idx) => {
-              const track = item.track;
-              const isThisPlaying = isPlaying && playingTrackId === track?.id;
-              const previewUrl = (track as { preview_url?: string | null })?.preview_url || undefined;
-              const albumCover =
-                track?.album?.images?.[0]?.url ||
-                "https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300";
+            {savedTracks.length === 0 && !loadingSaved ? (
+              <div className="py-12 text-center space-y-2 text-muted-foreground font-mono text-xs">
+                <p className="font-bold text-foreground">No liked songs found in library.</p>
+                <p className="text-[10px] text-muted-foreground/70">
+                  Like any song on Spotify to see your personal collection appear here.
+                </p>
+              </div>
+            ) : (
+              savedTracks.map((item, idx) => {
+                const track = item.track;
+                const isThisPlaying = isPlaying && playingTrackId === track?.id;
+                const previewUrl = (track as { preview_url?: string | null })?.preview_url || undefined;
+                const albumCover =
+                  track?.album?.images?.[0]?.url ||
+                  "https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300";
 
-              return (
-                <motion.div
-                  key={track?.id || idx}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.2, delay: idx * 0.015 }}
-                  className={`flex items-center gap-3 py-2 px-2 rounded-xl liquid-glass-row group ${
-                    isThisPlaying ? "bg-destructive/15 border border-destructive/40" : ""
-                  }`}
-                >
-                  <div className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-destructive transition-colors shrink-0">
-                    {idx + 1}
-                  </div>
-
-                  <div
-                    className="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 relative rounded-lg border border-white/10 shadow-sm cursor-pointer"
-                    onClick={() => track?.id && toggleTrack(track.id, previewUrl)}
+                return (
+                  <motion.div
+                    key={`${track?.id || "saved"}-${idx}`}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.2, delay: idx * 0.015 }}
+                    className={`flex items-center gap-3 py-2 px-2 rounded-xl liquid-glass-row group ${
+                      isThisPlaying ? "bg-destructive/15 border border-destructive/40" : ""
+                    }`}
                   >
-                    <img
-                      src={albumCover}
-                      alt={track?.name}
-                      className="h-full w-full object-cover group-hover:scale-105 transition-all duration-300"
-                    />
+                    <div className="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-destructive transition-colors shrink-0">
+                      {idx + 1}
+                    </div>
+
                     <div
-                      className={`absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity ${
-                        isThisPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                      }`}
+                      className="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 relative rounded-lg border border-white/10 shadow-sm cursor-pointer"
+                      onClick={() => track?.id && toggleTrack(track.id, previewUrl)}
                     >
-                      {isThisPlaying ? (
-                        <div className="flex items-end gap-0.5 h-3">
-                          <span className="w-0.5 bg-destructive animate-eq-1" />
-                          <span className="w-0.5 bg-destructive animate-eq-2" />
-                        </div>
-                      ) : (
-                        <Play className="h-3.5 w-3.5 text-white fill-white ml-0.5" />
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
-                    <div className="flex flex-col min-w-0">
-                      <h4
-                        className={`font-mono text-xs sm:text-sm font-medium truncate cursor-pointer transition-colors ${
-                          isThisPlaying ? "text-destructive font-bold" : "text-foreground group-hover:text-destructive"
+                      <img
+                        src={albumCover}
+                        alt={track?.name}
+                        className="h-full w-full object-cover group-hover:scale-105 transition-all duration-300"
+                      />
+                      <div
+                        className={`absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity ${
+                          isThisPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                         }`}
-                        onClick={() => track?.id && toggleTrack(track.id, previewUrl)}
                       >
-                        {track?.name}
-                      </h4>
-                      <p className="text-[10px] text-muted-foreground truncate font-mono mt-0.5">
-                        {track?.artists?.map((a) => a.name).join(", ")}
-                      </p>
+                        {isThisPlaying ? (
+                          <div className="flex items-end gap-0.5 h-3">
+                            <span className="w-0.5 bg-destructive animate-eq-1" />
+                            <span className="w-0.5 bg-destructive animate-eq-2" />
+                          </div>
+                        ) : (
+                          <Play className="h-3.5 w-3.5 text-white fill-white ml-0.5" />
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Tooltip>
-                        <TooltipTrigger
-                          className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
-                          onClick={() => window.open(track?.external_urls?.spotify || "#", "_blank")}
+                    <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
+                      <div className="flex flex-col min-w-0">
+                        <h4
+                          className={`font-mono text-xs sm:text-sm font-medium truncate cursor-pointer transition-colors ${
+                            isThisPlaying ? "text-destructive font-bold" : "text-foreground group-hover:text-destructive"
+                          }`}
+                          onClick={() => track?.id && toggleTrack(track.id, previewUrl)}
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </TooltipTrigger>
-                        <TooltipContent className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
-                          Play on Spotify
-                        </TooltipContent>
-                      </Tooltip>
-                      <span className="text-[10px] sm:text-xs font-mono text-muted-foreground w-12 text-right">
-                        {formatDuration(track?.duration_ms || 0)}
-                      </span>
+                          {track?.name}
+                        </h4>
+                        <p className="text-[10px] text-muted-foreground truncate font-mono mt-0.5">
+                          {track?.artists?.map((a) => a.name).join(", ")}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Tooltip>
+                          <TooltipTrigger
+                            className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                            onClick={() => window.open(track?.external_urls?.spotify || "#", "_blank")}
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </TooltipTrigger>
+                          <TooltipContent className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
+                            Play on Spotify
+                          </TooltipContent>
+                        </Tooltip>
+                        <span className="text-[10px] sm:text-xs font-mono text-muted-foreground w-12 text-right">
+                          {formatDuration(track?.duration_ms || 0)}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </motion.div>
-              );
-            })}
+                  </motion.div>
+                );
+              })
+            )}
           </div>
         </CardContent>
       </Card>

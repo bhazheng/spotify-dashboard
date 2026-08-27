@@ -11,8 +11,6 @@ import { HistoryAndPlaylists } from "@/components/history-and-playlists";
 import { LibraryAndSaved } from "@/components/library-and-saved";
 import { SpotifySearchBox } from "@/components/spotify-search-box";
 import { RecommendationsView } from "@/components/recommendations-view";
-import { DiscoverSection } from "@/components/discover-section";
-import { NowPlayingBar } from "@/components/now-playing-bar";
 import { GenreCloud } from "@/components/genre-cloud";
 import { LiveTasteRadar } from "@/components/live-telemetry/live-taste-radar";
 import { LivePopularityMatrix } from "@/components/live-telemetry/live-popularity-matrix";
@@ -43,7 +41,7 @@ export default function DashboardPage() {
       {/* Floating Section Dock on Wide Viewports */}
       {isLoggedIn && <SectionDock />}
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8 pb-32 relative z-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8 relative z-10">
         <AnimatePresence mode="wait">
           {/* State 1: Active Live Dashboard Session */}
           {isLoggedIn ? (
@@ -142,18 +140,10 @@ export default function DashboardPage() {
                 <LibraryAndSaved />
               </div>
 
-              {/* 6. Browse Discovery: New Releases */}
-              <div id="section-discovery">
-                <DiscoverSection />
-              </div>
-
-              {/* 7. History & Playlists */}
+              {/* 6. History & Playlists */}
               <div id="section-playlists">
                 <HistoryAndPlaylists />
               </div>
-
-              {/* 8. Sticky Live Playback Control Bar */}
-              <NowPlayingBar />
             </motion.div>
           ) : (
             /* State 2: Modern Liquid Acrylic Login Gate */
@@ -236,11 +226,21 @@ export default function DashboardPage() {
       </main>
 
       {/* Craft Footer */}
-      <footer className="border-t border-[rgba(168,153,132,0.18)] py-5 mt-auto bg-[#282828]/70 backdrop-blur-xl relative z-10">
-        <div className="max-w-7xl mx-auto px-4 text-center text-[10px] sm:text-[11px] font-mono text-muted-foreground space-y-1">
-          <p>Spotify Analytics Dashboard • Liquid Acrylic Design System</p>
-          <p className="opacity-75 text-[9px]">
-            Responsive across Mobile (375px+), Tablet (768px+), and Desktop (1024px+).
+      <footer className="border-t border-[rgba(168,153,132,0.18)] py-6 mt-auto bg-[#282828]/95 backdrop-blur-xl relative z-10">
+        <div className="max-w-7xl mx-auto px-4 text-center text-xs font-mono text-muted-foreground space-y-2">
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <span>Crafted & Built by</span>
+            <a
+              href="https://github.com/bhazheng"
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary font-bold hover:underline inline-flex items-center gap-1 transition-colors"
+            >
+              Akbar Lucky Basuki (@bhazheng)
+            </a>
+          </div>
+          <p className="text-[10px] text-muted-foreground/75">
+            Spotify Analytics Dashboard • Liquid Acrylic Audio OS
           </p>
         </div>
       </footer>

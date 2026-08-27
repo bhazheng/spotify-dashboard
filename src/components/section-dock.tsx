@@ -26,7 +26,7 @@ export function SectionDock() {
   ];
 
   return (
-    <div className="fixed right-3 sm:right-5 top-1/2 -translate-y-1/2 z-40 hidden 2xl:flex flex-col gap-2 p-2 rounded-2xl border border-white/10 bg-[#1e1e1e]/70 backdrop-blur-2xl shadow-2xl ring-1 ring-white/5">
+    <div className="fixed right-2 sm:right-4 top-1/2 -translate-y-1/2 z-40 hidden md:flex flex-col gap-2 p-2 rounded-2xl border border-white/10 bg-[#1e1e1e]/80 backdrop-blur-2xl shadow-2xl ring-1 ring-white/5">
       {sections.map((sec) => {
         const Icon = sec.icon;
         return (

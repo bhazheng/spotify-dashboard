@@ -25,13 +25,13 @@ function formatDuration(ms: number) {
 
 export function TopTracks() {
   const [timeRange, setTimeRange] = useState<TimeRange>("medium_term");
-  const { data: tracks = [], isLoading, error, refetch } = useTopTracks(timeRange);
+  const { data: tracks = [], isLoading, error, refetch } = useTopTracks(timeRange, 50);
   const { playingTrackId, isPlaying, toggleTrack } = useAudioPreview();
 
   return (
-    <Card className="liquid-glass-card border border-white/10 rounded-2xl overflow-hidden p-4 sm:p-5">
-      <CardHeader className="p-0 pb-4 border-b border-white/10">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <Card className="liquid-glass border-none h-full relative overflow-hidden p-3 sm:px-3.5 sm:py-3 md:px-4 md:py-3">
+      <CardHeader className="p-0 pb-2.5 border-b border-white/5 relative z-10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <CardTitle className="text-sm sm:text-base font-mono flex items-center gap-2 text-foreground">
               <Disc3 className="h-4 w-4 text-primary" />
@@ -44,14 +44,14 @@ export function TopTracks() {
           </div>
 
           {/* Liquid Acrylic Time Range Switcher */}
-          <div className="flex items-center p-1 bg-white/5 border border-white/10 rounded-xl">
+          <div className="flex items-center p-1 bg-white/5 border border-white/10 rounded-xl w-full sm:w-auto justify-between sm:justify-start">
             {TIME_RANGES.map((t) => {
               const active = timeRange === t.id;
               return (
                 <button
                   key={t.id}
                   onClick={() => setTimeRange(t.id)}
-                  className={`relative px-3 py-1 text-[10px] font-mono rounded-lg transition-all ${
+                  className={`relative flex-1 sm:flex-initial text-center px-2.5 sm:px-3 py-1 text-[10px] font-mono rounded-lg transition-all ${
                     active 
                       ? "bg-primary text-primary-foreground font-bold shadow-sm shadow-primary/25 border border-primary" 
                       : "text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent"
@@ -65,18 +65,18 @@ export function TopTracks() {
         </div>
       </CardHeader>
 
-      <CardContent className="p-0 pt-4">
+      <CardContent className="p-0 pt-3">
         {error ? (
           <ApiErrorCard
             statusCode={(error as any)?.statusCode || 500}
             error={(error as any)?.details?.error || "Top Tracks Fetch Failed"}
             message={(error as any)?.details?.message || error.message}
-            endpoint={`/api/spotify/top-tracks?time_range=${timeRange}`}
+            endpoint={`/api/spotify/top-tracks?time_range=${timeRange}&limit=50`}
             onRetry={() => refetch()}
           />
         ) : (
           <>
-            <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
+            <div className="flex items-center justify-between gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
               <span className="w-4 text-center">#</span>
               <span className="flex-1 min-w-0">Track &amp; Artist</span>
               <span className="w-12 text-right shrink-0">Time</span>

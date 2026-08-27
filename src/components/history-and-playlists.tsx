@@ -75,7 +75,7 @@ export function HistoryAndPlaylists() {
 
                 return (
                   <motion.div
-                    key={track?.id || idx}
+                    key={`${track?.id || "track"}-${item.played_at || idx}`}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.2, delay: idx * 0.015 }}

@@ -50,103 +50,91 @@ export function ProgressiveVaultAnalytics({
   return (
     <div className="space-y-6 pt-2">
       {/* Stage 1: Top Albums Vinyl Gallery */}
-      <AnimatePresence mode="wait">
-        {renderedStage >= 1 && (
-          <motion.div
-            key="stage-1"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-          >
-            <TopAlbumsGallery
-              dateRange={dateRange}
-              accessToken={accessToken}
-              onSelectAlbum={onSelectAlbum}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {renderedStage >= 1 && (
+        <motion.div
+          key="stage-1"
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+        >
+          <TopAlbumsGallery
+            dateRange={dateRange}
+            accessToken={accessToken}
+            onSelectAlbum={onSelectAlbum}
+          />
+        </motion.div>
+      )}
 
       {/* Stage 2: Top Genres & Sound Spectrum (Vault Edition) */}
-      <AnimatePresence mode="wait">
-        {renderedStage >= 2 && (
-          <motion.div
-            key="stage-2"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-          >
-            <VaultTopGenresSpectrum dateRange={dateRange} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {renderedStage >= 2 && (
+        <motion.div
+          key="stage-2"
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+        >
+          <VaultTopGenresSpectrum dateRange={dateRange} />
+        </motion.div>
+      )}
 
       {/* Stage 3: Monthly Velocity & Peak Barometer */}
-      <AnimatePresence mode="wait">
-        {renderedStage >= 3 && (
-          <motion.div
-            key="stage-3"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-          >
-            <MonthlyVelocityBarometer dateRange={dateRange} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {renderedStage >= 3 && (
+        <motion.div
+          key="stage-3"
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+        >
+          <MonthlyVelocityBarometer dateRange={dateRange} />
+        </motion.div>
+      )}
 
       {/* Stage 4: 365-Day Daily Activity Matrix */}
-      <AnimatePresence mode="wait">
-        {renderedStage >= 4 && (
-          <motion.div
-            key="stage-4"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-          >
-            <CalendarStreakHeatmap dateRange={dateRange} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {renderedStage >= 4 && (
+        <motion.div
+          key="stage-4"
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+        >
+          <CalendarStreakHeatmap dateRange={dateRange} />
+        </motion.div>
+      )}
 
       {/* Stage 5: Discovery vs Comfort Zone Timeline */}
-      <AnimatePresence mode="wait">
-        {renderedStage >= 5 && (
-          <motion.div
-            key="stage-5"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-          >
-            <DiscoveryVsComfortZone dateRange={dateRange} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {renderedStage >= 5 && (
+        <motion.div
+          key="stage-5"
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+        >
+          <DiscoveryVsComfortZone dateRange={dateRange} />
+        </motion.div>
+      )}
 
       {/* Stage 6: Deep Statistical Metrics Grid */}
-      <AnimatePresence mode="wait">
-        {renderedStage >= 6 && (
-          <motion.div
-            key="stage-6"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-            className="grid grid-cols-1 lg:grid-cols-2 gap-6"
-          >
-            {/* Track Duration Histogram */}
-            <TrackDurationSpectrum dateRange={dateRange} />
+      {renderedStage >= 6 && (
+        <motion.div
+          key="stage-6"
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+          className="grid grid-cols-1 lg:grid-cols-2 gap-6"
+        >
+          {/* Track Duration Histogram */}
+          <TrackDurationSpectrum dateRange={dateRange} />
 
-            {/* Listening Session & Marathon Analyzer */}
-            <ListeningSessionAnalyzer dateRange={dateRange} />
+          {/* Listening Session & Marathon Analyzer */}
+          <ListeningSessionAnalyzer dateRange={dateRange} />
 
-            {/* 24-Hour Polar Clock / Golden Hour */}
-            <CircularGoldenHourClock dateRange={dateRange} />
+          {/* 24-Hour Polar Clock / Golden Hour */}
+          <CircularGoldenHourClock dateRange={dateRange} />
 
-            {/* Listening Behavior & Platform Breakdown */}
-            <ListeningBehaviorBreakdown dateRange={dateRange} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+          {/* Listening Behavior & Platform Breakdown */}
+          <ListeningBehaviorBreakdown dateRange={dateRange} />
+        </motion.div>
+      )}
 
       {/* Progressive Processing Indicator when not all stages are finished */}
       {renderedStage > 0 && renderedStage < 6 && (

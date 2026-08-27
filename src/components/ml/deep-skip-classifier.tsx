@@ -243,7 +243,7 @@ export function DeepSkipClassifier({
                   Skip rate percentage by hour of day (peaks indicate restlessness or distraction):
                 </span>
                 <div className="h-44 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" debounce={50} minWidth={0} minHeight={0}>
                     <BarChart data={data.timeOfDayRisk} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                       <XAxis dataKey="timeSlot" tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 9, fontFamily: "monospace" }} />
                       <YAxis tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 9, fontFamily: "monospace" }} />

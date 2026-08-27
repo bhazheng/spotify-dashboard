@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { NowPlayingBar } from "@/components/now-playing-bar";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -31,7 +32,10 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased font-sans`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans selection:bg-primary/25">
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          <NowPlayingBar />
+        </Providers>
       </body>
     </html>
   );

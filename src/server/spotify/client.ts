@@ -127,9 +127,11 @@ export async function spotifyFetch<T>(
     ? endpoint
     : `https://api.spotify.com/v1${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
 
+  const isMutation = options.method && options.method !== "GET" && options.method !== "HEAD";
+  const retriesLimit = isMutation ? 0 : maxRetries;
   let attempt = 0;
 
-  while (attempt <= maxRetries) {
+  while (attempt <= retriesLimit) {
     await acquireSlot();
     try {
       const res = await fetch(url, {
@@ -151,7 +153,7 @@ export async function spotifyFetch<T>(
         globalBlockedUntil = Date.now() + retryAfterSec * 1000;
         console.warn(`[Spotify API] Rate limited (429). Throttling for ${retryAfterSec}s.`);
 
-        if (attempt < maxRetries) {
+        if (!isMutation && attempt < retriesLimit) {
           attempt++;
           await wait(retryAfterSec * 1000);
           continue;
@@ -165,7 +167,7 @@ export async function spotifyFetch<T>(
       }
 
       // Transient HTTP 5xx Server Errors
-      if (res.status >= 500 && attempt < maxRetries) {
+      if (!isMutation && res.status >= 500 && attempt < retriesLimit) {
         attempt++;
         await wait(Math.pow(2, attempt) * 1000);
         continue;
@@ -185,17 +187,23 @@ export async function spotifyFetch<T>(
         throw new SpotifyError(errorMessage, res.status);
       }
 
-      // 204 No Content
-      if (res.status === 204) {
+      // 204 No Content (Standard for next, previous, play, pause, etc.)
+      if (res.status === 204 || res.headers.get("content-length") === "0") {
         return null as unknown as T;
       }
 
-      return (await res.json()) as T;
+      // Check if response has JSON body before trying to parse
+      const contentType = res.headers.get("content-type");
+      if (contentType && contentType.includes("application/json")) {
+        return (await res.json()) as T;
+      }
+
+      return null as unknown as T;
     } catch (error) {
       if (error instanceof SpotifyError) {
         throw error;
       }
-      if (attempt < maxRetries) {
+      if (!isMutation && attempt < retriesLimit) {
         attempt++;
         await wait(Math.pow(2, attempt) * 1000);
       } else {

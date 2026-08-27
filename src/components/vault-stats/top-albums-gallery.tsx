@@ -64,7 +64,7 @@ export function TopAlbumsGallery({
   return (
     <Card className="liquid-glass border-none h-full relative overflow-hidden [content-visibility:auto] [contain-intrinsic-size:240px]">
       <CardHeader className="pb-3 border-b border-white/5 relative z-10">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <CardTitle className="text-sm sm:text-base font-mono text-primary flex items-center gap-2">
               <Disc3 className="h-4 w-4 text-accent" /> Top Albums Vinyl Gallery
@@ -74,8 +74,8 @@ export function TopAlbumsGallery({
             </CardDescription>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono text-muted-foreground bg-black/40 px-2 py-1 rounded border border-white/10">
+          <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+            <span className="text-[10px] font-mono text-muted-foreground bg-black/40 px-2 py-1 rounded border border-white/10 shrink-0">
               {showAll ? `All (${allAlbums.length})` : `Top 8 of ${allAlbums.length}`}
             </span>
             {allAlbums.length > 8 && (

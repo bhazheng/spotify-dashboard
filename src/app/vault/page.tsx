@@ -80,8 +80,8 @@ export default function VaultPage() {
   const [sortBy, setSortBy] = useState<"plays" | "ms">("ms");
   const [showAllArtists, setShowAllArtists] = useState(false);
   const [showAllTracks, setShowAllTracks] = useState(false);
-  const [artistLimit, setArtistLimit] = useState(50);
-  const [trackLimit, setTrackLimit] = useState(50);
+  const [artistLimit, setArtistLimit] = useState(10);
+  const [trackLimit, setTrackLimit] = useState(10);
   const [dashboardStage, setDashboardStage] = useState<number>(stats ? 3 : 0);
   const [selectedArtistForChart, setSelectedArtistForChart] = useState<string | null>(null);
   const [selectedTrackForChart, setSelectedTrackForChart] = useState<{ name: string; artist: string; uri?: string } | null>(null);
@@ -498,26 +498,28 @@ export default function VaultPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.35, ease: "easeOut" }}
                       >
-                        <Card className="shadow-none border-none bg-transparent">
-                          <CardHeader className="p-0 pb-3 border-b border-border/20">
-                            <div className="flex items-center justify-between">
+                        <Card className="liquid-glass border-none h-full relative overflow-hidden p-3 sm:px-3.5 sm:py-3 md:px-4 md:py-3 rounded-2xl shadow-lg">
+                          <CardHeader className="p-0 pb-2.5 border-b border-white/5 relative z-10">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <CardTitle className="text-sm sm:text-base font-mono flex items-center gap-2 text-primary">
                                 <User className="h-4 w-4" />
                                 <span>Top Artists</span>
                               </CardTitle>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                                 <span className="text-[10px] font-mono text-muted-foreground">
-                                  {showAllArtists ? `Showing ${Math.min(artistLimit, stats.topArtists.length)} of ${stats.topArtists.length}` : `Top 50 of ${stats.topArtists.length}`}
+                                  {showAllArtists ? `Showing ${Math.min(artistLimit, stats.topArtists.length)} of ${stats.topArtists.length}` : `Top 10 of ${stats.topArtists.length}`}
                                 </span>
-                                {stats.topArtists.length > 50 && (
+
+                                {stats.topArtists.length > 10 && (
                                   <Button
                                     size="sm"
                                     onClick={() => {
-                                      if (showAllArtists) {
-                                        setShowAllArtists(false);
+                                      if (!showAllArtists) {
                                         setArtistLimit(50);
-                                      } else {
                                         setShowAllArtists(true);
+                                      } else {
+                                        setArtistLimit(10);
+                                        setShowAllArtists(false);
                                       }
                                     }}
                                     className={`h-7 px-3 text-[10px] font-mono font-bold shrink-0 transition-all ${
@@ -532,7 +534,7 @@ export default function VaultPage() {
                               </div>
                             </div>
                           </CardHeader>
-                          <CardContent className="p-0 pt-3">
+                          <CardContent className="p-0 pt-2.5">
                             <div 
                               onScroll={(e) => {
                                 if (!showAllArtists) return;
@@ -550,15 +552,18 @@ export default function VaultPage() {
                                 <span className="w-16 text-right shrink-0">Plays</span>
                                 <span className="w-16 text-right shrink-0 hidden sm:inline-block">Hours</span>
                               </div>
-                              {(showAllArtists ? stats.topArtists.slice(0, artistLimit) : stats.topArtists.slice(0, 50)).map((artist, idx) => (
-                                <ArtistRowItem 
-                                  key={artist.name + idx}
-                                  artist={artist}
-                                  idx={idx}
-                                  accessToken={session?.accessToken}
-                                  onClick={() => setSelectedArtistForChart(artist.name)}
-                                />
-                              ))}
+                              {/* Artists List rendering */}
+                              {stats.topArtists
+                                .slice(0, showAllArtists ? artistLimit : 10)
+                                .map((artist, idx) => (
+                                  <ArtistRowItem 
+                                    key={artist.name + idx}
+                                    artist={artist}
+                                    idx={idx}
+                                    accessToken={session?.accessToken}
+                                    onClick={() => setSelectedArtistForChart(artist.name)}
+                                  />
+                                ))}
                               {showAllArtists && artistLimit < stats.topArtists.length && (
                                 <div className="py-3 text-center text-[10px] font-mono text-muted-foreground/60 animate-pulse">
                                   Scroll down to load more artists...
@@ -580,26 +585,28 @@ export default function VaultPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.35, ease: "easeOut" }}
                       >
-                        <Card className="shadow-none border-none bg-transparent">
-                          <CardHeader className="p-0 pb-3 border-b border-border/20">
-                            <div className="flex items-center justify-between">
+                        <Card className="liquid-glass border-none h-full relative overflow-hidden p-3 sm:px-3.5 sm:py-3 md:px-4 md:py-3 rounded-2xl shadow-lg">
+                          <CardHeader className="p-0 pb-2.5 border-b border-white/5 relative z-10">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <CardTitle className="text-sm sm:text-base font-mono flex items-center gap-2 text-accent">
                                 <Disc3 className="h-4 w-4" />
                                 <span>Top Tracks</span>
                               </CardTitle>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                                 <span className="text-[10px] font-mono text-muted-foreground">
-                                  {showAllTracks ? `Showing ${Math.min(trackLimit, stats.topTracks.length)} of ${stats.topTracks.length}` : `Top 50 of ${stats.topTracks.length}`}
+                                  {showAllTracks ? `Showing ${Math.min(trackLimit, stats.topTracks.length)} of ${stats.topTracks.length}` : `Top 10 of ${stats.topTracks.length}`}
                                 </span>
-                                {stats.topTracks.length > 50 && (
+
+                                {stats.topTracks.length > 10 && (
                                   <Button
                                     size="sm"
                                     onClick={() => {
-                                      if (showAllTracks) {
-                                        setShowAllTracks(false);
+                                      if (!showAllTracks) {
                                         setTrackLimit(50);
-                                      } else {
                                         setShowAllTracks(true);
+                                      } else {
+                                        setTrackLimit(10);
+                                        setShowAllTracks(false);
                                       }
                                     }}
                                     className={`h-7 px-3 text-[10px] font-mono font-bold shrink-0 transition-all ${
@@ -632,15 +639,18 @@ export default function VaultPage() {
                                 <span className="w-16 text-right shrink-0">Plays</span>
                                 <span className="w-16 text-right shrink-0 hidden sm:inline-block">Hours</span>
                               </div>
-                              {(showAllTracks ? stats.topTracks.slice(0, trackLimit) : stats.topTracks.slice(0, 50)).map((track, idx) => (
-                                <TrackRowItem
-                                  key={(track.uri || track.name) + idx}
-                                  track={track}
-                                  idx={idx}
-                                  accessToken={session?.accessToken}
-                                  onClick={() => setSelectedTrackForChart({ name: track.name, artist: track.artist, uri: track.uri })}
-                                />
-                              ))}
+                              {/* Tracks List rendering */}
+                              {stats.topTracks
+                                .slice(0, showAllTracks ? trackLimit : 10)
+                                .map((track, idx) => (
+                                  <TrackRowItem
+                                    key={(track.uri || track.name) + idx}
+                                    track={track}
+                                    idx={idx}
+                                    accessToken={session?.accessToken}
+                                    onClick={() => setSelectedTrackForChart({ name: track.name, artist: track.artist, uri: track.uri })}
+                                  />
+                                ))}
                               {showAllTracks && trackLimit < stats.topTracks.length && (
                                 <div className="py-3 text-center text-[10px] font-mono text-muted-foreground/60 animate-pulse">
                                   Scroll down to load more tracks...
@@ -684,6 +694,26 @@ export default function VaultPage() {
           </AnimatePresence>
         )}
       </main>
+
+      {/* Craft Footer */}
+      <footer className="border-t border-[rgba(168,153,132,0.18)] py-6 mt-auto bg-[#282828]/95 backdrop-blur-xl relative z-10">
+        <div className="max-w-7xl mx-auto px-4 text-center text-xs font-mono text-muted-foreground space-y-2">
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <span>Crafted & Built by</span>
+            <a
+              href="https://github.com/bhazheng"
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary font-bold hover:underline inline-flex items-center gap-1 transition-colors"
+            >
+              Akbar Lucky Basuki (@bhazheng)
+            </a>
+          </div>
+          <p className="text-[10px] text-muted-foreground/75">
+            Spotify Analytics Dashboard • Extended Historical Vault Intelligence
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

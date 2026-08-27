@@ -112,29 +112,29 @@ export function MLSelector({
   return (
     <div className="space-y-6">
       {/* Interactive Model Selector Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
         {mlModels.map((m) => {
           const isSelected = selectedModelId === m.id;
           return (
             <button
               key={m.id}
               onClick={() => setSelectedModelId(isSelected ? null : m.id)}
-              className={`p-3.5 rounded-xl text-left transition-all border flex flex-col justify-between gap-3 relative overflow-hidden group ${
+              className={`p-2.5 sm:p-3.5 rounded-xl text-left transition-all border flex flex-col justify-between gap-2 sm:gap-3 relative overflow-hidden group ${
                 isSelected
-                  ? "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-[1.02]"
+                  ? "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-[1.01]"
                   : "liquid-glass border-white/5 hover:border-white/20 hover:bg-white/5 text-foreground"
               }`}
             >
               <div className="flex items-start justify-between w-full">
                 <div
-                  className={`p-2 rounded-lg ${
+                  className={`p-1.5 sm:p-2 rounded-lg ${
                     isSelected ? "bg-black/20 text-primary-foreground" : "bg-black/30 text-primary"
                   }`}
                 >
                   {m.icon}
                 </div>
                 <span
-                  className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                  className={`text-[8px] sm:text-[9px] font-mono font-bold px-1 sm:px-1.5 py-0.5 rounded truncate max-w-[85px] sm:max-w-none ${
                     isSelected
                       ? "bg-black/30 text-primary-foreground"
                       : "bg-white/5 text-muted-foreground border border-white/10"
@@ -145,9 +145,9 @@ export function MLSelector({
               </div>
 
               <div>
-                <h4 className="font-mono text-xs sm:text-sm font-bold truncate">{m.name}</h4>
+                <h4 className="font-mono text-[11px] sm:text-xs md:text-sm font-bold truncate leading-tight">{m.name}</h4>
                 <p
-                  className={`text-[10px] font-mono line-clamp-2 mt-1 leading-snug ${
+                  className={`text-[9px] sm:text-[10px] font-mono line-clamp-1 sm:line-clamp-2 mt-0.5 sm:mt-1 leading-tight sm:leading-snug ${
                     isSelected ? "text-primary-foreground/80" : "text-muted-foreground"
                   }`}
                 >
