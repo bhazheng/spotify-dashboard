@@ -102,6 +102,9 @@ CREATE TABLE IF NOT EXISTS plays (
     FOREIGN KEY (track_uri) REFERENCES tracks(id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
+-- Backward-compatible column addition for pre-existing single-user plays table
+ALTER TABLE plays ADD COLUMN user_id TEXT DEFAULT 'default_user';
+
 -- Strict Unique Constraint: Prevents duplicate stream logs if user re-uploads same history
 CREATE UNIQUE INDEX IF NOT EXISTS idx_plays_unique_event ON plays(user_id, track_uri, timestamp);
 
