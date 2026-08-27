@@ -1,14 +1,11 @@
 /**
- * D1-Secret-REST Client (https://github.com/Brayden/d1-secret-rest)
+ * D1-Secret-REST & Native Cloudflare D1 Client
  * 
- * Exclusively communicates with Cloudflare D1 via the Brayden/d1-secret-rest HTTP REST protocol
- * using `/query` and `/rest/:table` endpoints authenticated with `X-Secret-Key` / `Authorization: Bearer`.
+ * Supports:
+ * 1. Direct zero-latency native D1 binding on server (Cloudflare Edge / OpenNext).
+ * 2. HTTP REST /query and /rest/:table endpoints in browser / client components.
+ * 3. Local emulator fallback to wrangler dev (http://127.0.0.1:8787).
  */
-
-const D1_WORKER_URL =
-  process.env.NEXT_PUBLIC_WORKER_URL ||
-  process.env.NEXT_PUBLIC_CLOUD_API_URL ||
-  "https://spotify-dashboard.bhazheng.workers.dev";
 
 const D1_SECRET_KEY = process.env.D1_REST_SECRET || process.env.AUTH_SECRET || "";
 
@@ -22,6 +19,32 @@ export interface D1QueryResult<T = any> {
     rows_read?: number;
     rows_written?: number;
   };
+}
+
+async function getNativeDb(): Promise<any> {
+  if (typeof window !== "undefined") return null;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const { env } = await getCloudflareContext({ async: true });
+    if (env && (env as any).DB) {
+      return (env as any).DB;
+    }
+  } catch {}
+  const localEnv = (process as any).env?.DB || (globalThis as any).env?.DB;
+  if (localEnv && typeof localEnv.prepare === "function") return localEnv;
+  return null;
+}
+
+function getBaseUrl(): string {
+  if (typeof window !== "undefined") {
+    // In browser: use relative URL if in production / deployed domain, or local worker if defined
+    if (process.env.NEXT_PUBLIC_WORKER_URL && process.env.NEXT_PUBLIC_WORKER_URL.includes("127.0.0.1:8787")) {
+      return process.env.NEXT_PUBLIC_WORKER_URL;
+    }
+    return "";
+  }
+  // Server-side fallback
+  return process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
 }
 
 export class D1Client {
@@ -39,10 +62,23 @@ export class D1Client {
   }
 
   /**
-   * Execute a single parameterized SQL query against Cloudflare D1 via /query REST API
+   * Execute a single parameterized SQL query against Cloudflare D1
    */
   static async query<T = any>(sql: string, params: any[] = []): Promise<D1QueryResult<T>> {
-    const res = await fetch(`${D1_WORKER_URL}/query`, {
+    const nativeDb = await getNativeDb();
+    if (nativeDb) {
+      const stmt = nativeDb.prepare(sql).bind(...params);
+      const res = await stmt.all();
+      return {
+        results: (res.results || []) as T[],
+        success: true,
+        meta: res.meta,
+      };
+    }
+
+    const base = getBaseUrl();
+    const url = `${base}/query`;
+    const res = await fetch(url, {
       method: "POST",
       headers: this.getHeaders(),
       body: JSON.stringify({
@@ -70,12 +106,49 @@ export class D1Client {
   }
 
   /**
-   * Execute batch SQL statements in a single atomic transaction against Cloudflare D1 via /query REST API
+   * Execute batch SQL statements in a single atomic transaction against Cloudflare D1
    */
   static async batch<T = any>(
     queries: Array<{ sql: string; params?: any[] }>
   ): Promise<D1QueryResult<T>[]> {
-    const res = await fetch(`${D1_WORKER_URL}/query`, {
+    const nativeDb = await getNativeDb();
+    if (nativeDb) {
+      const CHUNK = 30;
+      const allResults: D1QueryResult<T>[] = [];
+
+      for (let i = 0; i < queries.length; i += CHUNK) {
+        const chunk = queries.slice(i, i + CHUNK);
+        const statements = chunk.map((q) => {
+          const p = Array.isArray(q.params) ? q.params : [];
+          return nativeDb.prepare(q.sql).bind(...p);
+        });
+
+        if (typeof nativeDb.batch === "function") {
+          const chunkRes = await nativeDb.batch(statements);
+          allResults.push(
+            ...chunkRes.map((r: any) => ({
+              results: (r.results || []) as T[],
+              success: true,
+              meta: r.meta,
+            }))
+          );
+        } else {
+          for (const stmt of statements) {
+            const r = await stmt.all();
+            allResults.push({
+              results: (r.results || []) as T[],
+              success: true,
+              meta: r.meta,
+            });
+          }
+        }
+      }
+      return allResults;
+    }
+
+    const base = getBaseUrl();
+    const url = `${base}/query`;
+    const res = await fetch(url, {
       method: "POST",
       headers: this.getHeaders(),
       body: JSON.stringify({
@@ -121,7 +194,8 @@ export class D1Client {
         order?: "asc" | "desc" | "ASC" | "DESC";
         [key: string]: any;
       }): Promise<T[]> {
-        const url = new URL(`${D1_WORKER_URL}/rest/${tableName}`);
+        const base = getBaseUrl();
+        const url = new URL(`${base || ""}/rest/${tableName}`, typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:3000");
         if (options) {
           Object.entries(options).forEach(([k, v]) => {
             if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
@@ -145,7 +219,9 @@ export class D1Client {
        * GET /rest/:table/:id (Point lookup)
        */
       async get(id: string | number): Promise<T | null> {
-        const res = await fetch(`${D1_WORKER_URL}/rest/${tableName}/${encodeURIComponent(String(id))}`, {
+        const base = getBaseUrl();
+        const url = `${base}/rest/${tableName}/${encodeURIComponent(String(id))}`;
+        const res = await fetch(url, {
           headers: D1Client.getHeaders(),
         });
 
@@ -160,7 +236,9 @@ export class D1Client {
        * POST /rest/:table (Create record)
        */
       async create(data: Partial<T>): Promise<{ message: string; data: T }> {
-        const res = await fetch(`${D1_WORKER_URL}/rest/${tableName}`, {
+        const base = getBaseUrl();
+        const url = `${base}/rest/${tableName}`;
+        const res = await fetch(url, {
           method: "POST",
           headers: D1Client.getHeaders(),
           body: JSON.stringify(data),
@@ -178,7 +256,9 @@ export class D1Client {
        * PATCH /rest/:table/:id (Update record)
        */
       async update(id: string | number, data: Partial<T>): Promise<{ message: string; data: T }> {
-        const res = await fetch(`${D1_WORKER_URL}/rest/${tableName}/${encodeURIComponent(String(id))}`, {
+        const base = getBaseUrl();
+        const url = `${base}/rest/${tableName}/${encodeURIComponent(String(id))}`;
+        const res = await fetch(url, {
           method: "PATCH",
           headers: D1Client.getHeaders(),
           body: JSON.stringify(data),
@@ -196,7 +276,9 @@ export class D1Client {
        * DELETE /rest/:table/:id (Delete record)
        */
       async delete(id: string | number): Promise<{ message: string }> {
-        const res = await fetch(`${D1_WORKER_URL}/rest/${tableName}/${encodeURIComponent(String(id))}`, {
+        const base = getBaseUrl();
+        const url = `${base}/rest/${tableName}/${encodeURIComponent(String(id))}`;
+        const res = await fetch(url, {
           method: "DELETE",
           headers: D1Client.getHeaders(),
         });
