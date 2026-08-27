@@ -42,16 +42,22 @@ export function ArtistRowItem({ artist, idx, accessToken, onClick }: ArtistRowPr
 
   // Fetch artist image only when visible and not yet loaded
   useEffect(() => {
-    if (image || !accessToken || !visible) return;
+    if (image || !visible) return;
     let isMounted = true;
 
-    // Stagger by index to spread Spotify API requests smoothly
+    // Stagger by index to spread requests smoothly
     const delay = idx < 10 ? idx * 150 : Math.min(idx * 80, 4000);
     const timer = setTimeout(async () => {
       try {
-        const details = await getSpotifyArtistDetails(artist.name, accessToken);
-        if (isMounted && details?.imageUrl) {
-          setImage(details.imageUrl);
+        const res = await fetch(
+          `/api/spotify/artist-image?artist=${encodeURIComponent(artist.name)}`,
+          accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}
+        );
+        if (res.ok && isMounted) {
+          const details = await res.json();
+          if (details?.imageUrl) {
+            setImage(details.imageUrl);
+          }
         }
       } catch (e) {
         // fail silently

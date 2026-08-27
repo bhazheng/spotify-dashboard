@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { spotifyFetch, RestResponse } from "@/server";
+import { auth, spotifyFetch, RestResponse } from "@/server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,11 +9,8 @@ export async function GET(req: NextRequest) {
     const rawId = searchParams.get("id") || searchParams.get("uri");
     const trackName = searchParams.get("track");
     const artistName = searchParams.get("artist");
-    const accessToken = req.headers.get("authorization")?.replace("Bearer ", "");
-
-    if (!accessToken) {
-      return RestResponse.unauthorized("Missing authorization bearer token.");
-    }
+    const session = await auth();
+    const accessToken = session?.accessToken || req.headers.get("authorization")?.replace("Bearer ", "") || undefined;
 
     // 1. Direct 22-character Spotify Track ID Point Lookup (e.g. 0JBq4P9Jpp37F1PteCgGL1 or spotify:track:0JBq4P9Jpp37F1PteCgGL1)
     if (rawId) {

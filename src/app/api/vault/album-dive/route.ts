@@ -94,7 +94,7 @@ export async function GET(req: NextRequest) {
             plays: row.plays,
             hours: Number((row.ms / 3600000).toFixed(1)),
           })),
-        }, { cacheControl: "public, max-age=60" });
+        }, { cacheControl: "private, max-age=300, stale-while-revalidate=86400" });
       } catch (err: any) {
         console.warn("[album-dive] Local D1 Binding failed. Falling back to Miniflare proxy...");
       }
@@ -117,7 +117,7 @@ export async function GET(req: NextRequest) {
     }
 
     const data = await workerRes.json();
-    return RestResponse.success(data, { cacheControl: "public, max-age=60" });
+    return RestResponse.success(data, { cacheControl: "private, max-age=300, stale-while-revalidate=86400" });
   } catch (error) {
     return RestResponse.serverError(error);
   }

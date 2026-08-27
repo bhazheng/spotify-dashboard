@@ -91,18 +91,18 @@ export default {
               MIN(timestamp) as minDate,
               MAX(timestamp) as maxDate
             FROM plays 
-            WHERE user_id = ? AND timestamp >= ? AND timestamp <= ? AND ms_played >= 10000
+            WHERE user_id = ? AND timestamp BETWEEN ? AND ? AND ms_played >= 10000
           `).bind(userId, start, end),
           env.DB.prepare(`
             SELECT 
               t.artist as name,
-              COUNT(p.id) as plays,
+              COUNT(p.track_uri) as plays,
               SUM(p.ms_played) as ms,
               a.image_url as imageUrl
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
             LEFT JOIN artists a ON t.artist = a.name
-            WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 10000
+            WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
             GROUP BY t.artist
             ORDER BY ${orderCol} DESC
             LIMIT 50
@@ -114,11 +114,11 @@ export default {
               t.id as uri,
               t.album_image_url as albumImageUrl,
               t.audio_preview_url as audioPreviewUrl,
-              COUNT(p.id) as plays,
+              COUNT(p.track_uri) as plays,
               SUM(p.ms_played) as ms
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 10000
+            WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
             GROUP BY t.id
             ORDER BY ${orderCol} DESC
             LIMIT 50
@@ -595,6 +595,7 @@ export default {
 
         // Execute batches in strict relational dependency order:
         // 1. Artists (Parents) -> 2. Albums (Children of Artists) -> 3. Tracks (Children of Albums/Artists) -> 4. Plays (Children of Tracks)
+        const batchLimit = 50;
         const queueBatches = async (statements: any[]) => {
           const batchTasks: Promise<any>[] = [];
           for (let i = 0; i < statements.length; i += batchLimit) {

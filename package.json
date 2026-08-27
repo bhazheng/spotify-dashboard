@@ -52,5 +52,5 @@
     "typescript": "^5",
     "wrangler": "^4.124.0"
   },
-  "packageManager": "pnpm@11.7.0"
+  "packageManager": "pnpm@11.24.0"
 }

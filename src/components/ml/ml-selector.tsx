@@ -90,7 +90,19 @@ const mlModels = [
   },
 ];
 
-export function MLSelector({ isDataInDatabase, dateRange }: { isDataInDatabase: boolean; dateRange?: any }) {
+export function MLSelector({
+  isDataInDatabase,
+  dateRange,
+  onSelectTrack,
+  onSelectArtist,
+  onSelectAlbum,
+}: {
+  isDataInDatabase: boolean;
+  dateRange?: any;
+  onSelectTrack?: (track: { name: string; artist: string; uri?: string }) => void;
+  onSelectArtist?: (artistName: string) => void;
+  onSelectAlbum?: (album: { name: string; artist: string; id?: string }) => void;
+}) {
   const [selectedModelId, setSelectedModelId] = useState<string | null>("personality");
 
   if (!isDataInDatabase) return null;
@@ -157,7 +169,13 @@ export function MLSelector({ isDataInDatabase, dateRange }: { isDataInDatabase: 
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
           >
-            <ActiveComponent isDataInDatabase={isDataInDatabase} dateRange={dateRange} />
+            <ActiveComponent
+              isDataInDatabase={isDataInDatabase}
+              dateRange={dateRange}
+              onSelectTrack={onSelectTrack}
+              onSelectArtist={onSelectArtist}
+              onSelectAlbum={onSelectAlbum}
+            />
           </motion.div>
         )}
       </AnimatePresence>

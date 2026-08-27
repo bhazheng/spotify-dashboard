@@ -24,7 +24,15 @@ function getClusterArtistGradient(name: string) {
   return CLUSTER_AVATAR_GRADIENTS[Math.abs(hash) % CLUSTER_AVATAR_GRADIENTS.length];
 }
 
-export function ContextClusterer({ isDataInDatabase, dateRange }: { isDataInDatabase: boolean; dateRange?: any }) {
+export function ContextClusterer({
+  isDataInDatabase,
+  dateRange,
+  onSelectArtist,
+}: {
+  isDataInDatabase: boolean;
+  dateRange?: any;
+  onSelectArtist?: (artistName: string) => void;
+}) {
   const [selectedCluster, setSelectedCluster] = useState<ContextCluster | null>(null);
 
   const { data, loading: isLoading } = useServerMLModel<ClusteringResult>(
@@ -158,7 +166,8 @@ export function ContextClusterer({ isDataInDatabase, dateRange }: { isDataInData
                         return (
                           <div
                             key={a.name + idx}
-                            className="flex items-center justify-between p-2.5 rounded-xl bg-black/30 border border-white/5 text-xs font-mono hover:bg-white/5 transition-colors group"
+                            onClick={() => onSelectArtist?.(a.name)}
+                            className="flex items-center justify-between p-2.5 rounded-xl bg-black/30 border border-white/5 text-xs font-mono hover:bg-white/5 hover:border-primary/30 transition-all group cursor-pointer"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <span className="text-muted-foreground w-4 text-center">#{idx + 1}</span>

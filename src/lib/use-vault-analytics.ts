@@ -102,16 +102,17 @@ export function useVaultMetric<T>(
   return { data, loading };
 }
 
-function extractMetric<T>(fullData: VaultAnalyticsResult, metric: AnalyticsMetricType): T {
+function extractMetric<T>(fullData: VaultAnalyticsResult | null | undefined, metric: AnalyticsMetricType): T {
+  if (!fullData) return null as any;
   if (metric === "all") return fullData as any;
-  if (metric === "velocity") return fullData.velocity as any;
-  if (metric === "calendar") return fullData.calendar as any;
-  if (metric === "duration") return fullData.durationSpectrum as any;
-  if (metric === "sessions") return fullData.sessions as any;
-  if (metric === "discovery") return fullData.discovery as any;
-  if (metric === "golden-hour") return fullData.goldenHour as any;
-  if (metric === "behavior") return fullData.behavior as any;
-  if (metric === "albums") return fullData.topAlbums as any;
-  if (metric === "genres") return fullData.topGenres as any;
+  if (metric === "velocity") return (fullData.velocity || null) as any;
+  if (metric === "calendar") return (fullData.calendar || null) as any;
+  if (metric === "duration") return (fullData.durationSpectrum || null) as any;
+  if (metric === "sessions") return (fullData.sessions || null) as any;
+  if (metric === "discovery") return (fullData.discovery || null) as any;
+  if (metric === "golden-hour") return (fullData.goldenHour || null) as any;
+  if (metric === "behavior") return (fullData.behavior || null) as any;
+  if (metric === "albums") return (fullData.topAlbums || null) as any;
+  if (metric === "genres") return (fullData.topGenres || null) as any;
   return null as any;
 }

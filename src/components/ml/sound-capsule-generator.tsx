@@ -11,9 +11,11 @@ import { DateRangeFilter } from "@/shared/types";
 export function SoundCapsuleGenerator({
   isDataInDatabase,
   dateRange,
+  onSelectTrack,
 }: {
   isDataInDatabase: boolean;
   dateRange?: DateRangeFilter | null;
+  onSelectTrack?: (track: { name: string; artist: string; uri?: string }) => void;
 }) {
   const [selectedEra, setSelectedEra] = useState<string>("ALL");
 
@@ -115,7 +117,8 @@ export function SoundCapsuleGenerator({
                   return (
                     <div
                       key={track.name + track.artist + idx}
-                      className="p-3 rounded-xl bg-black/25 border border-white/5 hover:border-accent/40 hover:bg-white/5 transition-all flex items-center justify-between gap-3 group"
+                      onClick={() => onSelectTrack?.({ name: track.name, artist: track.artist, uri: track.uri })}
+                      className="p-3 rounded-xl bg-black/25 border border-white/5 hover:border-accent/40 hover:bg-white/5 transition-all flex items-center justify-between gap-3 group cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="h-10 w-10 rounded-lg bg-black/50 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center relative">

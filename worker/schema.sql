@@ -1,7 +1,7 @@
 -- ====================================================================
--- Cloudflare D1 Database Schema - Multi-User Architecture
+-- Cloudflare D1 Database Schema - Optimized Multi-User Architecture
 -- Relational Integrity: Global Shared Catalog (artists -> albums -> tracks) -> User Plays
--- Strict Primary Keys, Foreign Keys, Cascades, and 22-Char Spotify IDs
+-- High-Performance Covering Indexes, NOCASE B-Trees, and PRAGMA Optimization
 -- ====================================================================
 
 -- Enable Foreign Key Constraint Enforcement in SQLite
@@ -10,7 +10,7 @@ PRAGMA foreign_keys = ON;
 -- 1. Global Shared Catalog: Artists (Parent Entity)
 CREATE TABLE IF NOT EXISTS artists (
     id TEXT,                                      -- 22-char Spotify Artist ID (e.g. 7Ln80tUS6He07XvHI8qqHH)
-    name TEXT PRIMARY KEY,                        -- Canonical Artist Name (Primary Key)
+    name TEXT PRIMARY KEY COLLATE NOCASE,         -- Canonical Artist Name (NOCASE index enabled)
     total_ms_played INTEGER DEFAULT 0,
     total_plays INTEGER DEFAULT 0,
     genres TEXT,
@@ -31,8 +31,8 @@ CREATE TABLE IF NOT EXISTS albums (
     id TEXT PRIMARY KEY,                          -- 22-char Spotify Album ID or Canonical ID (${name}:::${artist})
     spotify_id TEXT,                              -- 22-char Spotify Album ID (e.g. 4aawyAB9vmqN3uQ7FjRGTy)
     spotify_uri TEXT,                             -- Spotify Album URI (e.g. spotify:album:4aawyAB9vmqN3uQ7FjRGTy)
-    name TEXT NOT NULL,
-    artist TEXT NOT NULL,                         -- References artists(name)
+    name TEXT NOT NULL COLLATE NOCASE,
+    artist TEXT NOT NULL COLLATE NOCASE,          -- References artists(name)
     total_ms_played INTEGER DEFAULT 0,
     total_plays INTEGER DEFAULT 0,
     image_url TEXT,
@@ -41,17 +41,18 @@ CREATE TABLE IF NOT EXISTS albums (
 );
 
 CREATE INDEX IF NOT EXISTS idx_albums_spotify_id ON albums(spotify_id);
-CREATE INDEX IF NOT EXISTS idx_albums_artist ON albums(artist);
+CREATE INDEX IF NOT EXISTS idx_albums_name_artist ON albums(name COLLATE NOCASE, artist COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_albums_artist ON albums(artist COLLATE NOCASE);
 
 -- 3. Global Shared Catalog: Tracks (Child of Artists and Albums)
 CREATE TABLE IF NOT EXISTS tracks (
     id TEXT PRIMARY KEY,                           -- 22-char Spotify Track ID (e.g. 0JBq4P9Jpp37F1PteCgGL1) or Local ID
     spotify_id TEXT,                              -- 22-char Spotify Track ID
     spotify_uri TEXT,                             -- Full URI (e.g. spotify:track:0JBq4P9Jpp37F1PteCgGL1)
-    name TEXT NOT NULL,
-    artist TEXT NOT NULL,                         -- References artists(name)
+    name TEXT NOT NULL COLLATE NOCASE,
+    artist TEXT NOT NULL COLLATE NOCASE,          -- References artists(name)
     album_id TEXT,                                -- References albums(id)
-    album_name TEXT,
+    album_name TEXT COLLATE NOCASE,
     album_image_url TEXT,
     audio_preview_url TEXT,
     genres TEXT,
@@ -69,7 +70,8 @@ CREATE TABLE IF NOT EXISTS tracks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_tracks_spotify_id ON tracks(spotify_id);
-CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);
+CREATE INDEX IF NOT EXISTS idx_tracks_name_artist ON tracks(name COLLATE NOCASE, artist COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_tracks_album_id ON tracks(album_id);
 CREATE INDEX IF NOT EXISTS idx_tracks_enrichment ON tracks(needs_enrichment);
 
@@ -90,8 +92,11 @@ CREATE TABLE IF NOT EXISTS plays (
 -- Strict Unique Constraint: Prevents duplicate stream logs if user re-uploads same history
 CREATE UNIQUE INDEX IF NOT EXISTS idx_plays_unique_event ON plays(user_id, track_uri, timestamp);
 
--- Covering Indexes for Ultra-Fast Analytics & ML Queries
+-- Covering Indexes for Ultra-Fast Analytics & ML Queries (Index-Only Queries)
 CREATE INDEX IF NOT EXISTS idx_plays_user_timestamp ON plays(user_id, timestamp);
 CREATE INDEX IF NOT EXISTS idx_plays_user_track ON plays(user_id, track_uri);
-CREATE INDEX IF NOT EXISTS idx_plays_is_skip ON plays(is_skip);
+CREATE INDEX IF NOT EXISTS idx_plays_user_track_ms ON plays(user_id, track_uri, ms_played);
 CREATE INDEX IF NOT EXISTS idx_plays_covering_analytics ON plays(user_id, timestamp, track_uri, ms_played);
+
+-- Initial D1 Query Planner Optimization
+PRAGMA optimize;

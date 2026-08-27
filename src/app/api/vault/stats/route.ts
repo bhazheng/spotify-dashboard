@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { VaultService } from "@/server";
+import { VaultService, auth } from "@/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
+    const session = await auth();
     const { searchParams } = new URL(req.url);
     const start = parseInt(searchParams.get("start") || "0", 10);
     const end = parseInt(searchParams.get("end") || String(Date.now()), 10);
     const sortBy = (searchParams.get("sortBy") === "plays" ? "plays" : "ms") as "plays" | "ms";
+    const userId = searchParams.get("userId") || (session?.user as any)?.id || session?.user?.email || "default-user";
 
-    const d1Stats = await VaultService.getD1Stats(start, end, sortBy);
+    const d1Stats = await VaultService.getD1Stats(start, end, sortBy, userId);
 
     if (d1Stats) {
       return NextResponse.json({ ...d1Stats, source: "local-cloudflare-d1" }, {

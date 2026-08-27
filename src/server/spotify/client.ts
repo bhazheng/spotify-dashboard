@@ -48,16 +48,81 @@ function releaseSlot() {
   }
 }
 
+let appTokenCache: { token: string; expiresAt: number } | null = null;
+
+/**
+ * Obtain a Spotify App-Level Client Credentials Token (for public catalog lookups)
+ */
+export async function getClientCredentialsToken(): Promise<string | null> {
+  const clientId = process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "";
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET || process.env.AUTH_SPOTIFY_SECRET || "";
+
+  if (!clientId || !clientSecret) {
+    return null;
+  }
+
+  const now = Date.now();
+  if (appTokenCache && now < appTokenCache.expiresAt) {
+    return appTokenCache.token;
+  }
+
+  try {
+    const basicAuth = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+    const res = await fetch("https://accounts.spotify.com/api/token", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${basicAuth}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+      }),
+    });
+
+    if (!res.ok) {
+      console.warn("[Spotify Client Credentials] Failed to obtain token:", res.status, res.statusText);
+      return null;
+    }
+
+    const data = await res.json();
+    if (data.access_token) {
+      appTokenCache = {
+        token: data.access_token,
+        expiresAt: now + (data.expires_in ?? 3600) * 1000 - 60000, // 1m margin
+      };
+      return appTokenCache.token;
+    }
+  } catch (err) {
+    console.error("[Spotify Client Credentials] Error fetching app token:", err);
+  }
+
+  return null;
+}
+
 /**
  * Server/Client Spotify Web API client with rate-limiting, exponential backoff,
  * Retry-After header adherence, and OpenAPI error handling.
  */
 export async function spotifyFetch<T>(
   endpoint: string,
-  accessToken: string,
+  accessToken?: string | null,
   options: RequestInit = {},
   maxRetries = 3
 ): Promise<T> {
+  let effectiveToken = accessToken;
+
+  // If no user token or if user token is empty/undefined, attempt to use Client Credentials token
+  if (!effectiveToken || effectiveToken === "undefined" || effectiveToken === "null") {
+    const clientToken = await getClientCredentialsToken();
+    if (clientToken) {
+      effectiveToken = clientToken;
+    }
+  }
+
+  if (!effectiveToken) {
+    throw new SpotifyError("Missing/invalid/expired access token", 401);
+  }
+
   const url = endpoint.startsWith("http")
     ? endpoint
     : `https://api.spotify.com/v1${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
@@ -70,7 +135,7 @@ export async function spotifyFetch<T>(
       const res = await fetch(url, {
         ...options,
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${effectiveToken}`,
           "Content-Type": "application/json",
           ...options.headers,
         },

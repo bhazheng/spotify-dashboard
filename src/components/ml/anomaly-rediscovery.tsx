@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -11,9 +11,11 @@ import { DateRangeFilter } from "@/shared/types";
 export function AnomalyRediscoveryEngine({
   isDataInDatabase,
   dateRange,
+  onSelectTrack,
 }: {
   isDataInDatabase: boolean;
   dateRange?: DateRangeFilter | null;
+  onSelectTrack?: (track: { name: string; artist: string; uri?: string }) => void;
 }) {
   const { data, loading: isProcessing } = useServerMLModel<Artifact[]>(
     "anomaly",
@@ -68,7 +70,8 @@ export function AnomalyRediscoveryEngine({
               return (
                 <div
                   key={art.trackName + art.artistName + idx}
-                  className="p-3.5 rounded-xl bg-black/25 border border-white/5 hover:border-secondary/40 hover:bg-white/5 transition-all duration-300 flex flex-col justify-between gap-3 group relative overflow-hidden"
+                  onClick={() => onSelectTrack?.({ name: art.trackName, artist: art.artistName, uri: art.uri })}
+                  className="p-3.5 rounded-xl bg-black/25 border border-white/5 hover:border-secondary/40 hover:bg-white/5 transition-all duration-300 flex flex-col justify-between gap-3 group relative overflow-hidden cursor-pointer"
                 >
                   <div className="flex items-start gap-3 min-w-0">
                     {/* Album Art Frame */}

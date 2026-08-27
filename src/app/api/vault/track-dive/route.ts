@@ -34,28 +34,28 @@ export async function GET(req: NextRequest) {
 
     if (d1Database) {
       try {
-        // High-Speed Primary Key Lookup (idx_plays_user_track)
+        // High-Speed Primary Key Lookup with Index-Only Covering Scans
         const [trackInfoRes, timelineRes, totalsRes] = await d1Database.batch([
           d1Database.prepare(`
             SELECT id as spotifyUri, name, artist, album_name as albumName, album_image_url as albumImageUrl, audio_preview_url as audioPreviewUrl
             FROM tracks
-            WHERE id = ? OR (LOWER(name) = LOWER(?) AND LOWER(artist) = LOWER(?))
+            WHERE id = ? OR (name = ? AND artist = ?)
             LIMIT 1
           `).bind(canonicalTrackId, trackName || "", artistName || ""),
           d1Database.prepare(`
             SELECT 
               strftime('%Y-%m', datetime(p.timestamp / 1000, 'unixepoch')) as ym,
-              COUNT(p.id) as plays,
+              COUNT(p.track_uri) as plays,
               SUM(p.ms_played) as ms
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND (p.track_uri = ? OR (LOWER(t.name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
+            WHERE p.user_id = ? AND (p.track_uri = ? OR (t.name = ? AND t.artist = ?))
             GROUP BY ym
             ORDER BY ym ASC
           `).bind(userId, canonicalTrackId, trackName || "", artistName || ""),
           d1Database.prepare(`
             SELECT 
-              COUNT(p.id) as totalPlays,
+              COUNT(p.track_uri) as totalPlays,
               SUM(p.ms_played) as totalMs,
               MIN(p.timestamp) as firstPlayed,
               MAX(p.timestamp) as lastPlayed,
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
               SUM(CASE WHEN LOWER(p.reason_end) = 'trackdone' OR p.ms_played >= 30000 THEN 1 ELSE 0 END) as completions
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND (p.track_uri = ? OR (LOWER(t.name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
+            WHERE p.user_id = ? AND (p.track_uri = ? OR (t.name = ? AND t.artist = ?))
           `).bind(userId, canonicalTrackId, trackName || "", artistName || ""),
         ]);
 
@@ -93,7 +93,7 @@ export async function GET(req: NextRequest) {
             plays: row.plays,
             hours: Number((row.ms / 3600000).toFixed(1)),
           })),
-        }, { cacheControl: "public, max-age=60" });
+        }, { cacheControl: "private, max-age=300, stale-while-revalidate=86400" });
       } catch (err: any) {
         console.warn("[track-dive] Local D1 Binding failed. Falling back to Miniflare proxy...");
       }
@@ -116,7 +116,7 @@ export async function GET(req: NextRequest) {
     }
 
     const data = await workerRes.json();
-    return RestResponse.success(data, { cacheControl: "public, max-age=60" });
+    return RestResponse.success(data, { cacheControl: "private, max-age=300, stale-while-revalidate=86400" });
   } catch (error) {
     return RestResponse.serverError(error);
   }

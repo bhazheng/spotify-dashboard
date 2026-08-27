@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,9 +11,10 @@ import { DateRangeFilter } from "@/shared/types";
 interface ObsessionLifecycleRadarProps {
   isDataInDatabase: boolean;
   dateRange?: DateRangeFilter | null;
+  onSelectTrack?: (track: { name: string; artist: string; uri?: string }) => void;
 }
 
-export function ObsessionLifecycleRadar({ isDataInDatabase, dateRange }: ObsessionLifecycleRadarProps) {
+export function ObsessionLifecycleRadar({ isDataInDatabase, dateRange, onSelectTrack }: ObsessionLifecycleRadarProps) {
   const { data, loading: isLoading } = useServerMLModel<TrackLifecycle[]>("obsession", isDataInDatabase, dateRange);
   const [filterStage, setFilterStage] = useState<string>("ALL");
 
@@ -71,7 +72,8 @@ export function ObsessionLifecycleRadar({ isDataInDatabase, dateRange }: Obsessi
             {filtered.map((item, idx) => (
               <div
                 key={item.trackName + item.artistName + idx}
-                className="p-3.5 rounded-xl bg-black/20 border border-white/5 space-y-3 hover:border-primary/30 transition-colors"
+                onClick={() => onSelectTrack?.({ name: item.trackName, artist: item.artistName, uri: item.uri })}
+                className="p-3.5 rounded-xl bg-black/20 border border-white/5 space-y-3 hover:border-primary/30 hover:bg-white/5 transition-all cursor-pointer"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">

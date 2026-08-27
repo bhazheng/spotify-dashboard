@@ -45,29 +45,34 @@ export default function VaultPage() {
   };
 
   // Layer 1: Instant 0ms Session Restoration from Local Cache
-  const [stats, setStats] = useState<VaultStats | null>(() => {
+  const [stats, setStats] = useState<VaultStats | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [isQuerying, setIsQuerying] = useState(false);
+  const [availableYears, setAvailableYears] = useState<number[]>([]);
+
+  // Load cached stats from localStorage immediately on mount / userId change
+  useEffect(() => {
     if (typeof window !== "undefined") {
       try {
-        const raw = localStorage.getItem(`${VAULT_STORAGE_KEY}_${userId}`) || localStorage.getItem(VAULT_STORAGE_KEY);
+        const raw =
+          localStorage.getItem(`${VAULT_STORAGE_KEY}_${userId}`) ||
+          localStorage.getItem(VAULT_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.totalPlays > 0) return parsed;
+          if (parsed && parsed.totalPlays > 0) {
+            setStats(parsed);
+            if (parsed.firstPlayDate && parsed.lastPlayDate) {
+              setAvailableYears(computeYears(parsed.firstPlayDate, parsed.lastPlayDate));
+            }
+            setLoading(false);
+            setDashboardStage(3);
+          }
         }
       } catch {
         // ignore
       }
     }
-    return null;
-  });
-
-  const [loading, setLoading] = useState<boolean>(!stats);
-  const [isQuerying, setIsQuerying] = useState(false);
-  const [availableYears, setAvailableYears] = useState<number[]>(() => {
-    if (stats?.firstPlayDate && stats?.lastPlayDate) {
-      return computeYears(stats.firstPlayDate, stats.lastPlayDate);
-    }
-    return [];
-  });
+  }, [userId]);
 
   const [dateRange, setDateRange] = useState<{ start: number; end: number } | null>(null);
   const [customStart, setCustomStart] = useState("");
@@ -664,7 +669,13 @@ export default function VaultPage() {
                         accessToken={session?.accessToken}
                         onSelectAlbum={setSelectedAlbumForChart}
                       />
-                      <MLSelector isDataInDatabase={true} dateRange={dateRange} />
+                      <MLSelector
+                        isDataInDatabase={true}
+                        dateRange={dateRange}
+                        onSelectTrack={setSelectedTrackForChart}
+                        onSelectArtist={setSelectedArtistForChart}
+                        onSelectAlbum={setSelectedAlbumForChart}
+                      />
                     </motion.div>
                   )}
                 </AnimatePresence>

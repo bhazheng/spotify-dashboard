@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
           topTracks: tracksRes.results || [],
           topAlbums: albumsRes.results || [],
           timeline: timelineRes.results || [],
-        }, { cacheControl: "public, max-age=60" });
+        }, { cacheControl: "private, max-age=300, stale-while-revalidate=86400" });
       } catch (err: any) {
         console.warn("[artist-dive] Local D1 Binding failed. Falling back to Miniflare proxy...");
       }
@@ -114,7 +114,7 @@ export async function GET(req: NextRequest) {
     }
 
     const data = await workerRes.json();
-    return RestResponse.success(data, { cacheControl: "public, max-age=60" });
+    return RestResponse.success(data, { cacheControl: "private, max-age=300, stale-while-revalidate=86400" });
   } catch (error) {
     return RestResponse.serverError(error);
   }

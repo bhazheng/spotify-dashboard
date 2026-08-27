@@ -25,7 +25,15 @@ function getArtistGradient(name: string) {
   return AVATAR_GRADIENTS[Math.abs(hash) % AVATAR_GRADIENTS.length];
 }
 
-export function DeepSkipClassifier({ isDataInDatabase, dateRange }: { isDataInDatabase: boolean; dateRange?: any }) {
+export function DeepSkipClassifier({
+  isDataInDatabase,
+  dateRange,
+  onSelectArtist,
+}: {
+  isDataInDatabase: boolean;
+  dateRange?: any;
+  onSelectArtist?: (artistName: string) => void;
+}) {
   const [activeTab, setActiveTab] = useState<"skipped" | "completed" | "time">("skipped");
 
   const { data, loading: isLoading } = useServerMLModel<SkipInsights>(
@@ -151,7 +159,8 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: { isDataInDa
                   return (
                     <div
                       key={art.artist + idx}
-                      className="flex items-center justify-between p-3 rounded-xl bg-black/25 border border-white/5 text-xs font-mono hover:bg-white/5 transition-colors group"
+                      onClick={() => onSelectArtist?.(art.artist)}
+                      className="flex items-center justify-between p-3 rounded-xl bg-black/25 border border-white/5 text-xs font-mono hover:bg-white/5 hover:border-primary/30 transition-all group cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="text-muted-foreground w-4 text-center">#{idx + 1}</span>
@@ -194,11 +203,11 @@ export function DeepSkipClassifier({ isDataInDatabase, dateRange }: { isDataInDa
                   return (
                     <div
                       key={art.artist + idx}
-                      className="flex items-center justify-between p-3 rounded-xl bg-black/25 border border-white/5 text-xs font-mono hover:bg-white/5 transition-colors group"
+                      onClick={() => onSelectArtist?.(art.artist)}
+                      className="flex items-center justify-between p-3 rounded-xl bg-black/25 border border-white/5 text-xs font-mono hover:bg-white/5 hover:border-primary/30 transition-all group cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="text-muted-foreground w-4 text-center">#{idx + 1}</span>
-                        {/* Unique Color Gradient Avatar */}
                         <div className="h-8 w-8 rounded-full bg-black/50 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center relative shadow-sm">
                           {art.imageUrl ? (
                             <img

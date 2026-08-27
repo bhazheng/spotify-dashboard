@@ -56,10 +56,45 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
 
         const res = await fetch(`/api/vault/track-dive?${queryParams.toString()}`);
 
+        let currentData: any = null;
         if (res.ok) {
-          const result = await res.json();
+          currentData = await res.json();
           if (isMounted) {
-            setData(result);
+            setData(currentData);
+            setIsLoading(false);
+          }
+        }
+
+        // Auto-Enrichment from Spotify Web API if image or preview URL or real Spotify URI is missing
+        const accessToken = (session as any)?.accessToken;
+        const initialUri = selectedTrack.uri || currentData?.spotifyUri || "";
+        const cleanId = initialUri.replace("spotify:track:", "").trim();
+
+        const needsEnrichment =
+          !initialUri ||
+          initialUri.startsWith("local:") ||
+          cleanId.length !== 22 ||
+          !currentData?.albumImageUrl ||
+          !currentData?.audioPreviewUrl;
+
+        if (needsEnrichment && isMounted) {
+          const endpoint = cleanId && cleanId.length === 22 && !cleanId.startsWith("local:")
+            ? `/api/spotify/track-preview?id=${encodeURIComponent(cleanId)}`
+            : `/api/spotify/track-preview?track=${encodeURIComponent(selectedTrack.name)}&artist=${encodeURIComponent(selectedTrack.artist)}`;
+
+          const apiRes = await fetch(endpoint, accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {});
+          if (apiRes.ok && isMounted) {
+            const apiData = await apiRes.json();
+            if (apiData && !apiData.error) {
+              setData((prev: any) => ({
+                ...(prev || currentData || {}),
+                id: apiData.id || prev?.id,
+                albumImageUrl: apiData.albumImageUrl || prev?.albumImageUrl,
+                audioPreviewUrl: apiData.audioPreviewUrl || prev?.audioPreviewUrl,
+                albumName: (prev?.albumName && prev.albumName !== "Unknown Album") ? prev.albumName : (apiData.albumName || prev?.albumName),
+                spotifyUri: (apiData.spotifyUri && !apiData.spotifyUri.startsWith("local:")) ? apiData.spotifyUri : (prev?.spotifyUri || apiData.spotifyUri),
+              }));
+            }
           }
         }
       } catch (err) {
@@ -128,9 +163,79 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
-  if (!selectedTrack) return null;
+  // Derive clean 22-character Spotify track ID for Embed Player and Direct Link
+  const rawUri = data?.spotifyUri || selectedTrack?.uri || "";
+  const cleanId = rawUri.replace("spotify:track:", "").trim();
+  const spotifyTrackId =
+    cleanId && cleanId.length === 22 && !cleanId.startsWith("local:") ? cleanId : (data?.id && data.id.length === 22 ? data.id : null);
 
-  const spotifyTrackId = data?.spotifyUri ? data.spotifyUri.replace("spotify:track:", "") : "";
+  // Spotify IFrame Controller State
+  const embedContainerRef = useRef<HTMLDivElement>(null);
+  const spotifyEmbedControllerRef = useRef<any>(null);
+  const [iFrameAPI, setIFrameAPI] = useState<any>(undefined);
+  const [playerLoaded, setPlayerLoaded] = useState(false);
+
+  // Load Spotify IFrame API Script
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const win = window as any;
+    if (win.SpotifyIframeApi) {
+      setIFrameAPI(win.SpotifyIframeApi);
+      return;
+    }
+
+    win.onSpotifyIframeApiReady = (SpotifyIframeApi: any) => {
+      win.SpotifyIframeApi = SpotifyIframeApi;
+      setIFrameAPI(SpotifyIframeApi);
+    };
+
+    if (!document.getElementById("spotify-iframe-api")) {
+      const script = document.createElement("script");
+      script.id = "spotify-iframe-api";
+      script.src = "https://open.spotify.com/embed/iframe-api/v1";
+      script.async = true;
+      document.body.appendChild(script);
+    }
+  }, []);
+
+  // Initialize and Update Controller
+  useEffect(() => {
+    if (!iFrameAPI || !spotifyTrackId) return;
+
+    const spotifyUri = `spotify:track:${spotifyTrackId}`;
+
+    if (spotifyEmbedControllerRef.current) {
+      spotifyEmbedControllerRef.current.loadUri(spotifyUri);
+      return;
+    }
+
+    const element = embedContainerRef.current;
+    if (!element) return;
+
+    const options = {
+      width: "100%",
+      height: "152",
+      uri: spotifyUri,
+    };
+
+    iFrameAPI.createController(element, options, (spotifyEmbedController: any) => {
+      spotifyEmbedController.addListener("ready", () => {
+        setPlayerLoaded(true);
+      });
+
+      spotifyEmbedControllerRef.current = spotifyEmbedController;
+    });
+
+    return () => {
+      if (spotifyEmbedControllerRef.current) {
+        spotifyEmbedControllerRef.current.destroy?.();
+        spotifyEmbedControllerRef.current = null;
+      }
+    };
+  }, [iFrameAPI, spotifyTrackId]);
+
+  if (!selectedTrack) return null;
 
   return (
     <AnimatePresence>
@@ -216,8 +321,24 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
             </Button>
           </div>
 
-          {/* Audio Preview Player Banner */}
-          {data?.audioPreviewUrl && (
+          {/* Spotify Embed Player */}
+          {spotifyTrackId ? (
+            <div className="bg-black/40 border-b border-white/10 p-3 sm:px-6">
+              <div className="rounded-xl overflow-hidden shadow-inner border border-white/5 min-h-[152px] bg-black/60 relative">
+                <iframe
+                  key={spotifyTrackId}
+                  src={`https://open.spotify.com/embed/track/${spotifyTrackId}?utm_source=generator&theme=0`}
+                  width="100%"
+                  height="152"
+                  frameBorder="0"
+                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  loading="lazy"
+                  className="rounded-xl relative z-10 w-full"
+                  title={`Spotify Embed Player - ${selectedTrack.name}`}
+                />
+              </div>
+            </div>
+          ) : data?.audioPreviewUrl ? (
             <div className="bg-black/40 border-b border-white/5 p-3 px-6 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <Button
@@ -250,7 +371,7 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
                 />
               </div>
             </div>
-          )}
+          ) : null}
 
           {/* Body Content */}
           <div className="p-4 sm:p-6 space-y-6">
@@ -296,7 +417,7 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
                 </div>
 
                 {/* Timeline Obsession Curve Chart */}
-                {data.monthlyTimeline.length > 0 && (
+                {((data.progressionTimeline || data.monthlyTimeline || []).length > 0) && (
                   <div className="p-4 rounded-xl bg-black/20 border border-white/5 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-mono text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
@@ -309,7 +430,7 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
 
                     <div className="h-44 w-full min-w-0">
                       <ResponsiveContainer width="100%" height="100%" debounce={50} minWidth={0} minHeight={0}>
-                        <AreaChart data={data.monthlyTimeline} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                        <AreaChart data={data.progressionTimeline || data.monthlyTimeline || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                           <defs>
                             <linearGradient id="gradTrack" x1="0" y1="0" x2="0" y2="1">
                               <stop offset="5%" stopColor="#fabd2f" stopOpacity={0.5} />

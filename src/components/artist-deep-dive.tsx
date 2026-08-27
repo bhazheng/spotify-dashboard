@@ -31,36 +31,46 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
       try {
         const res = await fetch(`/api/vault/artist-dive?artistName=${encodeURIComponent(artistName)}`);
 
+        let currentData: any = null;
         if (res.ok) {
-          const result = await res.json();
+          currentData = await res.json();
           if (isMounted) {
-            setData(result);
+            setData(currentData);
             setIsLoading(false);
           }
+        }
 
-          // Background Auto-Enrichment for missing artist photo, followers, or genres from Spotify API
-          const accessToken = (session as any)?.accessToken;
-          if (accessToken && (!result.imageUrl || !result.followers || !result.genres?.length) && isMounted) {
-            fetch(`/api/spotify/artist-image?artist=${encodeURIComponent(artistName)}`, {
-              headers: { Authorization: `Bearer ${accessToken}` },
-            })
-              .then((r) => r.json())
-              .then((apiData) => {
-                if (isMounted && apiData && !apiData.error) {
-                  setData((prev: any) =>
-                    prev
-                      ? {
-                          ...prev,
-                          imageUrl: prev.imageUrl || apiData.imageUrl,
-                          genres: (prev.genres && prev.genres.length > 0) ? prev.genres : apiData.genres,
-                          followers: prev.followers || apiData.followers,
-                          spotifyUri: prev.spotifyUri || apiData.spotifyUri,
-                        }
-                      : prev
-                  );
-                }
-              })
-              .catch(() => {});
+        // Background Auto-Enrichment for missing artist photo, followers, genres, or real Spotify URI
+        const accessToken = (session as any)?.accessToken;
+        const initialUri = currentData?.spotifyUri || "";
+        const cleanId = initialUri.replace("spotify:artist:", "").trim();
+
+        const needsEnrichment =
+          !initialUri ||
+          initialUri.startsWith("local:") ||
+          cleanId.length !== 22 ||
+          !currentData?.imageUrl ||
+          !currentData?.followers ||
+          !currentData?.genres?.length;
+
+        if (needsEnrichment && isMounted) {
+          const endpoint = cleanId && cleanId.length === 22 && !cleanId.startsWith("local:")
+            ? `/api/spotify/artist-image?id=${encodeURIComponent(cleanId)}`
+            : `/api/spotify/artist-image?artist=${encodeURIComponent(artistName)}`;
+
+          const apiRes = await fetch(endpoint, accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {});
+          if (apiRes.ok && isMounted) {
+            const apiData = await apiRes.json();
+            if (apiData && !apiData.error) {
+              setData((prev: any) => ({
+                ...(prev || currentData || {}),
+                id: apiData.id || prev?.id,
+                imageUrl: apiData.imageUrl || prev?.imageUrl,
+                genres: (prev?.genres && prev.genres.length > 0) ? prev.genres : (apiData.genres || prev?.genres),
+                followers: apiData.followers || prev?.followers,
+                spotifyUri: (apiData.spotifyUri && !apiData.spotifyUri.startsWith("local:")) ? apiData.spotifyUri : (prev?.spotifyUri || apiData.spotifyUri),
+              }));
+            }
           }
         }
       } catch (err) {
@@ -79,7 +89,10 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
 
   if (!artistName) return null;
 
-  const spotifyId = data?.spotifyUri ? data.spotifyUri.replace("spotify:artist:", "") : "";
+  const rawUri = data?.spotifyUri || "";
+  const cleanId = rawUri.replace("spotify:artist:", "").trim();
+  const spotifyArtistId =
+    cleanId && cleanId.length === 22 && !cleanId.startsWith("local:") ? cleanId : (data?.id && data.id.length === 22 ? data.id : null);
 
   return (
     <AnimatePresence>
@@ -124,9 +137,9 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
                     {artistName}
                   </h2>
                   {isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-                  {spotifyId ? (
+                  {spotifyArtistId ? (
                     <a
-                      href={`https://open.spotify.com/artist/${spotifyId}`}
+                      href={`https://open.spotify.com/artist/${spotifyArtistId}`}
                       target="_blank"
                       rel="noreferrer"
                       className="text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 text-xs font-mono"
@@ -162,6 +175,25 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
               <X className="h-5 w-5" />
             </button>
           </div>
+
+          {/* Spotify Embed Player for Artist */}
+          {spotifyArtistId && (
+            <div className="bg-black/40 border-b border-white/10 p-3 sm:px-6">
+              <div className="rounded-xl overflow-hidden shadow-inner border border-white/5 min-h-[152px] bg-black/60 relative">
+                <iframe
+                  key={spotifyArtistId}
+                  src={`https://open.spotify.com/embed/artist/${spotifyArtistId}?utm_source=generator&theme=0`}
+                  width="100%"
+                  height="152"
+                  frameBorder="0"
+                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  loading="lazy"
+                  className="rounded-xl relative z-10 w-full"
+                  title={`Spotify Embed Player - ${artistName}`}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="p-4 sm:p-6 space-y-6">
             {/* Top Row Aggregate Stats */}
