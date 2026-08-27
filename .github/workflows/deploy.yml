@@ -90,10 +90,11 @@ jobs:
           node scripts/apply-d1-schema.mjs || echo "Schema migration warning (continuing build)..."
 
           echo "Injecting runtime environment variables into wrangler.toml [vars]..."
-          printf '\n[vars]\nNEXTAUTH_URL = "https://spotify-dashboard.bhazheng.workers.dev"\nSPOTIFY_CLIENT_ID = "%s"\nSPOTIFY_CLIENT_SECRET = "%s"\nAUTH_SECRET = "%s"\n' \
+          printf '\n[vars]\nNEXTAUTH_URL = "https://spotify-dashboard.bhazheng.workers.dev"\nSPOTIFY_CLIENT_ID = "%s"\nSPOTIFY_CLIENT_SECRET = "%s"\nAUTH_SECRET = "%s"\nD1_REST_SECRET = "%s"\n' \
             "${SPOTIFY_CLIENT_ID:-${{ secrets.SPOTIFY_CLIENT_ID }}}" \
             "${SPOTIFY_CLIENT_SECRET:-${{ secrets.SPOTIFY_CLIENT_SECRET }}}" \
-            "${AUTH_SECRET:-${{ secrets.AUTH_SECRET }}}" >> wrangler.toml
+            "${AUTH_SECRET:-${{ secrets.AUTH_SECRET }}}" \
+            "${D1_REST_SECRET:-${{ secrets.AUTH_SECRET }}}" >> wrangler.toml
 
       - name: Build and Deploy Fullstack Next.js via OpenNext Cloudflare
         if: github.ref == 'refs/heads/main'

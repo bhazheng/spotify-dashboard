@@ -1,9 +1,8 @@
 import { NextRequest } from "next/server";
 import { RestResponse } from "@/server";
+import { D1Client } from "@/lib/d1-client";
 
 export const dynamic = "force-dynamic";
-
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
 
 /**
  * GET /api/vault/albums/[id] — READ single album details from D1
@@ -14,14 +13,13 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const workerRes = await fetch(`${WORKER_URL}/api/vault/albums/${encodeURIComponent(id)}`);
+    const album = await D1Client.table("albums").get(id);
 
-    if (!workerRes.ok) {
+    if (!album) {
       return RestResponse.notFound(`Album not found: ${id}`);
     }
 
-    const data = await workerRes.json();
-    return RestResponse.success(data, { cacheControl: "public, max-age=86400" });
+    return RestResponse.success(album, { cacheControl: "public, max-age=86400" });
   } catch (error) {
     return RestResponse.serverError(error);
   }
@@ -38,18 +36,17 @@ export async function PUT(
     const { id } = await params;
     const body = await req.json();
 
-    const workerRes = await fetch(`${WORKER_URL}/api/vault/albums/${encodeURIComponent(id)}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const result = await D1Client.query(
+      `
+      UPDATE albums SET
+        image_url = COALESCE(?, image_url),
+        release_date = COALESCE(?, release_date)
+      WHERE id = ?
+      `,
+      [body.image_url || body.imageUrl || null, body.release_date || body.releaseDate || null, id]
+    );
 
-    if (!workerRes.ok) {
-      return RestResponse.serverError("Failed to update album in D1");
-    }
-
-    const data = await workerRes.json();
-    return RestResponse.success(data);
+    return RestResponse.success({ success: true, id, meta: result.meta });
   } catch (error) {
     return RestResponse.serverError(error);
   }

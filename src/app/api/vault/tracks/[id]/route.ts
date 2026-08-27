@@ -1,9 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
-import { RestResponse, auth } from "@/server";
+import { NextRequest } from "next/server";
+import { RestResponse } from "@/server";
+import { D1Client } from "@/lib/d1-client";
 
 export const dynamic = "force-dynamic";
-
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
 
 /**
  * GET /api/vault/tracks/[id] — GET Track details
@@ -14,12 +13,11 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const workerRes = await fetch(`${WORKER_URL}/api/vault/tracks/${encodeURIComponent(id)}`);
-    if (!workerRes.ok) {
+    const track = await D1Client.table("tracks").get(id);
+    if (!track) {
       return RestResponse.notFound(`Track not found: ${id}`);
     }
-    const data = await workerRes.json();
-    return RestResponse.success(data, { cacheControl: "public, max-age=86400" });
+    return RestResponse.success(track, { cacheControl: "public, max-age=86400" });
   } catch (error) {
     return RestResponse.serverError(error);
   }
@@ -36,18 +34,27 @@ export async function PUT(
     const { id } = await params;
     const body = await req.json();
 
-    const workerRes = await fetch(`${WORKER_URL}/api/vault/tracks/${encodeURIComponent(id)}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const res = await D1Client.query(
+      `
+      UPDATE tracks SET 
+        album_image_url = COALESCE(?, album_image_url),
+        audio_preview_url = COALESCE(?, audio_preview_url),
+        genres = COALESCE(?, genres),
+        needs_enrichment = COALESCE(?, needs_enrichment),
+        last_enriched_at = ?
+      WHERE id = ?
+      `,
+      [
+        body.album_image_url || body.albumImageUrl || null,
+        body.audio_preview_url || body.audioPreviewUrl || null,
+        body.genres || null,
+        body.needs_enrichment !== undefined ? body.needs_enrichment : null,
+        Date.now(),
+        id,
+      ]
+    );
 
-    if (!workerRes.ok) {
-      return RestResponse.serverError("Failed to update track in D1");
-    }
-
-    const data = await workerRes.json();
-    return RestResponse.success(data);
+    return RestResponse.success({ success: true, id, meta: res.meta });
   } catch (error) {
     return RestResponse.serverError(error);
   }

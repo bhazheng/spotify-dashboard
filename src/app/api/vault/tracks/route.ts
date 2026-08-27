@@ -1,9 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
-import { RestResponse, auth } from "@/server";
+import { NextRequest } from "next/server";
+import { RestResponse } from "@/server";
+import { D1Client } from "@/lib/d1-client";
 
 export const dynamic = "force-dynamic";
-
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
 
 /**
  * GET /api/vault/tracks — LIST / SEARCH Master Catalog Tracks from D1
@@ -12,15 +11,18 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const query = searchParams.get("q") || "";
-    const limit = searchParams.get("limit") || "50";
+    const limit = parseInt(searchParams.get("limit") || "50", 10);
 
-    const workerRes = await fetch(`${WORKER_URL}/api/vault/tracks?q=${encodeURIComponent(query)}&limit=${limit}`);
-    if (!workerRes.ok) {
-      return RestResponse.serverError("Failed to fetch tracks from catalog");
+    if (query) {
+      const results = await D1Client.query(
+        "SELECT * FROM tracks WHERE name LIKE ? OR artist LIKE ? LIMIT ?",
+        [`%${query}%`, `%${query}%`, limit]
+      );
+      return RestResponse.success(results.results, { cacheControl: "public, max-age=300" });
     }
 
-    const data = await workerRes.json();
-    return RestResponse.success(data, { cacheControl: "public, max-age=300" });
+    const tracks = await D1Client.table("tracks").list({ limit });
+    return RestResponse.success(tracks, { cacheControl: "public, max-age=300" });
   } catch (error) {
     return RestResponse.serverError(error);
   }

@@ -1,9 +1,8 @@
 import { NextRequest } from "next/server";
 import { RestResponse } from "@/server";
+import { D1Client } from "@/lib/d1-client";
 
 export const dynamic = "force-dynamic";
-
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
 
 /**
  * GET /api/vault/albums — READ / LIST / SEARCH Master Catalog Albums
@@ -11,20 +10,24 @@ const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787"
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const limit = searchParams.get("limit") || "50";
+    const limit = parseInt(searchParams.get("limit") || "50", 10);
     const query = searchParams.get("q") || "";
 
-    const url = query
-      ? `${WORKER_URL}/api/vault/albums?q=${encodeURIComponent(query)}&limit=${limit}`
-      : `${WORKER_URL}/api/vault/albums?limit=${limit}`;
-
-    const workerRes = await fetch(url);
-    if (!workerRes.ok) {
-      return RestResponse.serverError("Failed to fetch albums from D1");
+    if (query) {
+      const results = await D1Client.query(
+        "SELECT * FROM albums WHERE name LIKE ? OR artist LIKE ? ORDER BY total_plays DESC LIMIT ?",
+        [`%${query}%`, `%${query}%`, limit]
+      );
+      return RestResponse.success(results.results, { cacheControl: "public, max-age=300" });
     }
 
-    const data = await workerRes.json();
-    return RestResponse.success(data, { cacheControl: "public, max-age=300" });
+    const albums = await D1Client.table("albums").list({
+      limit,
+      sort_by: "total_plays",
+      order: "desc",
+    });
+
+    return RestResponse.success(albums, { cacheControl: "public, max-age=300" });
   } catch (error) {
     return RestResponse.serverError(error);
   }
@@ -42,18 +45,19 @@ export async function POST(req: NextRequest) {
       return RestResponse.badRequest("Missing required 'name' and 'artist' properties.");
     }
 
-    const workerRes = await fetch(`${WORKER_URL}/api/vault/albums`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, artist, image_url: imageUrl, release_date: releaseDate }),
-    });
+    const albumId = `${name}:::${artist}`;
+    const res = await D1Client.query(
+      `
+      INSERT INTO albums (id, name, artist, image_url, release_date)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        image_url = COALESCE(excluded.image_url, albums.image_url),
+        release_date = COALESCE(excluded.release_date, albums.release_date)
+      `,
+      [albumId, name, artist, imageUrl || null, releaseDate || null]
+    );
 
-    if (!workerRes.ok) {
-      return RestResponse.serverError("Failed to create album in D1");
-    }
-
-    const data = await workerRes.json();
-    return RestResponse.created(data);
+    return RestResponse.created({ success: true, id: albumId, meta: res.meta });
   } catch (error) {
     return RestResponse.serverError(error);
   }

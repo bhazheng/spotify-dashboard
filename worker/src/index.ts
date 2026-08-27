@@ -1,12 +1,16 @@
+import { handleRestGet, handleRestPost, handleRestUpdate, handleRestDelete } from './rest';
+
 export interface Env {
   DB: D1Database;
   BUCKET: R2Bucket;
+  AUTH_SECRET?: string;
+  D1_REST_SECRET?: string;
 }
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-User-Id",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-User-Id, X-Secret-Key, X-D1-Secret",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -20,12 +24,93 @@ export default {
     }
 
     try {
+      // 1. D1-Secret-REST: RAW SQL Query & Batch Endpoint (/query & /api/d1/query)
+      if ((url.pathname === "/query" || url.pathname === "/api/d1/query") && request.method === "POST") {
+        const expectedSecret = env.D1_REST_SECRET || env.AUTH_SECRET;
+        const providedSecret =
+          request.headers.get("X-Secret-Key") ||
+          request.headers.get("X-D1-Secret") ||
+          request.headers.get("Authorization")?.replace("Bearer ", "");
+
+        if (expectedSecret && providedSecret !== expectedSecret) {
+          return Response.json({ error: "Unauthorized: Invalid D1 Secret Key" }, { status: 401, headers: CORS_HEADERS });
+        }
+
+        const body = (await request.json()) as any;
+        const queryText = body.sql || body.query;
+
+        // Single query execution
+        if (queryText) {
+          const params = Array.isArray(body.params) ? body.params : [];
+          const stmt = env.DB.prepare(queryText).bind(...params);
+          const result = await stmt.all();
+          return Response.json(result, { headers: CORS_HEADERS });
+        }
+
+        // Batch queries execution
+        if (Array.isArray(body.batch)) {
+          const statements = body.batch.map((item: any) => {
+            const params = Array.isArray(item.params) ? item.params : [];
+            return env.DB.prepare(item.sql || item.query).bind(...params);
+          });
+          const results = await env.DB.batch(statements);
+          return Response.json({ success: true, result: results }, { headers: CORS_HEADERS });
+        }
+
+        return Response.json({ error: "Invalid payload. Provide 'query'/'sql' + 'params', or 'batch' array." }, { status: 400, headers: CORS_HEADERS });
+      }
+
+      // 2. D1-Secret-REST: Dynamic CRUD Table Endpoints (/rest/:table & /rest/:table/:id)
+      if (url.pathname.startsWith("/rest/")) {
+        const expectedSecret = env.D1_REST_SECRET || env.AUTH_SECRET;
+        const providedSecret =
+          request.headers.get("X-Secret-Key") ||
+          request.headers.get("X-D1-Secret") ||
+          request.headers.get("Authorization")?.replace("Bearer ", "");
+
+        if (expectedSecret && providedSecret !== expectedSecret) {
+          return Response.json({ error: "Unauthorized: Invalid D1 Secret Key" }, { status: 401, headers: CORS_HEADERS });
+        }
+
+        const pathParts = url.pathname.replace("/rest/", "").split("/").filter(Boolean);
+        const tableName = pathParts[0];
+        const recordId = pathParts[1] ? decodeURIComponent(pathParts[1]) : undefined;
+
+        if (!tableName) {
+          return Response.json({ error: "Table name is required: /rest/:table" }, { status: 400, headers: CORS_HEADERS });
+        }
+
+        if (request.method === "GET") {
+          return handleRestGet(env.DB, url, tableName, recordId);
+        }
+
+        if (request.method === "POST") {
+          const data = await request.json();
+          return handleRestPost(env.DB, tableName, data);
+        }
+
+        if (request.method === "PUT" || request.method === "PATCH") {
+          if (!recordId) {
+            return Response.json({ error: "Record ID is required for update: /rest/:table/:id" }, { status: 400, headers: CORS_HEADERS });
+          }
+          const data = await request.json();
+          return handleRestUpdate(env.DB, tableName, recordId, data);
+        }
+
+        if (request.method === "DELETE") {
+          if (!recordId) {
+            return Response.json({ error: "Record ID is required for delete: /rest/:table/:id" }, { status: 400, headers: CORS_HEADERS });
+          }
+          return handleRestDelete(env.DB, tableName, recordId);
+        }
+      }
+
       // Extract verified User ID
       const userId = request.headers.get("X-User-Id") || url.searchParams.get("userId") || "default-user";
 
       // 1. Health check
       if (url.pathname === "/api/health") {
-        return Response.json({ status: "ok", edge: "Cloudflare Workers + D1 + R2 Multi-Tenant Active" }, { headers: CORS_HEADERS });
+        return Response.json({ status: "ok", edge: "Cloudflare Workers + D1 + R2 Multi-Tenant Active", d1Rest: true }, { headers: CORS_HEADERS });
       }
 
       // 2. R2: User-Partitioned Backup & Storage of Raw ZIP files
