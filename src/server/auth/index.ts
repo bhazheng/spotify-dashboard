@@ -84,8 +84,8 @@ export const authConfig = {
   trustHost: true,
   basePath: "/api/auth",
   redirectProxyUrl: process.env.NODE_ENV === "production" 
-    ? "https://spotify-dashboard.bhazheng.workers.dev/api/auth/callback/spotify"
-    : "http://127.0.0.1:3000/api/auth/callback/spotify",
+    ? "https://spotify-dashboard.bhazheng.workers.dev/api/auth"
+    : "http://127.0.0.1:3000/api/auth",
   providers: [
     Spotify({
       clientId: clientId || process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "",
