@@ -177,3 +177,7 @@ export function preprocessStreamingHistory(rawRecords: any[]): PreprocessingResu
     },
   };
 }
+
+export const PreprocessingEngine = {
+  processRawBatch: preprocessStreamingHistory,
+};

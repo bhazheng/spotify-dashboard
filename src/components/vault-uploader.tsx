@@ -117,7 +117,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
       setProgressText(`Streaming ${catalogArtists.length.toLocaleString()} artists & ${catalogTracks.length.toLocaleString()} tracks to D1...`);
       
       // Batch Artists (50 per batch)
-      const artistQueries = catalogArtists.map((art) => ({
+      const artistQueries = catalogArtists.map((art: any) => ({
         sql: `
           INSERT INTO artists (name, total_ms_played, total_plays)
           VALUES (?, ?, ?)
@@ -134,7 +134,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
       }
 
       // Batch Albums (50 per batch)
-      const albumQueries = catalogAlbums.map((alb) => ({
+      const albumQueries = catalogAlbums.map((alb: any) => ({
         sql: `
           INSERT INTO albums (id, name, artist, total_ms_played, total_plays)
           VALUES (?, ?, ?, ?, ?)
@@ -151,7 +151,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
       }
 
       // Batch Tracks (50 per batch)
-      const trackQueries = catalogTracks.map((t) => ({
+      const trackQueries = catalogTracks.map((t: any) => ({
         sql: `
           INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
           VALUES (?, ?, ?, ?)
