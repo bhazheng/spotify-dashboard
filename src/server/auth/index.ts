@@ -81,7 +81,7 @@ async function refreshAccessToken(token: any) {
 
 export const authConfig = {
   secret,
-  trustHost: true,
+  trustHost: false,
   basePath: "/api/auth",
   providers: [
     Spotify({
