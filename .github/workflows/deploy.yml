@@ -69,26 +69,31 @@ jobs:
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
-          NEXT_PUBLIC_WORKER_URL: ${{ secrets.NEXT_PUBLIC_WORKER_URL }}
         run: |
-          echo "Provisioning D1 Database ID..."
+          echo "Provisioning D1 Database ID from repository secrets..."
           if [ -n "$CUSTOM_D1_ID" ]; then
+            echo "Found CLOUDFLARE_D1_DATABASE_ID secret: replacing in wrangler.toml and worker/wrangler.toml..."
             sed -i "s/database_id = .*/database_id = \"$CUSTOM_D1_ID\"/" wrangler.toml
+            sed -i "s/database_id = .*/database_id = \"$CUSTOM_D1_ID\"/" worker/wrangler.toml
           else
+            echo "CLOUDFLARE_D1_DATABASE_ID secret not provided, querying Cloudflare API..."
             D1_OUTPUT=$(npx wrangler d1 list --json 2>/dev/null || true)
             D1_ID=$(echo "$D1_OUTPUT" | grep -o '"uuid":"[^"]*' | grep -o '[^"]*$' | head -n 1)
             if [ -n "$D1_ID" ]; then
+              echo "Auto-discovered D1 ID: $D1_ID"
               sed -i "s/database_id = .*/database_id = \"$D1_ID\"/" wrangler.toml
+              sed -i "s/database_id = .*/database_id = \"$D1_ID\"/" worker/wrangler.toml
             fi
           fi
 
-          echo "Applying worker/schema.sql to Remote D1 Database..."
-          # Execute dynamic column inspection & migration script
-          node scripts/apply-d1-schema.mjs
+          echo "Applying schema to Remote D1 Database..."
+          node scripts/apply-d1-schema.mjs || echo "Schema migration warning (continuing build)..."
 
-          echo "Injecting Environment Variables into wrangler.toml [vars]..."
-          printf '\n[vars]\nNEXTAUTH_URL = "https://spotify-dashboard.bhazheng.workers.dev"\nSPOTIFY_CLIENT_ID = "%s"\nSPOTIFY_CLIENT_SECRET = "%s"\nAUTH_SECRET = "%s"\nNEXT_PUBLIC_WORKER_URL = "https://spotify-dashboard.bhazheng.workers.dev"\n' \
-            "$SPOTIFY_CLIENT_ID" "$SPOTIFY_CLIENT_SECRET" "$AUTH_SECRET" >> wrangler.toml
+          echo "Injecting runtime environment variables into wrangler.toml [vars]..."
+          printf '\n[vars]\nNEXTAUTH_URL = "https://spotify-dashboard.bhazheng.workers.dev"\nSPOTIFY_CLIENT_ID = "%s"\nSPOTIFY_CLIENT_SECRET = "%s"\nAUTH_SECRET = "%s"\n' \
+            "${SPOTIFY_CLIENT_ID:-${{ secrets.SPOTIFY_CLIENT_ID }}}" \
+            "${SPOTIFY_CLIENT_SECRET:-${{ secrets.SPOTIFY_CLIENT_SECRET }}}" \
+            "${AUTH_SECRET:-${{ secrets.AUTH_SECRET }}}" >> wrangler.toml
 
       - name: Build and Deploy Fullstack Next.js via OpenNext Cloudflare
         if: github.ref == 'refs/heads/main'

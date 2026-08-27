@@ -8,6 +8,16 @@ export const maxDuration = 120; // 2 minutes for processing large extended strea
 
 const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
 
+export async function GET() {
+  return NextResponse.json({
+    status: "ok",
+    endpoint: "/api/vault/ingest-zip",
+    method: "POST",
+    description: "Multi-part ZIP ingest endpoint for Spotify Extended Streaming History files.",
+    timestamp: new Date().toISOString(),
+  });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
