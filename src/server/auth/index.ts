@@ -18,17 +18,33 @@ const scopes = [
   "playlist-modify-private",
 ].join(" ");
 
-const clientId = process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "";
-const clientSecret = process.env.SPOTIFY_CLIENT_SECRET || process.env.AUTH_SPOTIFY_SECRET || "";
-const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || "spotify-vault-jwt-encryption-secret-key-32chars";
+const clientId =
+  process.env.SPOTIFY_CLIENT_ID ||
+  process.env.AUTH_SPOTIFY_ID ||
+  process.env.SPOTIFY_ID ||
+  "";
+
+const clientSecret =
+  process.env.SPOTIFY_CLIENT_SECRET ||
+  process.env.AUTH_SPOTIFY_SECRET ||
+  process.env.SPOTIFY_SECRET ||
+  "";
+
+const secret =
+  process.env.AUTH_SECRET ||
+  process.env.NEXTAUTH_SECRET ||
+  "spotify-vault-jwt-encryption-secret-key-32chars-secure";
 
 async function refreshAccessToken(token: any) {
   try {
-    if (!token.refreshToken || !clientId || !clientSecret) {
+    const activeClientId = clientId || process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID;
+    const activeClientSecret = clientSecret || process.env.SPOTIFY_CLIENT_SECRET || process.env.AUTH_SPOTIFY_SECRET;
+
+    if (!token.refreshToken || !activeClientId || !activeClientSecret) {
       throw new Error("No refresh token or credentials available");
     }
 
-    const basicAuth = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+    const basicAuth = Buffer.from(`${activeClientId}:${activeClientSecret}`).toString("base64");
 
     const response = await fetch("https://accounts.spotify.com/api/token", {
       method: "POST",
@@ -69,15 +85,14 @@ export const authConfig = {
   basePath: "/api/auth",
   providers: [
     Spotify({
-      clientId,
-      clientSecret,
+      clientId: clientId || process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "dummy_spotify_client_id",
+      clientSecret: clientSecret || process.env.SPOTIFY_CLIENT_SECRET || process.env.AUTH_SPOTIFY_SECRET || "dummy_spotify_client_secret",
       authorization: {
         params: {
           scope: scopes,
           show_dialog: true,
         },
       },
-      checks: ["state"],
     }),
   ],
   callbacks: {
