@@ -53,7 +53,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
     };
   }, []);
 
-  // 100% Server-Side Ingestion Handler with XHR Progress Tracking
+  // 100% Server-Side Ingestion Handler with Real-Time Progress Tracking
   const processZip = async (file: File) => {
     setIsProcessing(true);
     setUploadProgress(0);
@@ -76,7 +76,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
             const percentComplete = Math.round((event.loaded / event.total) * 100);
             setUploadProgress(percentComplete);
             if (percentComplete >= 100) {
-              setProgressText("Upload complete. Server is unpacking, sanitizing, and injecting into D1...");
+              setProgressText("Upload complete. Server is extracting, preprocessing, and ingesting into Cloudflare D1...");
             } else {
               setProgressText(`Uploading ZIP archive... ${percentComplete}%`);
             }
@@ -110,11 +110,11 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
         onDataParsed(summary);
       }
     } catch (err: any) {
-      console.error("[VaultUploader] Error:", err);
+      console.error("[VaultUploader] Server error:", err);
       setErrorDetails({
         statusCode: err.statusCode || 500,
-        error: err.error || "Network / Transport Error",
-        message: err.message || "Failed to communicate with the server-side ingestion API.",
+        error: err.error || "Server Ingest Failed",
+        message: err.message || "Failed to process Spotify ZIP archive on the server.",
       });
     } finally {
       setIsProcessing(false);

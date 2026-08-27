@@ -1,27 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { RestResponse, PreprocessingService, auth } from "@/server";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import JSZip from "jszip";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120; // 2 minutes for processing large extended streaming history ZIP archives
 
 const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
-
-// Helper to execute promises with a concurrency limit
-async function executeConcurrentBatches(tasks: (() => Promise<any>)[], concurrencyLimit = 15) {
-  const results = [];
-  const executing = new Set<Promise<any>>();
-  for (const task of tasks) {
-    const p = Promise.resolve().then(() => task());
-    results.push(p);
-    executing.add(p);
-    const clean = p.then(() => executing.delete(p)).catch(() => executing.delete(p));
-    if (executing.size >= concurrencyLimit) {
-      await Promise.race(executing);
-    }
-  }
-  return Promise.all(results);
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -36,49 +21,49 @@ export async function POST(req: NextRequest) {
 
     const userId = formUserId || (session?.user as any)?.id || session?.user?.email || "default-user";
 
-    // Detect Cloudflare Bindings
-    const r2Bucket =
-      (globalThis as any).BUCKET ||
-      (process as any).env?.BUCKET ||
-      (globalThis as any).process?.env?.BUCKET ||
-      (globalThis as any).__env__?.BUCKET;
+    // 1. Detect Native Cloudflare OpenNext Bindings (D1 + R2)
+    let d1Database: any = null;
+    let r2Bucket: any = null;
 
-    const d1Database =
-      (globalThis as any).DB ||
-      (process as any).env?.DB ||
-      (globalThis as any).process?.env?.DB ||
-      (globalThis as any).__env__?.DB;
-
-    // --- LOCAL DEVELOPMENT FALLBACK ROUTING ---
-    if (!r2Bucket || !d1Database) {
-      if (WORKER_URL && !WORKER_URL.includes("localhost") && !WORKER_URL.includes("127.0.0.1")) {
-        console.log("[ingest-zip] Forwarding backup to external worker at", WORKER_URL);
-        const workerFormData = new FormData();
-        workerFormData.append("file", file);
-        workerFormData.append("userId", userId);
-        
-        try {
-          const workerRes = await fetch(`${WORKER_URL}/api/vault/backup-zip`, {
-            method: "POST",
-            body: workerFormData,
-          });
-          if (!workerRes.ok) console.warn("Worker backup warning:", workerRes.statusText);
-        } catch (err) {
-          console.warn("Worker backup proxy skipped:", err);
-        }
+    try {
+      const { env } = await getCloudflareContext({ async: true });
+      if (env) {
+        if ((env as any).DB) d1Database = (env as any).DB;
+        if ((env as any).BUCKET) r2Bucket = (env as any).BUCKET;
       }
+    } catch {
+      const localEnv = (process as any).env || (globalThis as any).env || (globalThis as any);
+      if (localEnv?.DB && typeof localEnv.DB.prepare === "function") d1Database = localEnv.DB;
+      if (localEnv?.BUCKET && typeof localEnv.BUCKET.put === "function") r2Bucket = localEnv.BUCKET;
     }
 
-    // 1. Production Native Binding Backup to Cloudflare R2
+    // 2. Production Native Binding Backup to Cloudflare R2
     const latestKey = `backups/${userId}/latest_spotify_vault.zip`;
     const archiveKey = `backups/${userId}/${Date.now()}_my_spotify_data.zip`;
     const fileBuffer = await file.arrayBuffer();
 
     if (r2Bucket && typeof r2Bucket.put === "function") {
-      await r2Bucket.put(latestKey, fileBuffer, {
-        httpMetadata: { contentType: "application/zip" },
-        customMetadata: { userId, sizeBytes: String(file.size), uploadedAt: new Date().toISOString() },
-      });
+      try {
+        await r2Bucket.put(latestKey, fileBuffer, {
+          httpMetadata: { contentType: "application/zip" },
+          customMetadata: { userId, sizeBytes: String(file.size), uploadedAt: new Date().toISOString() },
+        });
+      } catch (r2Err) {
+        console.warn("[ingest-zip] R2 put warning:", r2Err);
+      }
+    } else if (WORKER_URL && !WORKER_URL.includes("localhost") && !WORKER_URL.includes("127.0.0.1")) {
+      // Fallback forward ZIP to Cloudflare Edge Worker
+      try {
+        const workerFormData = new FormData();
+        workerFormData.append("file", file);
+        workerFormData.append("userId", userId);
+        fetch(`${WORKER_URL}/api/vault/backup-zip`, {
+          method: "POST",
+          body: workerFormData,
+        }).catch(() => {});
+      } catch {
+        // non-blocking
+      }
     }
 
     // 2. Server-Side ZIP Extraction
@@ -169,15 +154,11 @@ export async function POST(req: NextRequest) {
 
       const batchLimit = 50;
       const queueBatches = async (statements: any[]) => {
-        const batchTasks: (() => Promise<any>)[] = [];
         for (let i = 0; i < statements.length; i += batchLimit) {
           const sub = statements.slice(i, i + batchLimit);
           if (sub.length > 0) {
-            batchTasks.push(() => d1Database.batch(sub));
+            await d1Database.batch(sub);
           }
-        }
-        if (batchTasks.length > 0) {
-          await executeConcurrentBatches(batchTasks, 15);
         }
       };
 
