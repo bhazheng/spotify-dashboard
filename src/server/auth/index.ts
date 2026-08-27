@@ -92,6 +92,9 @@ export const authConfig = {
         params: {
           scope: scopes,
           show_dialog: "true",
+          redirect_uri: process.env.NODE_ENV === "production" 
+            ? "https://spotify-dashboard.bhazheng.workers.dev/api/auth/callback/spotify"
+            : "http://127.0.0.1:3000/api/auth/callback/spotify",
         },
       },
       client: {
