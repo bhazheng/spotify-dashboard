@@ -92,6 +92,7 @@ export const authConfig = {
         params: {
           scope: scopes,
           show_dialog: "true",
+          ...(process.env.AUTH_URL ? { redirect_uri: `${process.env.AUTH_URL}/api/auth/callback/spotify` } : {}),
         },
       },
     }),
