@@ -3,6 +3,7 @@ import { PlayLog, DateRangeFilter } from "@/shared/types";
 export interface TrackLifecycle {
   trackName: string;
   artistName: string;
+  uri?: string;
   totalPlays: number;
   totalHours: number;
   firstPlayed: string;
@@ -37,6 +38,7 @@ export class ObsessionLifecycleService {
       {
         trackName: string;
         artistName: string;
+        uri?: string;
         plays: number;
         ms: number;
         firstTime: number;
@@ -61,6 +63,7 @@ export class ObsessionLifecycleService {
         item = {
           trackName: track,
           artistName: artist,
+          uri: p.spotify_track_uri,
           plays: 0,
           ms: 0,
           firstTime: time,
@@ -68,6 +71,8 @@ export class ObsessionLifecycleService {
           monthlyCounts: {},
         };
         trackHistory.set(key, item);
+      } else if (!item.uri && p.spotify_track_uri) {
+        item.uri = p.spotify_track_uri;
       }
 
       item.plays++;
@@ -120,6 +125,7 @@ export class ObsessionLifecycleService {
       results.push({
         trackName: item.trackName,
         artistName: item.artistName,
+        uri: item.uri,
         totalPlays: item.plays,
         totalHours: Number((item.ms / 3600000).toFixed(1)),
         firstPlayed: new Date(item.firstTime).toISOString().slice(0, 10),

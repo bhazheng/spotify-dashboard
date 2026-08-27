@@ -169,13 +169,13 @@ export function MLSelector({
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
           >
-            <ActiveComponent
-              isDataInDatabase={isDataInDatabase}
-              dateRange={dateRange}
-              onSelectTrack={onSelectTrack}
-              onSelectArtist={onSelectArtist}
-              onSelectAlbum={onSelectAlbum}
-            />
+            {React.createElement(ActiveComponent as React.ComponentType<any>, {
+              isDataInDatabase,
+              dateRange,
+              onSelectTrack,
+              onSelectArtist,
+              onSelectAlbum,
+            })}
           </motion.div>
         )}
       </AnimatePresence>
