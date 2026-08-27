@@ -21,6 +21,19 @@ CREATE TABLE IF NOT EXISTS artists (
     needs_enrichment INTEGER DEFAULT 1
 );
 
+-- Backward-compatible schema migration for existing databases created with older schema
+ALTER TABLE artists ADD COLUMN id TEXT;
+ALTER TABLE artists ADD COLUMN spotify_uri TEXT;
+ALTER TABLE artists ADD COLUMN followers INTEGER DEFAULT 0;
+ALTER TABLE artists ADD COLUMN popularity INTEGER DEFAULT 0;
+ALTER TABLE albums ADD COLUMN spotify_id TEXT;
+ALTER TABLE albums ADD COLUMN spotify_uri TEXT;
+ALTER TABLE tracks ADD COLUMN spotify_id TEXT;
+ALTER TABLE tracks ADD COLUMN spotify_uri TEXT;
+ALTER TABLE tracks ADD COLUMN album_id TEXT;
+ALTER TABLE tracks ADD COLUMN duration_ms INTEGER DEFAULT 0;
+ALTER TABLE tracks ADD COLUMN popularity INTEGER DEFAULT 0;
+
 CREATE INDEX IF NOT EXISTS idx_artists_id ON artists(id);
 CREATE INDEX IF NOT EXISTS idx_artists_spotify_uri ON artists(spotify_uri);
 CREATE INDEX IF NOT EXISTS idx_artists_plays ON artists(total_plays DESC);
