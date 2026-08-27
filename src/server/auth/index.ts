@@ -83,11 +83,23 @@ export const authConfig = {
   secret,
   trustHost: true,
   basePath: "/api/auth",
+  redirectProxyUrl: process.env.NODE_ENV === "production" 
+    ? "https://spotify-dashboard.bhazheng.workers.dev/api/auth/callback/spotify"
+    : "http://127.0.0.1:3000/api/auth/callback/spotify",
   providers: [
     Spotify({
       clientId: clientId || process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "",
       clientSecret: clientSecret || process.env.SPOTIFY_CLIENT_SECRET || process.env.AUTH_SPOTIFY_SECRET || "",
-      authorization: "https://accounts.spotify.com/authorize?scope=" + encodeURIComponent(scopes) + "&show_dialog=true",
+      authorization: {
+        url: "https://accounts.spotify.com/authorize",
+        params: {
+          scope: scopes,
+          show_dialog: "true",
+        },
+      },
+      client: {
+        token_endpoint_auth_method: "client_secret_post",
+      },
     }),
   ],
   callbacks: {
