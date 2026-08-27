@@ -49,12 +49,20 @@ export default {
 
         // Batch queries execution
         if (Array.isArray(body.batch)) {
-          const statements = body.batch.map((item: any) => {
-            const params = Array.isArray(item.params) ? item.params : [];
-            return env.DB.prepare(item.sql || item.query).bind(...params);
-          });
-          const results = await env.DB.batch(statements);
-          return Response.json({ success: true, result: results }, { headers: CORS_HEADERS });
+          const CHUNK = 30; // Protect against SQLite variable cap in miniflare/D1
+          const allResults: any[] = [];
+
+          for (let i = 0; i < body.batch.length; i += CHUNK) {
+            const chunk = body.batch.slice(i, i + CHUNK);
+            const statements = chunk.map((item: any) => {
+              const params = Array.isArray(item.params) ? item.params : [];
+              return env.DB.prepare(item.sql || item.query).bind(...params);
+            });
+            const subResults = await env.DB.batch(statements);
+            allResults.push(...subResults);
+          }
+
+          return Response.json({ success: true, result: allResults }, { headers: CORS_HEADERS });
         }
 
         return Response.json({ error: "Invalid payload. Provide 'query'/'sql' + 'params', or 'batch' array." }, { status: 400, headers: CORS_HEADERS });
