@@ -4,3 +4,4 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
   workerd: true
+storeDir: C:\Users\User\AppData\Local\pnpm\store\v11
