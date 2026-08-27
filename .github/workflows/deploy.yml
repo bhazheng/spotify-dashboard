@@ -83,8 +83,8 @@ jobs:
           fi
 
           echo "Applying worker/schema.sql to Remote D1 Database..."
-          # Execute remote schema statements against D1
-          npx wrangler d1 execute spotify-vault-db --remote --file=worker/schema.sql -y
+          # Execute dynamic column inspection & migration script
+          node scripts/apply-d1-schema.mjs
 
           echo "Injecting Environment Variables into wrangler.toml [vars]..."
           printf '\n[vars]\nNEXTAUTH_URL = "https://spotify-dashboard.bhazheng.workers.dev"\nSPOTIFY_CLIENT_ID = "%s"\nSPOTIFY_CLIENT_SECRET = "%s"\nAUTH_SECRET = "%s"\nNEXT_PUBLIC_WORKER_URL = "https://spotify-dashboard.bhazheng.workers.dev"\n' \
