@@ -207,10 +207,27 @@ export default function VaultPage() {
   };
 
   const handleClearData = async () => {
-    if (confirm("Are you sure you want to clear your Vault session?")) {
+    if (confirm("Are you sure you want to clear your Vault data and reset database?")) {
       saveSession(null);
-      const { clearVaultDB } = await import("@/lib/vault-db");
-      await clearVaultDB();
+      // 1. Wipe localStorage
+      try {
+        localStorage.removeItem(`${VAULT_STORAGE_KEY}_${userId}`);
+        localStorage.removeItem(VAULT_STORAGE_KEY);
+      } catch {}
+
+      // 2. Wipe remote Cloudflare D1 database via d1-secret-rest
+      try {
+        await fetch(`/api/vault/plays?userId=${encodeURIComponent(userId)}`, { method: "DELETE" });
+      } catch (err) {
+        console.warn("Failed to delete D1 plays:", err);
+      }
+
+      // 3. Clear local IndexedDB
+      try {
+        const { clearVaultDB } = await import("@/lib/vault-db");
+        await clearVaultDB();
+      } catch {}
+
       setStats(null);
       setDateRange(null);
       setAvailableYears([]);
