@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS plays (
 -- Strict Unique Constraint: Prevents duplicate stream logs if user re-uploads same history
 CREATE UNIQUE INDEX IF NOT EXISTS idx_plays_unique_event ON plays(user_id, track_uri, timestamp);
 
+-- Covering Indexes for Ultra-Fast Analytics Queries
 CREATE INDEX IF NOT EXISTS idx_plays_user_timestamp ON plays(user_id, timestamp);
 CREATE INDEX IF NOT EXISTS idx_plays_user_track ON plays(user_id, track_uri);
 CREATE INDEX IF NOT EXISTS idx_plays_is_skip ON plays(is_skip);
+CREATE INDEX IF NOT EXISTS idx_plays_covering_analytics ON plays(user_id, timestamp, track_uri, ms_played);

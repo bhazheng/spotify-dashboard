@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getAllValidPlaysFromDB } from "@/lib/vault-db";
-import { DateRangeFilter, ClientTimezoneInfo, PlayLog } from "@/shared/types";
+import { DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
 import { VaultAnalyticsResult } from "@/server/services/analytics-service";
 
 // Module-level in-memory cache for instant zero-latency UI rendering (< 1ms)
@@ -22,8 +21,7 @@ export type AnalyticsMetricType =
   | "genres";
 
 /**
- * High-performance hook that orchestrates ONE single backend fetch for the active date range,
- * sending compact payload without redundant fields, and caching the computed result in RAM.
+ * Pure Server-First Hook that requests Analytics securely from D1 using a GET request.
  */
 export function useVaultMetric<T>(
   metric: AnalyticsMetricType = "all",
@@ -60,32 +58,16 @@ export function useVaultMetric<T>(
         // 2. Single-Flight De-Duplication: All 8 visual components share EXACTLY 1 in-flight Promise
         if (!inFlightAnalyticsPromise || inFlightAnalyticsPromise.key !== cacheKey) {
           const promise = (async () => {
-            const rawPlays = await getAllValidPlaysFromDB();
+            const start = dateRange ? dateRange.start : 0;
+            const end = dateRange ? dateRange.end : Date.now();
 
-            // Lean payload mapping: Strip any unused internal metadata to minimize JSON size over HTTP
-            const plays: PlayLog[] = new Array(rawPlays.length);
-            for (let i = 0; i < rawPlays.length; i++) {
-              const p = rawPlays[i];
-              plays[i] = {
-                ts: p.ts,
-                ms_played: p.ms_played,
-                master_metadata_album_artist_name: p.master_metadata_album_artist_name,
-                master_metadata_track_name: p.master_metadata_track_name,
-                master_metadata_album_album_name: p.master_metadata_album_album_name,
-                album_image_url: p.album_image_url,
-                reason_end: p.reason_end,
-                platform: p.platform,
-              };
-            }
-
-            const res = await fetch("/api/vault/analytics", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ plays, dateRange, timezone }),
-            });
+            const res = await fetch(
+              `/api/vault/analytics?start=${start}&end=${end}&tzOffset=${timezone.offsetMinutes}`
+            );
 
             if (!res.ok) {
-              throw new Error(`Backend analytics error: ${res.status}`);
+              const errJson = await res.json().catch(() => ({}));
+              throw new Error(errJson.message || `Server analytics error: ${res.status}`);
             }
 
             const result: VaultAnalyticsResult = await res.json();
@@ -120,34 +102,16 @@ export function useVaultMetric<T>(
   return { data, loading };
 }
 
-function extractMetric<T>(result: VaultAnalyticsResult, metric: AnalyticsMetricType): T {
-  switch (metric) {
-    case "velocity":
-      return result.velocity as unknown as T;
-    case "calendar":
-      return result.calendar as unknown as T;
-    case "duration":
-      return result.durationSpectrum as unknown as T;
-    case "sessions":
-      return result.sessions as unknown as T;
-    case "discovery":
-      return result.discovery as unknown as T;
-    case "golden-hour":
-      return result.goldenHour as unknown as T;
-    case "behavior":
-      return result.behavior as unknown as T;
-    case "albums":
-      return result.topAlbums as unknown as T;
-    case "genres":
-      return result.topGenres as unknown as T;
-    case "all":
-    default:
-      return result as unknown as T;
-  }
-}
-
-// Backward-compatible hook alias
-export function useVaultAnalytics(dateRange?: DateRangeFilter | null) {
-  const { data, loading } = useVaultMetric<VaultAnalyticsResult>("all", dateRange);
-  return { analytics: data, loading };
+function extractMetric<T>(fullData: VaultAnalyticsResult, metric: AnalyticsMetricType): T {
+  if (metric === "all") return fullData as any;
+  if (metric === "velocity") return fullData.velocity as any;
+  if (metric === "calendar") return fullData.calendar as any;
+  if (metric === "duration") return fullData.durationSpectrum as any;
+  if (metric === "sessions") return fullData.sessions as any;
+  if (metric === "discovery") return fullData.discovery as any;
+  if (metric === "golden-hour") return fullData.goldenHour as any;
+  if (metric === "behavior") return fullData.behavior as any;
+  if (metric === "albums") return fullData.topAlbums as any;
+  if (metric === "genres") return fullData.topGenres as any;
+  return null as any;
 }

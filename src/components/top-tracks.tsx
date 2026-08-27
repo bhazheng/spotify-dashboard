@@ -154,7 +154,7 @@ export function TopTracks() {
                         <Tooltip>
                           <TooltipTrigger
                             className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
-                            onClick={() => window.open(track.external_urls.spotify, "_blank")}
+                            onClick={() => window.open(track.external_urls?.spotify || "#", "_blank")}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </TooltipTrigger>

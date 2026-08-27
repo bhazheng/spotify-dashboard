@@ -100,6 +100,10 @@ export class AnalyticsService {
     dateRange?: DateRangeFilter | null,
     timezone?: ClientTimezoneInfo | null
   ): VaultAnalyticsResult {
+    if (!allPlays || !Array.isArray(allPlays)) {
+      allPlays = [];
+    }
+
     const tzKey = timezone?.offsetMinutes ?? 0;
     const rangeKey = dateRange ? `${dateRange.start}_${dateRange.end}` : "all";
     const cacheKey = `full_${allPlays.length}_${rangeKey}_tz${tzKey}`;
@@ -284,14 +288,19 @@ export class AnalyticsService {
         }
       }
 
-      // H. In-Line Session Reconstructor
+      // H. In-Line Session Reconstructor (Spotify ts is track END time)
       if (ms >= 10000) {
+        const trackStartTime = time - ms;
+        const trackEndTime = time;
+
         if (!currentSession) {
-          currentSession = { startTime: time, endTime: time + ms, durationMs: ms, trackCount: 1, dateStr };
+          currentSession = { startTime: trackStartTime, endTime: trackEndTime, durationMs: ms, trackCount: 1, dateStr };
         } else {
-          const gap = time - currentSession.endTime;
-          if (gap <= GAP_THRESHOLD_MS && gap >= -60000) {
-            currentSession.endTime = Math.max(currentSession.endTime, time + ms);
+          // Idle gap between previous track end and current track start
+          const idleGap = trackStartTime - currentSession.endTime;
+          // Up to 20 minutes gap between consecutive tracks, allowing crossfade overlaps
+          if (idleGap <= GAP_THRESHOLD_MS && idleGap >= -300000) {
+            currentSession.endTime = Math.max(currentSession.endTime, trackEndTime);
             currentSession.durationMs += ms;
             currentSession.trackCount++;
           } else {
@@ -307,7 +316,7 @@ export class AnalyticsService {
               else if (mins < 120) { flowCount++; flowH += currentSession.durationMs / 3600000; }
               else { marathonCount++; marathonH += currentSession.durationMs / 3600000; }
             }
-            currentSession = { startTime: time, endTime: time + ms, durationMs: ms, trackCount: 1, dateStr };
+            currentSession = { startTime: trackStartTime, endTime: trackEndTime, durationMs: ms, trackCount: 1, dateStr };
           }
         }
       }

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -26,18 +26,18 @@ export function DiscoveryVsComfortZone({ dateRange }: DiscoveryVsComfortZoneProp
 
   const timelineData = useMemo(() => {
     if (!rawDiscovery) return [];
-    return targetType === "tracks" ? rawDiscovery.tracksTimeline : rawDiscovery.artistsTimeline;
+    return targetType === "tracks" ? (rawDiscovery.tracksTimeline || []) : (rawDiscovery.artistsTimeline || []);
   }, [rawDiscovery, targetType]);
 
   const totalNewItems = useMemo(() => {
     if (!rawDiscovery) return 0;
-    return targetType === "tracks" ? rawDiscovery.totalNewTracks : rawDiscovery.totalNewArtists;
+    return targetType === "tracks" ? (rawDiscovery.totalNewTracks || 0) : (rawDiscovery.totalNewArtists || 0);
   }, [rawDiscovery, targetType]);
 
   const comfortPct = useMemo(() => {
     if (!rawDiscovery) return 100;
-    const discPct = targetType === "tracks" ? rawDiscovery.overallTrackDiscoveryPct : rawDiscovery.overallArtistDiscoveryPct;
-    return 100 - discPct;
+    const discPct = targetType === "tracks" ? (rawDiscovery.overallTrackDiscoveryPct || 0) : (rawDiscovery.overallArtistDiscoveryPct || 0);
+    return Math.max(0, 100 - discPct);
   }, [rawDiscovery, targetType]);
 
   return (

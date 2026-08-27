@@ -5,6 +5,7 @@ export interface PlayLog {
   master_metadata_track_name: string;
   master_metadata_album_album_name?: string;
   album_image_url?: string;
+  reason_start?: string;
   reason_end?: string;
   platform?: string;
   spotify_track_uri?: string;

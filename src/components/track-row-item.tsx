@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Disc3 } from "lucide-react";
 import { updateEnrichedTracks } from "@/lib/vault-db";
 import { spotifyFetch } from "@/lib/spotify";
@@ -21,13 +21,36 @@ interface TrackRowProps {
 
 export function TrackRowItem({ track, idx, accessToken, onClick }: TrackRowProps) {
   const [image, setImage] = useState<string | undefined>(track.albumImageUrl);
+  const [visible, setVisible] = useState(idx < 10); // Top 10 load immediately
+  const rowRef = useRef<HTMLDivElement>(null);
 
+  // IntersectionObserver: trigger image fetch when row scrolls into view
   useEffect(() => {
-    // Only auto-fetch for top 10 rows on initial view to avoid 100 simultaneous calls
-    // The rest can be synced in bulk via the 50-track batch Enrichment Engine
-    if (image || !accessToken || !track.uri || !track.uri.startsWith("spotify:track:") || idx >= 10) return;
+    if (visible || idx < 10) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "100px" }
+    );
+
+    if (rowRef.current) observer.observe(rowRef.current);
+
+    return () => observer.disconnect();
+  }, [idx, visible]);
+
+  // Fetch track album art only when visible and not yet loaded
+  useEffect(() => {
+    if (image || !accessToken || !visible) return;
+    if (!track.uri || !track.uri.startsWith("spotify:track:")) return;
     let isMounted = true;
 
+    // Stagger by index to spread Spotify API requests smoothly
+    const delay = idx < 10 ? idx * 150 : Math.min(idx * 80, 4000);
     const timer = setTimeout(async () => {
       try {
         const id = track.uri!.replace("spotify:track:", "");
@@ -43,16 +66,17 @@ export function TrackRowItem({ track, idx, accessToken, onClick }: TrackRowProps
       } catch (e) {
         // Handled by global queue / rate limiter
       }
-    }, idx * 150);
+    }, delay);
 
     return () => {
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [track.uri, accessToken, image, idx]);
+  }, [track.uri, accessToken, image, visible, idx]);
 
   return (
     <div
+      ref={rowRef}
       onClick={onClick}
       className="flex items-center gap-3 py-2 px-2 border-b border-border/10 liquid-glass-row group hover:text-accent transition-colors cursor-pointer"
     >

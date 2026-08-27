@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
@@ -8,7 +8,7 @@ import { VaultUploader, VaultStats } from "@/components/vault-uploader";
 const VaultBackgroundMLTrainer = dynamic(() => import("@/components/ml").then(m => m.VaultBackgroundMLTrainer), { ssr: false });
 const VaultEnrichmentEngine = dynamic(() => import("@/components/vault-enrichment-engine").then(m => m.VaultEnrichmentEngine), { ssr: false });
 
-import { getVaultDB, getStatsByDateRange, getVaultInitialData } from "@/lib/vault-db";
+import { getVaultInitialData } from "@/lib/vault-db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,23 +16,59 @@ import { Trophy, Clock, CalendarDays, Disc3, User, Loader2, Calendar, Trash2 } f
 import { format, parseISO, isValid } from "date-fns";
 import { motion, AnimatePresence } from "motion/react";
 import { useSession } from "next-auth/react";
-import { useVaultAnalytics } from "@/lib/use-vault-analytics";
+import { useVaultMetric } from "@/lib/use-vault-analytics";
 import { ArtistRowItem } from "@/components/artist-row-item";
 import { TrackRowItem } from "@/components/track-row-item";
 
-// Lazy-load heavier client-only visual & ML components with Next.js dynamic imports
+// Lazy-load heavier visual & ML components
 import { ArtistDeepDive } from "@/components/artist-deep-dive";
 import { TrackDeepDive } from "@/components/track-deep-dive";
 import { AlbumDeepDive } from "@/components/album-deep-dive";
 const MLSelector = dynamic(() => import("@/components/ml").then(m => m.MLSelector), { ssr: false });
 const ProgressiveVaultAnalytics = dynamic(() => import("@/components/vault-stats").then(m => m.ProgressiveVaultAnalytics), { ssr: false });
 
+const VAULT_STORAGE_KEY = "spotify_vault_cached_session";
+
 export default function VaultPage() {
   const { data: session } = useSession();
-  const [stats, setStats] = useState<VaultStats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const userId = (session?.user as any)?.id || session?.user?.email || "default-user";
+
+  // Helper to compute available years from date strings
+  const computeYears = (firstDate: string, lastDate: string): number[] => {
+    const startYr = firstDate && firstDate !== "Unknown" ? new Date(firstDate).getFullYear() : new Date().getFullYear();
+    const endYr = lastDate && lastDate !== "Unknown" ? new Date(lastDate).getFullYear() : new Date().getFullYear();
+    const years: number[] = [];
+    for (let y = Math.max(startYr, endYr); y >= Math.min(startYr, endYr); y--) {
+      if (!isNaN(y) && y >= 2000) years.push(y);
+    }
+    return years.length > 0 ? years : [new Date().getFullYear()];
+  };
+
+  // Layer 1: Instant 0ms Session Restoration from Local Cache
+  const [stats, setStats] = useState<VaultStats | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem(`${VAULT_STORAGE_KEY}_${userId}`) || localStorage.getItem(VAULT_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.totalPlays > 0) return parsed;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  });
+
+  const [loading, setLoading] = useState<boolean>(!stats);
   const [isQuerying, setIsQuerying] = useState(false);
-  const [availableYears, setAvailableYears] = useState<number[]>([]);
+  const [availableYears, setAvailableYears] = useState<number[]>(() => {
+    if (stats?.firstPlayDate && stats?.lastPlayDate) {
+      return computeYears(stats.firstPlayDate, stats.lastPlayDate);
+    }
+    return [];
+  });
+
   const [dateRange, setDateRange] = useState<{ start: number; end: number } | null>(null);
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
@@ -41,12 +77,24 @@ export default function VaultPage() {
   const [showAllTracks, setShowAllTracks] = useState(false);
   const [artistLimit, setArtistLimit] = useState(50);
   const [trackLimit, setTrackLimit] = useState(50);
-  const [dashboardStage, setDashboardStage] = useState<number>(0);
+  const [dashboardStage, setDashboardStage] = useState<number>(stats ? 3 : 0);
   const [selectedArtistForChart, setSelectedArtistForChart] = useState<string | null>(null);
   const [selectedTrackForChart, setSelectedTrackForChart] = useState<{ name: string; artist: string } | null>(null);
   const [selectedAlbumForChart, setSelectedAlbumForChart] = useState<{ name: string; artist: string } | null>(null);
 
-  // Cascading Staggered Stage Transition (1: Artists -> 2: Tracks -> 3: Visualizations & Albums)
+  // Save session to localStorage whenever stats changes
+  const saveSession = (newStats: VaultStats | null) => {
+    if (typeof window !== "undefined") {
+      if (newStats && newStats.totalPlays > 0) {
+        localStorage.setItem(`${VAULT_STORAGE_KEY}_${userId}`, JSON.stringify(newStats));
+      } else {
+        localStorage.removeItem(`${VAULT_STORAGE_KEY}_${userId}`);
+        localStorage.removeItem(VAULT_STORAGE_KEY);
+      }
+    }
+  };
+
+  // Cascading Staggered Stage Transition
   useEffect(() => {
     setDashboardStage(1);
     const t1 = setTimeout(() => setDashboardStage(2), 140);
@@ -58,29 +106,51 @@ export default function VaultPage() {
     };
   }, [dateRange, sortBy, stats?.isDataInDatabase]);
 
-  // Check if DB already has records (Instant from in-memory cache)
+  // Layer 2: Background D1 Sync & Revalidation on F5 Mount
   useEffect(() => {
     let isMounted = true;
     const checkExistingData = async () => {
       try {
+        // 1. Check Server D1 Database
+        const res = await fetch(`/api/vault/stats?userId=${encodeURIComponent(userId)}&start=0&end=${Date.now()}&sortBy=ms`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.totalPlays > 0 && isMounted) {
+            const years = computeYears(data.firstPlayDate, data.lastPlayDate);
+            const fullStats: VaultStats = {
+              ...data,
+              isDataInDatabase: true,
+              storageTarget: "cloudflare-d1-r2",
+            };
+            setAvailableYears(years);
+            setStats(fullStats);
+            saveSession(fullStats);
+            setLoading(false);
+            return;
+          }
+        }
+
+        // 2. Fallback to local IndexedDB
         const initial = await getVaultInitialData();
         if (initial && isMounted) {
           setAvailableYears(initial.availableYears);
           setStats(initial.defaultStats);
+          saveSession(initial.defaultStats);
         }
       } catch (e) {
-        console.error("Error checking DB:", e);
+        console.error("[Vault] Error checking DB on mount:", e);
       } finally {
         if (isMounted) setLoading(false);
       }
     };
+
     checkExistingData();
     return () => { isMounted = false; };
-  }, []);
+  }, [userId]);
 
-  // When dateRange or sortBy changes, re-run query
+  // When dateRange or sortBy changes, re-query server D1
   useEffect(() => {
-    if (!dateRange && !stats?.isDataInDatabase) return;
+    if (!stats?.isDataInDatabase) return;
     
     let isMounted = true;
     const runQuery = async () => {
@@ -88,12 +158,17 @@ export default function VaultPage() {
       try {
         const start = dateRange ? dateRange.start : 0;
         const end = dateRange ? dateRange.end : Date.now();
-        const newStats = await getStatsByDateRange(start, end, sortBy);
-        if (isMounted) {
-          setStats({
-            ...newStats,
-            isDataInDatabase: true
-          });
+
+        const res = await fetch(`/api/vault/stats?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted) {
+            setStats(prev => ({
+              ...prev!,
+              ...data,
+              isDataInDatabase: true,
+            }));
+          }
         }
       } catch (err) {
         console.error(err);
@@ -104,7 +179,7 @@ export default function VaultPage() {
 
     const timer = setTimeout(runQuery, 50);
     return () => { isMounted = false; clearTimeout(timer); };
-  }, [dateRange, sortBy]);
+  }, [dateRange, sortBy, userId]);
 
   const handleApplyCustomDate = () => {
     if (!customStart || !customEnd) return;
@@ -120,28 +195,86 @@ export default function VaultPage() {
     }
   };
 
+  const handleQuickYear = (year: number) => {
+    const start = new Date(year, 0, 1, 0, 0, 0, 0).getTime();
+    const end = new Date(year, 11, 31, 23, 59, 59, 999).getTime();
+    setDateRange({ start, end });
+  };
+
   const handleClearData = async () => {
-    if (confirm("Are you sure you want to delete all indexed Spotify Vault data?")) {
+    if (confirm("Are you sure you want to clear your Vault session?")) {
+      saveSession(null);
       const { clearVaultDB } = await import("@/lib/vault-db");
       await clearVaultDB();
       setStats(null);
-      setAvailableYears([]);
       setDateRange(null);
+      setAvailableYears([]);
     }
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-primary/20 terminal-grid-bg relative">
+    <div className="min-h-screen bg-[#282828] text-foreground flex flex-col font-sans selection:bg-primary/25 selection:text-foreground relative overflow-x-hidden terminal-grid-bg">
+      {/* Ambient Lighting Orbs */}
+      <div className="ambient-glow-orb ambient-glow-amber w-[450px] h-[450px] -top-32 -left-32 opacity-20" />
+      <div className="ambient-glow-orb ambient-glow-aqua w-[500px] h-[500px] top-1/3 -right-48 opacity-18" />
+      <div className="ambient-glow-orb ambient-glow-green w-[400px] h-[400px] bottom-24 left-1/4 opacity-15" />
+
+      {/* Top Navigation */}
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 pb-24 sm:pb-28">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-primary">
-              Lifetime Data Vault
+      {/* Background Engines */}
+      {stats?.isDataInDatabase && (
+        <>
+          <VaultBackgroundMLTrainer isDataInDatabase={stats.isDataInDatabase} />
+          <VaultEnrichmentEngine />
+        </>
+      )}
+
+      {/* Modal Deep Dives */}
+      {selectedArtistForChart && (
+        <ArtistDeepDive
+          artistName={selectedArtistForChart}
+          isDataInDatabase={true}
+          dateRange={dateRange}
+          onClose={() => setSelectedArtistForChart(null)}
+        />
+      )}
+
+      {selectedTrackForChart && (
+        <TrackDeepDive
+          selectedTrack={selectedTrackForChart}
+          isDataInDatabase={true}
+          dateRange={dateRange}
+          onClose={() => setSelectedTrackForChart(null)}
+        />
+      )}
+
+      {selectedAlbumForChart && (
+        <AlbumDeepDive
+          selectedAlbum={selectedAlbumForChart}
+          isDataInDatabase={true}
+          dateRange={dateRange}
+          onClose={() => setSelectedAlbumForChart(null)}
+        />
+      )}
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 relative z-10 pb-32">
+        {/* Header Title Section */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs text-primary font-bold uppercase tracking-wider">
+                Lifetime Historical Vault
+              </span>
+              <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary font-mono text-[9px] font-bold uppercase">
+                D1 SQL Engine
+              </Badge>
+            </div>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground font-mono">
+              Extended Audio Intelligence
             </h1>
-            <p className="text-sm font-mono text-muted-foreground">
-              Analyze your complete Spotify history. Powered by Local IndexedDB & Cloudflare D1 + R2 Edge.
+            <p className="text-xs sm:text-sm font-mono text-muted-foreground">
+              Deep machine learning modeling, statistical analysis, and lifecycle tracking.
             </p>
           </div>
           
@@ -160,7 +293,7 @@ export default function VaultPage() {
         {loading ? (
           <div className="h-64 flex flex-col items-center justify-center gap-3">
             <Loader2 className="h-8 w-8 text-primary animate-spin" />
-            <span className="text-xs font-mono text-muted-foreground">Loading Spotify Vault Database...</span>
+            <span className="text-xs font-mono text-muted-foreground">Loading Spotify Vault Database from D1...</span>
           </div>
         ) : (
           <AnimatePresence mode="wait">
@@ -172,7 +305,12 @@ export default function VaultPage() {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.3 }}
               >
-                <VaultUploader onDataParsed={setStats} />
+                <VaultUploader onDataParsed={(newStats) => {
+                  const years = computeYears(newStats.firstPlayDate, newStats.lastPlayDate);
+                  setAvailableYears(years);
+                  setStats(newStats);
+                  saveSession(newStats);
+                }} />
               </motion.div>
             ) : (
               <motion.div
@@ -197,23 +335,20 @@ export default function VaultPage() {
                         setCustomEnd("");
                       }}
                     >
-                      ALL TIME
+                      All Time
                     </Badge>
+
+                    {/* Dynamic Quick Year Buttons */}
                     {availableYears.map(year => {
-                      const isSelected = dateRange ? (new Date(dateRange.start + 86400000).getFullYear() === year || new Date(dateRange.start).getFullYear() === year) && (new Date(dateRange.end).getFullYear() === year || new Date(dateRange.end - 86400000).getFullYear() === year) : false;
+                      const isYearSelected = dateRange && 
+                        new Date(dateRange.start).getFullYear() === year && 
+                        new Date(dateRange.end).getFullYear() === year;
                       return (
-                        <Badge 
+                        <Badge
                           key={year}
-                          variant={isSelected ? "default" : "outline"}
-                          className={"cursor-pointer font-mono text-[10px] px-2.5 py-1 rounded-md transition-all " + (isSelected ? "bg-primary text-primary-foreground font-bold border-primary shadow-sm shadow-primary/25 hover:bg-primary/90" : "border-white/10 hover:bg-white/10 hover:text-foreground text-muted-foreground")}
-                          onClick={() => {
-                            setDateRange({
-                              start: new Date(year, 0, 1, 0, 0, 0, 0).getTime(),
-                              end: new Date(year, 11, 31, 23, 59, 59, 999).getTime()
-                            });
-                            setCustomStart("");
-                            setCustomEnd("");
-                          }}
+                          variant={isYearSelected ? "default" : "outline"}
+                          className={"cursor-pointer font-mono text-[10px] px-2.5 py-1 rounded-md transition-all " + (isYearSelected ? "bg-primary text-primary-foreground font-bold border-primary shadow-sm shadow-primary/25 hover:bg-primary/90" : "border-white/10 hover:bg-white/10 hover:text-foreground text-muted-foreground")}
+                          onClick={() => handleQuickYear(year)}
                         >
                           {year}
                         </Badge>
@@ -221,26 +356,26 @@ export default function VaultPage() {
                     })}
                   </div>
 
+                  {/* Custom Date Picker & Sort Controls */}
                   <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-between md:justify-end">
-                    <div className="flex items-center gap-2">
-                      <input 
-                        type="date" 
-                        value={customStart} 
+                    <div className="flex items-center gap-1.5 bg-black/40 border border-white/10 rounded-lg p-1">
+                      <input
+                        type="date"
+                        value={customStart}
                         onChange={(e) => setCustomStart(e.target.value)}
-                        className="bg-black/40 border border-white/10 rounded px-2 py-1 text-[11px] font-mono text-foreground focus:outline-none focus:border-primary"
+                        className="bg-transparent text-[10px] font-mono text-foreground focus:outline-none px-1.5 py-0.5 border-r border-white/10"
                       />
-                      <span className="text-xs font-mono text-muted-foreground">-</span>
-                      <input 
-                        type="date" 
-                        value={customEnd} 
+                      <input
+                        type="date"
+                        value={customEnd}
                         onChange={(e) => setCustomEnd(e.target.value)}
-                        className="bg-black/40 border border-white/10 rounded px-2 py-1 text-[11px] font-mono text-foreground focus:outline-none focus:border-primary"
+                        className="bg-transparent text-[10px] font-mono text-foreground focus:outline-none px-1.5 py-0.5"
                       />
-                      <Button 
-                        size="sm" 
-                        variant="secondary" 
+                      <Button
+                        size="sm"
+                        variant="ghost"
                         onClick={handleApplyCustomDate}
-                        className="text-[10px] font-mono h-7 px-2.5"
+                        className="h-6 px-2 text-[10px] font-mono bg-white/10 hover:bg-white/20 text-foreground"
                       >
                         Apply
                       </Button>
@@ -453,14 +588,14 @@ export default function VaultPage() {
                             >
                               <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground uppercase border-b border-border/20 sticky top-0 bg-background/95 backdrop-blur-sm z-10">
                                 <span className="w-4 text-center hidden xs:inline-block">#</span>
-                                <span className="w-8 shrink-0">Art</span>
+                                <span className="w-8 shrink-0">Cover</span>
                                 <span className="flex-1 min-w-0">Track</span>
                                 <span className="w-16 text-right shrink-0">Plays</span>
                                 <span className="w-16 text-right shrink-0 hidden sm:inline-block">Hours</span>
                               </div>
                               {(showAllTracks ? stats.topTracks.slice(0, trackLimit) : stats.topTracks.slice(0, 50)).map((track, idx) => (
-                                <TrackRowItem 
-                                  key={track.name + "::" + track.artist + idx}
+                                <TrackRowItem
+                                  key={(track.uri || track.name) + idx}
                                   track={track}
                                   idx={idx}
                                   accessToken={session?.accessToken}
@@ -480,58 +615,21 @@ export default function VaultPage() {
                   </AnimatePresence>
                 </div>
 
-                {/* Progressive Sequential Visualizations Engine (Rendered Staggered One-By-One) */}
-                <ProgressiveVaultAnalytics
-                  dateRange={dateRange}
-                  accessToken={session?.accessToken}
-                  onSelectAlbum={(album) => setSelectedAlbumForChart(album)}
-                />
-
-                {/* Background ML Pre-Trainer */}
-                <VaultBackgroundMLTrainer isDataInDatabase={stats.isDataInDatabase} />
-
-                {/* Background Enrichment Engine */}
-                <VaultEnrichmentEngine />
-
-                {/* Machine Learning & Behavioral Intelligence Section */}
-                <div className="space-y-6 pt-4 border-t border-white/10">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-xl sm:text-2xl font-mono font-bold text-primary flex items-center gap-2">
-                        <span>⚡ Machine Learning Intelligence Suite</span>
-                      </h2>
-                      <p className="text-xs font-mono text-muted-foreground mt-0.5">
-                        Select an AI model below to generate predictive insights.
-                      </p>
-                    </div>
-                  </div>
-
-                  <MLSelector isDataInDatabase={stats.isDataInDatabase} dateRange={dateRange} />
-                </div>
-
-                {/* Artist Deep Dive Panel (Modal) */}
-                <ArtistDeepDive 
-                  artistName={selectedArtistForChart} 
-                  isDataInDatabase={stats.isDataInDatabase} 
-                  dateRange={dateRange}
-                  onClose={() => setSelectedArtistForChart(null)}
-                />
-
-                {/* Track Deep Dive Panel (Modal) with 30s Audio Preview */}
-                <TrackDeepDive
-                  selectedTrack={selectedTrackForChart}
-                  isDataInDatabase={stats.isDataInDatabase}
-                  dateRange={dateRange}
-                  onClose={() => setSelectedTrackForChart(null)}
-                />
-
-                {/* Album Deep Dive Panel (Modal) with Tracklist & Audio Previews */}
-                <AlbumDeepDive
-                  selectedAlbum={selectedAlbumForChart}
-                  isDataInDatabase={stats.isDataInDatabase}
-                  dateRange={dateRange}
-                  onClose={() => setSelectedAlbumForChart(null)}
-                />
+                {/* Level 3: 8 Statistical Visual Analytics Modules */}
+                <AnimatePresence mode="wait">
+                  {dashboardStage >= 3 && (
+                    <motion.div
+                      key="analytics-dashboard"
+                      initial={{ opacity: 0, y: 15 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.35, ease: "easeOut" }}
+                      className="space-y-8"
+                    >
+                      <ProgressiveVaultAnalytics dateRange={dateRange} />
+                      <MLSelector isDataInDatabase={true} dateRange={dateRange} />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </motion.div>
             )}
           </AnimatePresence>
@@ -540,6 +638,3 @@ export default function VaultPage() {
     </div>
   );
 }
-
-
-

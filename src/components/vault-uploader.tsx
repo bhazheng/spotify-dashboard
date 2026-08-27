@@ -8,7 +8,6 @@ import {
   FileArchive,
   Loader2,
   Database,
-  AlertCircle,
   Cloud,
   HelpCircle,
   ChevronDown,
@@ -38,6 +37,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
   const userId = (session?.user as any)?.id || session?.user?.email || "default-user";
   const [isProcessing, setIsProcessing] = useState(false);
   const [progressText, setProgressText] = useState("");
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [errorDetails, setErrorDetails] = useState<{ statusCode: number; message: string; error: string } | null>(null);
   const [isCloudAvailable, setIsCloudAvailable] = useState<boolean | null>(null);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -53,48 +53,73 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
     };
   }, []);
 
-  // 100% Server-Side Ingestion Handler
+  // 100% Server-Side Ingestion Handler with XHR Progress Tracking
   const processZip = async (file: File) => {
     setIsProcessing(true);
+    setUploadProgress(0);
     setErrorDetails(null);
-    setProgressText("Uploading ZIP directly to Server for server-side unpacking, preprocessing & D1/R2 ingestion...");
+    setProgressText("Uploading ZIP archive to Cloudflare Edge...");
 
     try {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("userId", userId);
 
-      const res = await fetch("/api/vault/ingest-zip", {
-        method: "POST",
-        body: formData,
+      // Use XMLHttpRequest for actual upload progress tracking
+      const response = await new Promise<any>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/vault/ingest-zip", true);
+
+        // Upload progress event
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) {
+            const percentComplete = Math.round((event.loaded / event.total) * 100);
+            setUploadProgress(percentComplete);
+            if (percentComplete >= 100) {
+              setProgressText("Upload complete. Server is unpacking, sanitizing, and injecting into D1...");
+            } else {
+              setProgressText(`Uploading ZIP archive... ${percentComplete}%`);
+            }
+          }
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              resolve(JSON.parse(xhr.responseText));
+            } catch (e) {
+              reject(new Error("Invalid JSON response from server"));
+            }
+          } else {
+            let errJson: any = {};
+            try { errJson = JSON.parse(xhr.responseText); } catch (e) {}
+            reject({
+              statusCode: xhr.status,
+              error: errJson.error || "Server Ingest Failed",
+              message: errJson.message || `Server returned HTTP status ${xhr.status}`,
+            });
+          }
+        };
+
+        xhr.onerror = () => reject(new Error("Network Error occurred during upload."));
+        xhr.send(formData);
       });
 
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        setErrorDetails({
-          statusCode: res.status,
-          error: errJson.error || "Server Ingest Failed",
-          message: errJson.message || `Server returned HTTP status ${res.status}`,
-        });
-        return;
-      }
-
-      const responseJson = await res.json();
-      const summary = responseJson.summary;
-
+      const summary = response.summary;
       if (summary) {
         onDataParsed(summary);
       }
     } catch (err: any) {
       console.error("[VaultUploader] Error:", err);
       setErrorDetails({
-        statusCode: 500,
-        error: "Network / Transport Error",
+        statusCode: err.statusCode || 500,
+        error: err.error || "Network / Transport Error",
         message: err.message || "Failed to communicate with the server-side ingestion API.",
       });
     } finally {
       setIsProcessing(false);
       setProgressText("");
+      setUploadProgress(0);
     }
   };
 
@@ -149,15 +174,55 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
               isDragActive
                 ? "border-primary bg-primary/5 scale-[0.99]"
                 : "border-white/10 hover:border-primary/50 hover:bg-white/[0.02]"
-            } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
+            } ${isProcessing ? "opacity-100 pointer-events-none" : ""}`}
           >
             <input {...getInputProps()} />
 
             {isProcessing ? (
-              <div className="flex flex-col items-center gap-3">
-                <Loader2 className="h-10 w-10 text-primary animate-spin" />
-                <p className="text-sm font-mono text-foreground font-semibold">{progressText}</p>
-                <p className="text-xs font-mono text-muted-foreground">100% Server-side unzipping &amp; database ingestion in progress...</p>
+              <div className="flex flex-col items-center gap-5 w-full max-w-xs mx-auto">
+                {/* Circular SVG Progress Ring */}
+                <div className="relative h-24 w-24 flex items-center justify-center">
+                  <svg className="h-full w-full rotate-[-90deg]" viewBox="0 0 100 100">
+                    {/* Background Track */}
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="40"
+                      fill="transparent"
+                      stroke="rgba(255,255,255,0.1)"
+                      strokeWidth="6"
+                    />
+                    {/* Active Progress Ring */}
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="40"
+                      fill="transparent"
+                      stroke={uploadProgress >= 100 ? "#b8bb26" : "#fabd2f"} // Lime green when 100%, Gold while uploading
+                      strokeWidth="6"
+                      strokeDasharray="251.2"
+                      strokeDashoffset={251.2 - (251.2 * uploadProgress) / 100}
+                      strokeLinecap="round"
+                      className="transition-all duration-300 ease-out"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    {uploadProgress >= 100 ? (
+                      <Loader2 className="h-6 w-6 text-[#b8bb26] animate-spin" />
+                    ) : (
+                      <span className="font-mono text-sm font-bold text-[#fabd2f]">{uploadProgress}%</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 w-full text-center">
+                  <p className={`text-sm font-mono font-bold ${uploadProgress >= 100 ? 'text-primary' : 'text-accent'} transition-colors`}>
+                    {progressText}
+                  </p>
+                  <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider">
+                    {uploadProgress >= 100 ? "Server-side SQL Execution" : "Encrypting & Transporting"}
+                  </p>
+                </div>
               </div>
             ) : (
               <>

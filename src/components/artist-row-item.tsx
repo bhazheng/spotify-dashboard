@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { User } from "lucide-react";
 import { getSpotifyArtistDetails } from "@/lib/vault-db";
 
@@ -18,13 +18,35 @@ interface ArtistRowProps {
 
 export function ArtistRowItem({ artist, idx, accessToken, onClick }: ArtistRowProps) {
   const [image, setImage] = useState<string | undefined>(artist.imageUrl);
+  const [visible, setVisible] = useState(idx < 10); // Top 10 load immediately
+  const rowRef = useRef<HTMLDivElement>(null);
 
+  // IntersectionObserver: trigger image fetch when row scrolls into view
   useEffect(() => {
-    // Only auto-fetch on mount for the Top 10 items to prevent flooding the Spotify API with 100 concurrent calls
-    if (image || !accessToken || idx >= 10) return;
+    if (visible || idx < 10) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "100px" }
+    );
+
+    if (rowRef.current) observer.observe(rowRef.current);
+
+    return () => observer.disconnect();
+  }, [idx, visible]);
+
+  // Fetch artist image only when visible and not yet loaded
+  useEffect(() => {
+    if (image || !accessToken || !visible) return;
     let isMounted = true;
 
-    // Small staggered delay based on index to spread requests smoothly
+    // Stagger by index to spread Spotify API requests smoothly
+    const delay = idx < 10 ? idx * 150 : Math.min(idx * 80, 4000);
     const timer = setTimeout(async () => {
       try {
         const details = await getSpotifyArtistDetails(artist.name, accessToken);
@@ -34,16 +56,17 @@ export function ArtistRowItem({ artist, idx, accessToken, onClick }: ArtistRowPr
       } catch (e) {
         // fail silently
       }
-    }, idx * 150);
+    }, delay);
 
     return () => {
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [artist.name, accessToken, image, idx]);
+  }, [artist.name, accessToken, image, visible, idx]);
 
   return (
-    <div 
+    <div
+      ref={rowRef}
       onClick={onClick}
       className="flex items-center gap-3 py-2 px-2 border-b border-border/10 liquid-glass-row group hover:text-primary cursor-pointer transition-colors"
     >

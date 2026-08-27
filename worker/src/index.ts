@@ -80,6 +80,8 @@ export default {
       if (url.pathname === "/api/vault/stats" && request.method === "GET") {
         const start = parseInt(url.searchParams.get("start") || "0", 10);
         const end = parseInt(url.searchParams.get("end") || String(Date.now()), 10);
+        const sortBy = url.searchParams.get("sortBy") || "ms";
+        const orderCol = sortBy === "plays" ? "plays" : "ms";
 
         const [totalsRes, topArtistsRes, topTracksRes] = await env.DB.batch([
           env.DB.prepare(`
@@ -89,7 +91,7 @@ export default {
               MIN(timestamp) as minDate,
               MAX(timestamp) as maxDate
             FROM plays 
-            WHERE user_id = ? AND timestamp >= ? AND timestamp <= ? AND ms_played >= 30000
+            WHERE user_id = ? AND timestamp >= ? AND timestamp <= ? AND ms_played >= 10000
           `).bind(userId, start, end),
           env.DB.prepare(`
             SELECT 
@@ -100,9 +102,9 @@ export default {
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
             LEFT JOIN artists a ON t.artist = a.name
-            WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 30000
+            WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 10000
             GROUP BY t.artist
-            ORDER BY ms DESC
+            ORDER BY ${orderCol} DESC
             LIMIT 50
           `).bind(userId, start, end),
           env.DB.prepare(`
@@ -116,9 +118,9 @@ export default {
               SUM(p.ms_played) as ms
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 30000
+            WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 10000
             GROUP BY t.id
-            ORDER BY ms DESC
+            ORDER BY ${orderCol} DESC
             LIMIT 50
           `).bind(userId, start, end),
         ]);
@@ -138,6 +140,35 @@ export default {
           },
           { headers: CORS_HEADERS }
         );
+      }
+
+      // 3.5. D1: Raw Play History (GET /api/vault/plays) - Chunked Paged Batches with Offset
+      if (url.pathname === "/api/vault/plays" && request.method === "GET") {
+        const start = parseInt(url.searchParams.get("start") || "0", 10);
+        const end = parseInt(url.searchParams.get("end") || String(Date.now()), 10);
+        const limit = Math.min(25000, parseInt(url.searchParams.get("limit") || "10000", 10));
+        const offset = parseInt(url.searchParams.get("offset") || "0", 10);
+
+        const res = await env.DB.prepare(`
+          SELECT 
+            p.timestamp as ts,
+            p.ms_played,
+            t.name as master_metadata_track_name,
+            t.artist as master_metadata_album_artist_name,
+            t.album_name as master_metadata_album_album_name,
+            t.album_image_url,
+            p.reason_start,
+            p.reason_end,
+            p.platform,
+            t.id as spotify_track_uri
+          FROM plays p
+          JOIN tracks t ON p.track_uri = t.id
+          WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ?
+          ORDER BY p.timestamp ASC
+          LIMIT ? OFFSET ?
+        `).bind(userId, start, end, limit, offset).all();
+
+        return Response.json(res.results || [], { headers: CORS_HEADERS });
       }
 
       // 4. D1: Master Catalog Tracks (GET & PUT /api/vault/tracks)
@@ -242,10 +273,10 @@ export default {
               SUM(p.ms_played) as ms
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?) AND p.ms_played >= 30000
+            WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?) AND p.ms_played >= 10000
             GROUP BY t.id
             ORDER BY plays DESC
-            LIMIT 15
+            LIMIT 20
           `).bind(userId, artistName),
           env.DB.prepare(`
             SELECT 
@@ -254,7 +285,7 @@ export default {
               SUM(p.ms_played) as ms
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?) AND p.ms_played >= 30000
+            WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?) AND p.ms_played >= 10000
             GROUP BY ym
             ORDER BY ym ASC
           `).bind(userId, artistName),
@@ -292,7 +323,7 @@ export default {
           const item = rawRecords[i];
           if (!item || !item.ts) continue;
 
-          // Server-Side Sanitization & Validation (Preserve all events for downstream ML behavioral analytics)
+          // Server-Side Sanitization & Validation
           const trackName = (item.master_metadata_track_name || item.trackName || "").trim();
           const artistName = (item.master_metadata_album_artist_name || item.artistName || "").trim();
           const albumName = (item.master_metadata_album_album_name || "").trim() || "Unknown Album";
@@ -318,7 +349,7 @@ export default {
 
           const albumKey = `${albumName}:::${artistName}`;
           let al = albumMap.get(albumKey);
-          if (!al) { al = { name: albumName, artist: artistName, plays: 0, ms: 0 }; albumMap.set(albumKey, al); }
+          if (!al) { al = { name: albumName, artist, plays: 0, ms: 0 }; albumMap.set(albumKey, al); }
           al.plays++; al.ms += msPlayed;
 
           // 1. Global Shared Catalog: Tracks (De-duplicated with INSERT OR IGNORE)
@@ -372,22 +403,31 @@ export default {
           );
         });
 
-        // Safe sub-batch chunking of 50 per execution
-        for (let i = 0; i < trackStatements.length; i += 50) {
-          const batch = trackStatements.slice(i, i + 50);
-          if (batch.length > 0) await env.DB.batch(batch);
-        }
-        for (let i = 0; i < playStatements.length; i += 50) {
-          const batch = playStatements.slice(i, i + 50);
-          if (batch.length > 0) await env.DB.batch(batch);
-        }
-        for (let i = 0; i < artistStatements.length; i += 50) {
-          const batch = artistStatements.slice(i, i + 50);
-          if (batch.length > 0) await env.DB.batch(batch);
-        }
-        for (let i = 0; i < albumStatements.length; i += 50) {
-          const batch = albumStatements.slice(i, i + 50);
-          if (batch.length > 0) await env.DB.batch(batch);
+        const batchLimit = 50;
+        const tasks: Promise<any>[] = [];
+
+        const queueBatches = (statements: any[]) => {
+          for (let i = 0; i < statements.length; i += batchLimit) {
+            const sub = statements.slice(i, i + batchLimit);
+            if (sub.length > 0) {
+              tasks.push(env.DB.batch(sub));
+            }
+          }
+        };
+
+        queueBatches(trackStatements);
+        queueBatches(artistStatements);
+        queueBatches(albumStatements);
+        queueBatches(playStatements);
+
+        // Execute all batches concurrently in Miniflare
+        await Promise.all(tasks);
+
+        // Cloudflare D1 Best Practice: Optimize query planner stats after bulk insert
+        try {
+          await env.DB.prepare("PRAGMA optimize;").run();
+        } catch (err) {
+          console.warn("[Worker] PRAGMA optimize warning:", err);
         }
 
         return Response.json({ success: true, processed: cleanedCount, rawReceived: rawRecords.length, userId: requestUserId }, { headers: CORS_HEADERS });
@@ -396,6 +436,10 @@ export default {
       return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
     } catch (err: any) {
       console.error("[Worker Error]:", err);
+      // Clean SQL missing table errors for frontend visibility
+      if (err.message?.includes("no such table")) {
+         return Response.json({ error: "Database not initialized. Please run 'pnpm run init:d1' in your terminal first." }, { status: 400, headers: CORS_HEADERS });
+      }
       return Response.json({ error: err.message || "Internal Server Error" }, { status: 500, headers: CORS_HEADERS });
     }
   },

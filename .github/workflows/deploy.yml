@@ -59,7 +59,7 @@ jobs:
       - name: Run TypeScript Verification
         run: pnpm exec tsc --noEmit
 
-      - name: Provision D1 Database ID & Environment Variables into Root wrangler.toml
+      - name: Provision D1 Database ID & Apply SQL Schema
         if: github.ref == 'refs/heads/main'
         shell: bash
         env:
@@ -82,6 +82,10 @@ jobs:
               sed -i "s/database_id = .*/database_id = \"$D1_ID\"/" wrangler.toml
             fi
           fi
+
+          echo "Applying worker/schema.sql to Remote D1 Database..."
+          # Note: Execute remote schema directly using the root config with auto-confirm (-y)
+          npx wrangler d1 execute spotify-vault-db --remote --file=worker/schema.sql -y || echo "Schema execution encountered a non-fatal warning or skipped."
 
           echo "Injecting Environment Variables into wrangler.toml [vars]..."
           printf '\n[vars]\nNEXTAUTH_URL = "https://spotify-dashboard.bhazheng.workers.dev"\nSPOTIFY_CLIENT_ID = "%s"\nSPOTIFY_CLIENT_SECRET = "%s"\nAUTH_SECRET = "%s"\nNEXT_PUBLIC_WORKER_URL = "https://spotify-dashboard.bhazheng.workers.dev"\n' \

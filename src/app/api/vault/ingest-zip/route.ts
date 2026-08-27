@@ -6,6 +6,22 @@ export const dynamic = "force-dynamic";
 
 const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
 
+// Helper to execute promises with a concurrency limit
+async function executeConcurrentBatches(tasks: (() => Promise<any>)[], concurrencyLimit = 15) {
+  const results = [];
+  const executing = new Set<Promise<any>>();
+  for (const task of tasks) {
+    const p = Promise.resolve().then(() => task());
+    results.push(p);
+    executing.add(p);
+    const clean = p.then(() => executing.delete(p)).catch(() => executing.delete(p));
+    if (executing.size >= concurrencyLimit) {
+      await Promise.race(executing);
+    }
+  }
+  return Promise.all(results);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
@@ -19,7 +35,7 @@ export async function POST(req: NextRequest) {
 
     const userId = formUserId || (session?.user as any)?.id || session?.user?.email || "default-user";
 
-    // Detect Cloudflare Bindings (Available in Production OpenNext Monolith)
+    // Detect Cloudflare Bindings
     const r2Bucket =
       (globalThis as any).BUCKET ||
       (process as any).env?.BUCKET ||
@@ -33,7 +49,6 @@ export async function POST(req: NextRequest) {
       (globalThis as any).__env__?.DB;
 
     // --- LOCAL DEVELOPMENT FALLBACK ROUTING ---
-    // If we are running in `next dev` on localhost and bindings are missing, proxy the ZIP directly to the local miniflare worker
     if (!r2Bucket || !d1Database) {
       console.log("[ingest-zip] Local dev mode detected. Forwarding ZIP to local worker proxy at", WORKER_URL);
       const workerFormData = new FormData();
@@ -45,12 +60,7 @@ export async function POST(req: NextRequest) {
           method: "POST",
           body: workerFormData,
         });
-
         if (!workerRes.ok) throw new Error("Local worker backup failed");
-
-        // After local backup, we still need to process the json for IndexedDB in the browser,
-        // but the D1 ingest can be forwarded. Actually, since the worker only handles D1,
-        // let's process it here and forward the JSON batches to the local worker just like production!
       } catch (err) {
         console.error("Local worker backup proxy failed:", err);
       }
@@ -154,22 +164,33 @@ export async function POST(req: NextRequest) {
         );
       });
 
-      for (let i = 0; i < trackStatements.length; i += 50) {
-        const sub = trackStatements.slice(i, i + 50);
-        if (sub.length > 0) await d1Database.batch(sub);
+      const batchLimit = 50;
+      const tasks: (() => Promise<any>)[] = [];
+
+      const queueBatches = (statements: any[]) => {
+        for (let i = 0; i < statements.length; i += batchLimit) {
+          const sub = statements.slice(i, i + batchLimit);
+          if (sub.length > 0) {
+            tasks.push(() => d1Database.batch(sub));
+          }
+        }
+      };
+
+      queueBatches(trackStatements);
+      queueBatches(artistStatements);
+      queueBatches(albumStatements);
+      queueBatches(playStatements);
+
+      // Execute all batches concurrently with a limit of 15 simultaneous requests
+      await executeConcurrentBatches(tasks, 15);
+
+      // Cloudflare D1 Best Practice: Optimize query planner stats after bulk insert
+      try {
+        await d1Database.prepare("PRAGMA optimize;").run();
+      } catch (err) {
+        console.warn("[ingest-zip] PRAGMA optimize warning:", err);
       }
-      for (let i = 0; i < playStatements.length; i += 50) {
-        const sub = playStatements.slice(i, i + 50);
-        if (sub.length > 0) await d1Database.batch(sub);
-      }
-      for (let i = 0; i < artistStatements.length; i += 50) {
-        const sub = artistStatements.slice(i, i + 50);
-        if (sub.length > 0) await d1Database.batch(sub);
-      }
-      for (let i = 0; i < albumStatements.length; i += 50) {
-        const sub = albumStatements.slice(i, i + 50);
-        if (sub.length > 0) await d1Database.batch(sub);
-      }
+
     } else {
       // Local Dev Proxy Fallback for D1
       console.log("[ingest-zip] Sending batch ingest payload to local miniflare worker...");
