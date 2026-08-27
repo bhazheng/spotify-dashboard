@@ -101,7 +101,7 @@ export const authConfig = {
       if (url.startsWith("/")) return `${baseUrl}${url}`;
       try {
         const parsed = new URL(url);
-        if (parsed.origin === baseUrl || parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") {
+        if (parsed.origin === baseUrl || parsed.hostname === "127.0.0.1") {
           return url;
         }
       } catch {}
