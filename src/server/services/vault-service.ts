@@ -1,7 +1,7 @@
 import { VaultStats, DateRangeFilter } from "@/shared/types";
 import { D1Client } from "@/lib/d1-client";
 
-const CLOUD_API_URL = process.env.NEXT_PUBLIC_WORKER_URL || process.env.NEXT_PUBLIC_CLOUD_API_URL || "http://127.0.0.1:8787";
+const CLOUD_API_URL = process.env.NEXT_PUBLIC_WORKER_URL || process.env.NEXT_PUBLIC_CLOUD_API_URL || "https://spotify-dashboard.bhazheng.workers.dev";
 
 export class VaultService {
   /**

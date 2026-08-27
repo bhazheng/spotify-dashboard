@@ -4,7 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 export const dynamic = "force-dynamic";
 
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
+const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "https://spotify-dashboard.bhazheng.workers.dev";
 
 /**
  * GET /api/vault/plays — READ & Filter User Play History

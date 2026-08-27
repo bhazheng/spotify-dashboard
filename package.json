@@ -3,9 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "concurrently -n \"next,worker\" -c \"cyan.bold,magenta.bold\" \"next dev --experimental-https -p 3000\" \"wrangler dev --port 8787 --config worker/wrangler.toml\"",
-    "dev:http": "concurrently -n \"next,worker\" -c \"cyan.bold,magenta.bold\" \"next dev -H 127.0.0.1 -p 3000\" \"wrangler dev --port 8787 --config worker/wrangler.toml\"",
-    "dev:next": "next dev --experimental-https -p 3000",
+    "dev": "concurrently -n \"next,worker\" -c \"cyan.bold,magenta.bold\" \"next dev -p 3000\" \"wrangler dev --port 8787 --config worker/wrangler.toml\"",
+    "dev:next": "next dev -p 3000",
     "dev:worker": "wrangler dev --port 8787 --config worker/wrangler.toml",
     "init:d1": "wrangler d1 execute spotify-vault-db --local --file=worker/schema.sql --config worker/wrangler.toml",
     "deploy:worker": "wrangler deploy --config worker/wrangler.toml",

@@ -6,7 +6,7 @@ import JSZip from "jszip";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120; // 2 minutes for processing large extended streaming history ZIP archives
 
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
+const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "https://spotify-dashboard.bhazheng.workers.dev";
 
 export async function GET() {
   return NextResponse.json({

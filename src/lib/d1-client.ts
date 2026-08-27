@@ -8,7 +8,7 @@
 const D1_WORKER_URL =
   process.env.NEXT_PUBLIC_WORKER_URL ||
   process.env.NEXT_PUBLIC_CLOUD_API_URL ||
-  "http://127.0.0.1:8787";
+  "https://spotify-dashboard.bhazheng.workers.dev";
 
 const D1_SECRET_KEY = process.env.D1_REST_SECRET || process.env.AUTH_SECRET || "";
 

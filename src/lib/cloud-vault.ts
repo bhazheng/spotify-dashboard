@@ -1,7 +1,7 @@
 import { VaultStats } from "@/components/vault-uploader";
 
-// Production: Use relative origin (/api/vault/...) so all requests route through the Next.js Cloudflare server with full bindings
-const CLOUD_API_URL = typeof window !== "undefined" && window.location.hostname === "localhost" ? "http://127.0.0.1:8787" : "";
+// Production Cloud: Always use relative origin or production domain
+const CLOUD_API_URL = "";
 
 export interface CloudStatsResponse extends Omit<VaultStats, "storageTarget"> {
   storageTarget: "indexeddb" | "cloudflare-d1-r2" | "hybrid";
