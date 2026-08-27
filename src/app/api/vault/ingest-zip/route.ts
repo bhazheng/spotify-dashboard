@@ -112,32 +112,57 @@ export async function POST(req: NextRequest) {
     // 3. Server-Side Data Preprocessing & Sanitization Pipeline
     const { cleanedPlays, tracksMap, artistsMap, albumsMap, metrics } = PreprocessingService.processRawBatch(rawRecords);
 
-    // 4. Ingestion into D1 SQL
+    // 4. Ultra-Fast High-Performance Ingestion into D1 SQL
     if (d1Database && typeof d1Database.prepare === "function") {
-      // Production Cloudflare Edge Native Ingestion
-      const trackStatements: any[] = [];
-      const playStatements: any[] = [];
+      // Helper for multi-row VALUES batching (drastically reduces D1 subrequest count & execution time)
+      const insertPlaysChunked = async (plays: typeof cleanedPlays) => {
+        const CHUNK_SIZE = 25; // 25 rows per statement * 7 params = 175 bind parameters (well below SQLite 999 limit)
+        const statements: any[] = [];
+
+        for (let i = 0; i < plays.length; i += CHUNK_SIZE) {
+          const chunk = plays.slice(i, i + CHUNK_SIZE);
+          const placeholders = chunk.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ");
+          const sql = `INSERT OR IGNORE INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform) VALUES ${placeholders}`;
+          const params: any[] = [];
+          for (const p of chunk) {
+            params.push(userId, p.trackId, p.timestamp, p.msPlayed, p.reasonStart, p.reasonEnd, p.platform);
+          }
+          statements.push(d1Database.prepare(sql).bind(...params));
+        }
+
+        // Execute in batches of 20 multi-row statements (= 500 rows per batch call)
+        for (let i = 0; i < statements.length; i += 20) {
+          const sub = statements.slice(i, i + 20);
+          if (sub.length > 0) {
+            await d1Database.batch(sub);
+          }
+        }
+      };
+
+      const insertTracksChunked = async (tracks: any[]) => {
+        const CHUNK_SIZE = 25;
+        const statements: any[] = [];
+
+        for (let i = 0; i < tracks.length; i += CHUNK_SIZE) {
+          const chunk = tracks.slice(i, i + CHUNK_SIZE);
+          const placeholders = chunk.map(() => "(?, ?, ?, ?, ?, ?)").join(", ");
+          const sql = `INSERT OR IGNORE INTO tracks (id, spotify_id, spotify_uri, name, artist, album_name) VALUES ${placeholders}`;
+          const params: any[] = [];
+          for (const t of chunk) {
+            params.push(t.id, t.spotify_id || null, t.spotify_uri || null, t.name, t.artist, t.albumName);
+          }
+          statements.push(d1Database.prepare(sql).bind(...params));
+        }
+
+        for (let i = 0; i < statements.length; i += 20) {
+          const sub = statements.slice(i, i + 20);
+          if (sub.length > 0) {
+            await d1Database.batch(sub);
+          }
+        }
+      };
+
       const artistStatements: any[] = [];
-      const albumStatements: any[] = [];
-
-      tracksMap.forEach((track: any) => {
-        trackStatements.push(
-          d1Database.prepare(`
-            INSERT OR IGNORE INTO tracks (id, spotify_id, spotify_uri, name, artist, album_name)
-            VALUES (?, ?, ?, ?, ?, ?)
-          `).bind(track.id, track.spotify_id || null, track.spotify_uri || null, track.name, track.artist, track.albumName)
-        );
-      });
-
-      cleanedPlays.forEach((p) => {
-        playStatements.push(
-          d1Database.prepare(`
-            INSERT OR IGNORE INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-          `).bind(userId, p.trackId, p.timestamp, p.msPlayed, p.reasonStart, p.reasonEnd, p.platform)
-        );
-      });
-
       artistsMap.forEach((art, name) => {
         artistStatements.push(
           d1Database.prepare(`
@@ -150,6 +175,7 @@ export async function POST(req: NextRequest) {
         );
       });
 
+      const albumStatements: any[] = [];
       albumsMap.forEach((alb, id) => {
         albumStatements.push(
           d1Database.prepare(`
@@ -162,29 +188,25 @@ export async function POST(req: NextRequest) {
         );
       });
 
-      const batchLimit = 50;
-      const queueBatches = async (statements: any[]) => {
-        for (let i = 0; i < statements.length; i += batchLimit) {
-          const sub = statements.slice(i, i + batchLimit);
-          if (sub.length > 0) {
-            await d1Database.batch(sub);
-          }
-        }
-      };
-
       // Execute in strict relational order: Artists -> Albums -> Tracks -> Plays
-      await queueBatches(artistStatements);
-      await queueBatches(albumStatements);
-      await queueBatches(trackStatements);
-      await queueBatches(playStatements);
+      for (let i = 0; i < artistStatements.length; i += 50) {
+        const sub = artistStatements.slice(i, i + 50);
+        if (sub.length > 0) await d1Database.batch(sub);
+      }
 
-      // Cloudflare D1 Best Practice: Optimize query planner stats after bulk insert
+      for (let i = 0; i < albumStatements.length; i += 50) {
+        const sub = albumStatements.slice(i, i + 50);
+        if (sub.length > 0) await d1Database.batch(sub);
+      }
+
+      await insertTracksChunked(Array.from(tracksMap.values()));
+      await insertPlaysChunked(cleanedPlays);
+
       try {
         await d1Database.prepare("PRAGMA optimize;").run();
       } catch (err) {
         console.warn("[ingest-zip] PRAGMA optimize warning:", err);
       }
-
     } else {
       // Local Dev / Non-native D1 Worker Forwarding
       if (WORKER_URL && !WORKER_URL.includes("localhost") && !WORKER_URL.includes("127.0.0.1")) {

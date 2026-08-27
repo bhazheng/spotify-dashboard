@@ -114,7 +114,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
       setErrorDetails({
         statusCode: err.statusCode || 500,
         error: err.error || "Server Ingest Failed",
-        message: err.message || "Failed to process Spotify ZIP archive on the server.",
+        message: err.message || "Failed to process Spotify ZIP archive on the server. If this is the first time running on Cloudflare, ensure 'pnpm wrangler d1 execute spotify-vault-db --remote --file=worker/schema.sql' has been executed.",
       });
     } finally {
       setIsProcessing(false);
