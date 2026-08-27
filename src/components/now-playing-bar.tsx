@@ -185,21 +185,21 @@ export function NowPlayingBar() {
 
             {/* Right: Device & Volume info */}
             <div className="hidden md:flex items-center justify-end gap-3 sm:w-1/3 text-xs font-mono text-muted-foreground">
-              {playback.device && (
+              {activePlayback.device && (
                 <Tooltip>
                   <TooltipTrigger className="flex items-center gap-1.5 border border-white/10 px-2.5 py-1 rounded-xl bg-white/5 hover:border-primary/40 transition-colors">
                     <DeviceIcon className="h-3.5 w-3.5 text-primary" />
-                    <span className="truncate max-w-[100px] lg:max-w-[140px] text-[11px]">{playback.device.name}</span>
+                    <span className="truncate max-w-[100px] lg:max-w-[140px] text-[11px]">{activePlayback.device.name}</span>
                   </TooltipTrigger>
                   <TooltipContent className="bg-popover text-popover-foreground border-white/10 text-[10px] font-mono">
-                    Streaming Device ({playback.device.type || "Active Device"})
+                    Streaming Device ({activePlayback.device.type || "Active Device"})
                   </TooltipContent>
                 </Tooltip>
               )}
-              {typeof playback.device?.volume_percent === "number" && (
+              {typeof activePlayback.device?.volume_percent === "number" && (
                 <div className="flex items-center gap-1.5 text-[11px] shrink-0 font-semibold text-muted-foreground">
                   <Volume2 className="h-3.5 w-3.5 text-primary" />
-                  <span>{playback.device.volume_percent}%</span>
+                  <span>{activePlayback.device.volume_percent}%</span>
                 </div>
               )}
             </div>
