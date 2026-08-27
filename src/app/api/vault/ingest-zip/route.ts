@@ -3,6 +3,7 @@ import { RestResponse, PreprocessingService, auth } from "@/server";
 import JSZip from "jszip";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120; // 2 minutes for processing large extended streaming history ZIP archives
 
 const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL || "http://127.0.0.1:8787";
 
@@ -50,19 +51,21 @@ export async function POST(req: NextRequest) {
 
     // --- LOCAL DEVELOPMENT FALLBACK ROUTING ---
     if (!r2Bucket || !d1Database) {
-      console.log("[ingest-zip] Local dev mode detected. Forwarding ZIP to local worker proxy at", WORKER_URL);
-      const workerFormData = new FormData();
-      workerFormData.append("file", file);
-      workerFormData.append("userId", userId);
-      
-      try {
-        const workerRes = await fetch(`${WORKER_URL}/api/vault/backup-zip`, {
-          method: "POST",
-          body: workerFormData,
-        });
-        if (!workerRes.ok) throw new Error("Local worker backup failed");
-      } catch (err) {
-        console.error("Local worker backup proxy failed:", err);
+      if (WORKER_URL && !WORKER_URL.includes("localhost") && !WORKER_URL.includes("127.0.0.1")) {
+        console.log("[ingest-zip] Forwarding backup to external worker at", WORKER_URL);
+        const workerFormData = new FormData();
+        workerFormData.append("file", file);
+        workerFormData.append("userId", userId);
+        
+        try {
+          const workerRes = await fetch(`${WORKER_URL}/api/vault/backup-zip`, {
+            method: "POST",
+            body: workerFormData,
+          });
+          if (!workerRes.ok) console.warn("Worker backup warning:", workerRes.statusText);
+        } catch (err) {
+          console.warn("Worker backup proxy skipped:", err);
+        }
       }
     }
 
@@ -192,32 +195,33 @@ export async function POST(req: NextRequest) {
       }
 
     } else {
-      // Local Dev Proxy Fallback for D1
-      console.log("[ingest-zip] Sending batch ingest payload to local miniflare worker...");
-      try {
-        await fetch(`${WORKER_URL}/api/vault/batch-ingest`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-User-Id": userId,
-          },
-          body: JSON.stringify({
-            userId,
-            records: cleanedPlays.map(p => ({
-              ts: new Date(p.timestamp).toISOString(),
-              ms_played: p.msPlayed,
-              master_metadata_track_name: p.trackName,
-              master_metadata_album_artist_name: p.artistName,
-              master_metadata_album_album_name: p.albumName,
-              spotify_track_uri: p.trackId,
-              reason_start: p.reasonStart,
-              reason_end: p.reasonEnd,
-              platform: p.platform,
-            })),
-          }),
-        });
-      } catch (err) {
-        console.error("Local worker D1 batch ingest proxy failed:", err);
+      // Local Dev / Non-native D1 Worker Forwarding
+      if (WORKER_URL && !WORKER_URL.includes("localhost") && !WORKER_URL.includes("127.0.0.1")) {
+        try {
+          await fetch(`${WORKER_URL}/api/vault/batch-ingest`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-User-Id": userId,
+            },
+            body: JSON.stringify({
+              userId,
+              records: cleanedPlays.map((p) => ({
+                ts: new Date(p.timestamp).toISOString(),
+                ms_played: p.msPlayed,
+                master_metadata_track_name: p.trackName,
+                master_metadata_album_artist_name: p.artistName,
+                master_metadata_album_album_name: p.albumName,
+                spotify_track_uri: p.trackId,
+                reason_start: p.reasonStart,
+                reason_end: p.reasonEnd,
+                platform: p.platform,
+              })),
+            }),
+          });
+        } catch (err) {
+          console.warn("External worker D1 batch ingest proxy skipped:", err);
+        }
       }
     }
 
