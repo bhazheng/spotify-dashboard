@@ -1,97 +1,89 @@
-# Panduan Lengkap Deploy Cloudflare Workers, D1 & R2
+# Panduan Lengkap Deploy Cloudflare Workers, OpenNext, D1 & R2
 
-Panduan ini berisi 2 metode deployment:
-1. **Metode A: Melalui Cloudflare Dashboard (GUI Web Dash)**
-2. **Metode B: Otomatis via GitHub Actions (CI/CD)**
+Panduan ini berisi 2 metode deployment untuk platform **Spotify Dashboard & Lifetime Audio Vault OS**:
+1. **Metode A: Otomatis via GitHub Actions CI/CD (Recommended Fullstack OpenNext)**
+2. **Metode B: Melalui Cloudflare Dashboard (GUI Web Dash)**
 
 ---
 
-## 🛠️ Persiapan di Cloudflare Dashboard (dash.cloudflare.com)
+## 🛠️ 1. Persiapan Resource di Cloudflare Dashboard (dash.cloudflare.com)
 
-Sebelum deploy Worker, siapkan **D1 Database** dan **R2 Bucket** terlebih dahulu di dashboard:
+Sebelum deployment pertama kali, siapkan **D1 Database** dan **R2 Bucket** di Cloudflare Dashboard:
 
-### 1. Buat Database D1 di Cloudflare Dashboard
+### 1.1 Buat Database D1 di Cloudflare Dashboard
 1. Buka [Cloudflare Dashboard](https://dash.cloudflare.com/) $\to$ Pilih akun Anda.
 2. Di sidebar kiri, buka menu **Storage & Databases** $\to$ **D1 SQL Database**.
 3. Klik tombol **Create database** $\to$ beri nama: `spotify-vault-db`.
-4. Setelah dibuat, klik tab **Console** dan salin isi berkas `worker/schema.sql` ke dalam console, lalu klik **Execute** untuk membuat semua tabel (`tracks`, `plays`, `artists`, `albums`).
-5. Catat **Database ID** (UUID) yang tertera di halaman D1 tersebut.
+4. Salin isi berkas `worker/schema.sql` ke tab **Console** dan klik **Execute** (atau biarkan GitHub Actions menerapkannya secara otomatis).
+5. Catat **Database ID** (UUID) yang tertera di halaman D1.
 
-### 2. Buat Bucket R2 di Cloudflare Dashboard
+### 1.2 Buat Bucket R2 di Cloudflare Dashboard
 1. Di sidebar kiri, buka menu **Storage & Databases** $\to$ **R2 Object Storage**.
 2. Klik tombol **Create bucket** $\to$ beri nama: `spotify-vault-storage`.
 3. Klik **Create bucket** (biarkan pengaturan lainnya default).
 
 ---
 
-## 🌐 METODE A: Deploy Worker via Cloudflare Dashboard (Dash GUI)
+## 🚀 2. METODE A: Deploy Otomatis via GitHub Actions (Recommended)
 
-Jika Anda ingin deploy langsung tanpa CLI / terminal:
+Otomasi CI/CD fullstack sudah disiapkan pada [`.github/workflows/deploy.yml`](file:///.github/workflows/deploy.yml). Setiap kali Anda melakukan `git push` ke branch `main`, GitHub Actions akan:
+1. Menjalankan verifikasi tipe TypeScript (`pnpm exec tsc --noEmit`).
+2. Menggunakan cache multi-path untuk PNPM store dan `.next/cache`.
+3. Mengambil atau auto-discover **D1 Database ID** dari Cloudflare API.
+4. Menerapkan migrasi skema dan optimasi indeks database via `scripts/apply-d1-schema.mjs`.
+5. Menginjeksi environment variables ke `wrangler.toml [vars]`.
+6. Melakukan build fullstack monolith menggunakan `opennextjs-cloudflare build`.
+7. Men-deploy aplikasi ke Cloudflare Workers Edge via `cloudflare/wrangler-action@v3`.
 
-1. Di sidebar dashboard Cloudflare, buka menu **Compute (Workers)** $\to$ **Workers & Pages**.
-2. Klik **Create application** $\to$ pilih tab **Pages** atau **Worker** $\to$ **Create Worker**.
-3. Beri nama worker: `spotify-vault-worker` $\to$ klik **Deploy**.
-4. Setelah ter-deploy:
-   * Masuk ke worker tersebut $\to$ buka tab **Settings** $\to$ **Bindings**.
-   * Klik **Add** $\to$ pilih **D1 database binding**:
-     * Variable name: `DB`
-     * D1 database: `spotify-vault-db`
-   * Klik **Add** $\to$ pilih **R2 bucket binding**:
-     * Variable name: `BUCKET`
-     * R2 bucket: `spotify-vault-storage`
-   * Klik **Save and Deploy**.
-5. Salin URL publik Worker Anda (contoh: `https://spotify-vault-worker.your-subdomain.workers.dev`).
-
----
-
-## 🚀 METODE B: Deploy Otomatis via GitHub Actions (Recommended)
-
-Otomasi CI/CD sudah disiapkan pada `.github/workflows/deploy-worker.yml`. Setiap kali Anda melakukan `git push` ke branch `main`, GitHub akan otomatis meng-compile dan men-deploy Worker ke Cloudflare.
-
-### 1. Update `worker/wrangler.toml` dengan Database ID Cloud
-Ganti `database_id` dengan ID D1 yang Anda dapatkan dari dashboard Cloudflare:
-```toml
-name = "spotify-vault-worker"
-main = "src/index.ts"
-compatibility_date = "2024-09-01"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "spotify-vault-db"
-database_id = "PASTE_D1_DATABASE_ID_DARI_DASHBOARD_DISINI"
-
-[[r2_buckets]]
-binding = "BUCKET"
-bucket_name = "spotify-vault-storage"
-```
-
-### 2. Buat Cloudflare API Token
+### 2.1 Buat Cloudflare API Token
 1. Di Cloudflare Dashboard, klik profil Anda di pojok kanan atas $\to$ **My Profile** $\to$ **API Tokens**.
-2. Klik **Create Token** $\to$ pilih template **Edit Cloudflare Workers** $\to$ klik **Continue to summary** $\to$ **Create Token**.
-3. Salin token tersebut.
+2. Klik **Create Token** $\to$ gunakan template **Edit Cloudflare Workers** (pastikan izin mencakup Workers, D1, dan R2) $\to$ **Create Token**.
+3. Salin token API tersebut.
 
-### 3. Masukkan Secrets di Repositori GitHub
-1. Buka repositori GitHub Anda $\to$ **Settings** $\to$ **Secrets and variables** $\to$ **Actions**.
-2. Klik **New repository secret** dan tambahkan 2 secret berikut:
-   * `CLOUDFLARE_API_TOKEN`: *(Token API dari langkah 2)*
-   * `CLOUDFLARE_ACCOUNT_ID`: *(Dapat dilihat di sidebar kanan dashboard Cloudflare overview)*
+### 2.2 Masukkan Secrets di Repositori GitHub
+Buka repositori GitHub Anda $\to$ **Settings** $\to$ **Secrets and variables** $\to$ **Actions** $\to$ **New repository secret**:
 
-### 4. Push ke GitHub
+| Secret Name | Deskripsi |
+| :--- | :--- |
+| `CLOUDFLARE_API_TOKEN` | Token API Cloudflare dari langkah 2.1 |
+| `CLOUDFLARE_ACCOUNT_ID` | Account ID Cloudflare (ditemukan di sidebar kanan overview) |
+| `CLOUDFLARE_D1_DATABASE_ID` | *(Opsional)* UUID Database D1 `spotify-vault-db` |
+| `SPOTIFY_CLIENT_ID` | Client ID dari Spotify Developer Dashboard |
+| `SPOTIFY_CLIENT_SECRET` | Client Secret dari Spotify Developer Dashboard |
+| `AUTH_SECRET` | 32-karakter random string untuk enkripsi session JWT |
+| `NEXTAUTH_URL` | URL publik aplikasi (e.g. `https://spotify-dashboard.bhazheng.workers.dev`) |
+| `NEXT_PUBLIC_WORKER_URL` | URL publik worker (e.g. `https://spotify-dashboard.bhazheng.workers.dev`) |
+
+### 2.3 Push ke GitHub
 ```bash
 git add .
-git commit -m "feat: setup cloudflare worker d1 r2 deployment"
+git commit -m "feat: setup cloudflare fullstack opennext deployment"
 git push origin main
 ```
-GitHub Actions akan otomatis melakukan deployment!
+Pipeline GitHub Actions akan otomatis melakukan deployment dan mempublikasikan dashboard!
 
 ---
 
-## 🔗 Menghubungkan Frontend Next.js ke Worker Production
+## 🌐 3. METODE B: Deploy Manual via CLI
 
-Setelah worker aktif dan mendapatkan URL publik:
+Jika ingin men-deploy langsung dari terminal:
 
-1. Di repositori Next.js / Vercel / Cloudflare Pages frontend Anda, set Environment Variable:
-   ```env
-   NEXT_PUBLIC_CLOUDFLARE_WORKER_URL=https://spotify-vault-worker.your-subdomain.workers.dev
-   ```
-2. Frontend Anda sekarang secara otomatis tersinkronisasi dengan **Cloudflare D1 (SQL) + R2 Storage**!
+```bash
+# 1. Login ke Cloudflare
+npx wrangler login
+
+# 2. Build fullstack OpenNext
+pnpm run build:opennext
+
+# 3. Deploy worker
+pnpm run deploy:worker
+```
+
+---
+
+## 📦 4. Fitur Ekspor Data Otomatis (`export-data.yml`)
+
+Repositori juga menyediakan workflow manual [`.github/workflows/export-data.yml`](file:///.github/workflows/export-data.yml):
+- Buka tab **Actions** di GitHub $\to$ pilih **Export Data - Pull Cloudflare D1 & R2** $\to$ klik **Run workflow**.
+- Workflow akan mengunduh dump database D1 (tabel `tracks`, `plays`, `artists`, `albums`) dan manifest object R2, lalu mengunggahnya sebagai artefak ZIP yang dapat langsung diunduh.
+

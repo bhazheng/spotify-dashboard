@@ -1,135 +1,94 @@
-﻿# Product Requirements Document (PRD): Spotify Data Dashboard
+# Product Requirements Document (PRD): Spotify Dashboard & Lifetime Audio Vault OS
 
-## 1. Project Overview
-- **Name:** Spotify Data Dashboard
-- **Description:** A modern, web-based analytics dashboard that connects to the Spotify Web API using Spotify OAuth 2.0 to give users deep, aesthetic insights into their listening habits, top tracks/artists, audio feature profiles, and recent playback history.
-- **Theme/Style:** Gruvbox Dark / Retro-modern Terminal aesthetic using shadcn/ui components and Tailwind CSS.
-
----
-
-## 2. Goals & Objectives
-
-### 2.1. Primary Goals
-- **Year-Round Insights:** Provide users with real-time listening statistics and audio analytics anytime, eliminating the need to wait for yearly recaps like Spotify Wrapped.
-- **Deep Audio Analysis:** Translate complex Spotify audio feature metrics (e.g., danceability, valence, energy, acousticness) into intuitive, interactive visual charts.
-- **Seamless & Secure Onboarding:** Leverage Spotify's OAuth 2.0 authorization code flow to provide safe, instant access without storing user credentials.
-
-### 2.2. Key Objectives & Success Metrics
-- **Performance:** Achieve sub-1 second page transitions when switching between timeframes (short_term, medium_term, long_term) via client-side caching.
-- **Security & Privacy:** 100% server-side token management; zero client-side leakage of sensitive tokens or credentials.
-- **User Engagement:** Deliver an interactive, visually distinct Gruvbox interface with high accessibility and responsive layout across mobile and desktop devices.
+## 1. Executive Summary & Product Vision
+- **Product Name:** Spotify Dashboard & Lifetime Audio Vault OS
+- **Vision:** A high-performance, serverless monolith audio telemetry platform and lifetime streaming intelligence vault. It bridges real-time Spotify Web API playback telemetry with decade-spanning offline audio vault analytics extracted from Spotify Extended Streaming History archives.
+- **Aesthetic & Identity:** **Gruvbox Flat Glass OS** — A precision pro-audio workstation blending frosted acrylic glassmorphism (`backdrop-blur-md`/`lg`), hairline specular borders, solid high-contrast pills, monospaced telemetry readouts, and zero emoticons with 100% clean Lucide vector icons.
 
 ---
 
-## 3. Target Audience
+## 2. Target Personas & Core Use Cases
 
-### 3.1. Target Personas
-1. **Music Enthusiasts & Data Geeks:**
-   - Users who love tracking their listening habits, discovering their true top artists, and analyzing the musical qualities (tempo, valence, energy) of their favorite tracks.
-2. **Everyday Spotify Listeners:**
-   - Active listeners who enjoy seeing their most-played songs across custom timeframes (last 4 weeks, last 6 months, all-time) and reviewing their recently played queue.
-3. **Audiophiles & Curators:**
-   - Users who manage extensive playlists and want a consolidated high-level overview of their library and playlist metrics.
-
----
-
-## 4. Spotify Web API Integration & Endpoints
-
-### 4.1. Authentication & Spotify OAuth 2.0 Flow
-- **Protocol:** Spotify OAuth 2.0 (Authorization Code Flow with PKCE / Refresh Token Rotation).
-- **Authorization Endpoint:** https://accounts.spotify.com/authorize
-- **Token Endpoint:** https://accounts.spotify.com/api/token
-- **Implementation Strategy:** Auth.js v5 (NextAuth v5) configured with server-side token management for App Router compatibility.
-- **Required OAuth 2.0 Scopes:**
-  - user-read-private: Access profile info (name, country, subscription type, avatar).
-  - user-read-email: Access user's email address.
-  - user-top-read: Access user's top artists and top tracks.
-  - user-read-recently-played: Access user's recently played tracks (last 50 items).
-  - user-read-playback-state: (Optional) Read currently playing track and device state.
-  - playlist-read-private: Access public and private playlists.
-
-### 4.2. Targeted Endpoints & Data Models
-(Utilizing @types/spotify-api for strict TypeScript definitions)
-
-| Feature | Endpoint | Method | Response Structure / Fields Used |
-| :--- | :--- | :--- | :--- |
-| **Current User Profile** | /v1/me | GET | display_name, email, images[], ollowers.total, product (premium/free), external_urls.spotify |
-| **Top Tracks** | /v1/me/top/tracks | GET | items[] (
-ame, lbum.images[], rtists[], duration_ms, popularity, external_urls.spotify), 	otal |
-| **Top Artists** | /v1/me/top/artists | GET | items[] (
-ame, images[], genres[], popularity, ollowers.total, external_urls.spotify), 	otal |
-| **Recently Played** | /v1/me/player/recently-played | GET | items[] (	rack, played_at, context), limit |
-| **Track Audio Features** | /v1/audio-features | GET | Array of audio feature objects: cousticness, danceability, energy, instrumentalness, liveness, alence, 	empo |
-| **User Playlists** | /v1/me/playlists | GET | items[] (
-ame, images[], 	racks.total, public, id) |
+### 2.1 Target Personas
+1. **Audiophile & Data Enthusiast (Alex):**
+   - Wants deep acoustic telemetry (Danceability, Energy, Valence, Acousticness, Tempo/BPM) and granular multi-year listening trends without waiting for yearly Spotify Wrapped recaps.
+2. **Lifetime Music Historian (Jordan):**
+   - Possesses 10+ years of Spotify streaming archives (`my_spotify_data.zip` with 120k+ stream logs) and desires instant, offline-capable SQL queries, skip analysis, and habit shifts over time.
+3. **Curator & Active Listener (Sam):**
+   - Actively controls real-time Spotify playback, discovers niche sub-genres, and interacts with machine learning recommendation models (Markov chains, anomaly rediscovery, sound capsules).
 
 ---
 
-## 5. Core Features & User Stories
+## 3. Product Features & Functional Requirements
 
-### 5.1. User Profile Header
-- Display avatar, display name, follower count, country, and account type (premium vs ree).
-- Link to user's Spotify profile page.
+### 3.1 Live Spotify Telemetry Dashboard (`/`)
+- **Live User Profile & Session Telemetry:** Real-time account status, follower counts, country, and subscription tier with seamless PKCE OAuth 2.0 and instant Demo Mode preview toggle.
+- **Interactive Acoustic Radar & Popularity Matrix:** 6-axis SVG polygonal taste radar and mainstream-vs-underground popularity distribution curve.
+- **Top Artists & Top Tracks Grid:** Dual-column virtualized lists with time-range tab filters (`4 Weeks`, `6 Months`, `All Time`), direct Spotify web links, and 30-second live audio previews.
+- **Live Now Playing Deck:** Sticky bottom acrylic glass player with real-time second-by-second progress interpolation and remote playback controls (Play, Pause, Next, Prev).
+- **Sub-Genre Spectrum & Cloud:** Micro-genre frequency mapping weighted by artist affinity.
+- **Catalog Discovery & Global Search:** Point lookups for artists, albums, and tracks with instant audio preview playback.
 
-### 5.2. Top Items Explorer (Artists & Tracks)
-- **Time Range Selector:**
-  - short_term (~last 4 weeks)
-  - medium_term (~last 6 months)
-  - long_term (~all time / calculated over several years)
-- **Top Artists View:** Grid of artist cards displaying profile photos, rank, genre tags, and popularity score.
-- **Top Tracks View:** Ranked track list with album artwork, title, artists, duration, and popularity indicator.
+### 3.2 Lifetime Audio Vault OS (`/vault`)
+- **Raw Extended History Ingestion:** Client and server-side streaming ZIP ingestion pipeline handling 120,000+ playback events (`Streaming_History_Audio_*.json`, `endsong_*.json`).
+- **Progressive Analytics Waterfall:**
+  - *Hero Telemetry Band:* Total streams, total hours listened, date ranges, and completion rates.
+  - *Top Artists & Tracks Catalog:* Ranked lifetime playback frequency and total listening duration.
+  - *Vinyl Gallery (Top Albums):* High-resolution vinyl album covers with ranked tracklists.
+  - *Monthly Velocity Barometer:* Historical listening volume bar charts by month and year.
+  - *Calendar Streak Heatmap:* Day-by-day playback activity grid highlighting peak listening sessions.
+  - *Circular Golden Hour Clock:* 24-hour radial clock visualizing circadian listening habits.
+  - *Discovery vs Comfort Zone:* Ratio of new artist discoveries versus repeat comfort listening over time.
+  - *Listening Session Analyzer:* Duration histograms and session depth breakdown.
+  - *Behavioral Breakdown:* Skip rates, platform usage (iOS, Android, Desktop, Web Player), and track completion percentages.
+- **Deep Dive Inspection Modules:**
+  - *Artist Deep Dive:* Lifetime obsession curve, top 20 songs, catalog albums, and point lookups.
+  - *Track Deep Dive:* First played, last played, skip count, completion rate, and month-by-month history.
+  - *Album Deep Dive:* Full ranked tracklist breakdown and listening progression.
 
-### 5.3. Audio Features & Taste Analysis (Charts)
-- Aggregate the audio features for the user's top tracks via the /v1/audio-features endpoint.
-- **Bento Box Layout:** A highly aesthetic, terminal-inspired grid combining:
-  - **Radar Chart:** Visualizes average Acousticness, Danceability, Energy, Valence, and Instrumentalness.
-  - **KPI Cards:** Highlights extreme metrics (e.g., "Most Energetic Track", "Happiest Track", "Average Tempo / BPM").
-
-### 5.4. Recently Played Timeline
-- Display the last 20–50 listened tracks with exact timestamps (e.g., "Played 15 minutes ago").
-- Include album art, track duration, and direct Spotify links.
-
-### 5.5. Playlist Overview
-- Showcase user's created/followed playlists with cover art and total track count.
-
----
-
-## 6. Technical Architecture
-
-### 6.1. Tech Stack
-- **Framework:** Next.js (App Router, TypeScript)
-- **Styling:** Tailwind CSS v4 + 	w-animate-css
-- **UI Library:** shadcn/ui (Radix / Base UI)
-- **Aesthetic:** Gruvbox Dark Palette (globals.css)
-- **Visualizations:** shadcn/ui Chart components (built on Recharts)
-- **Auth/Session:** Auth.js v5 (NextAuth) with Spotify OAuth 2.0 Provider & JWT token refresh handling.
-- **Data Fetching & State:** TanStack Query v5 (React Query) for robust client-side caching of time-range requests.
-- **Types:** @types/spotify-api
-- **Package Manager:** pnpm
-
-### 6.2. State Management & Data Fetching (Session Caching)
-- **RSC:** Use React Server Components for initial shell and protected route validation.
-- **TanStack Query (Cache per Session):** Responses for time ranges (short_term, medium_term, long_term) and audio features are cached in TanStack Query for the duration of the user's session. Switching tabs will trigger instant cache hits, preventing redundant API calls and mitigating rate limits.
+### 3.3 Server-Side Machine Learning Intelligence Suite
+1. **Musical Personality & MBTI Profiler (`PersonalityProfilerService`):** Multi-dimensional psychological audio classifier decoding auditory archetypes.
+2. **Time-Travel Sound Capsule Generator (`SoundCapsuleService`):** Reconstructs 15-track acoustic atmosphere of selected historical years with vibe themes.
+3. **Anomaly Rediscovery Engine (`AnomalyRediscoveryService`):** Isolation outlier algorithm identifying once-obsessed songs that were abruptly abandoned (*Cold Turkey* vs *Buried Treasure*).
+4. **Obsession Lifecycle & Burnout Predictor (`ObsessionLifecycleService`):** Half-life exponential decay model mapping track hyper-fixation curves versus listener fatigue.
+5. **Markov Chain Next-Track Recommender (`MarkovService`):** Transition probability matrix with Bayesian Dirichlet smoothing predicting sequence transitions between songs.
+6. **Deep Skip & Fatigue Classifier (`SkipClassifierService`):** Supervised multi-class skip classifier with adaptive Z-score thresholding detecting artist listening fatigue and time-of-day restlessness.
+7. **Musical DNA & Genre Migration Flow (`GenreMigrationService`):** Multi-year tracking of dominant acoustic universe shifts and sonic diversity metrics.
+8. **Context Lifestyle Clusterer (`KMeansService`):** Unsupervised K-Means clustering ($k=4$) categorizing streams into lifestyle patterns (*Deep Focus*, *Nocturnal Odyssey*, *Weekend Vitality*, *Daily Commute*).
+9. **Taste Evolution Galaxy (`TasteEvolutionService`):** 2D dimensional taste reduction mapping multi-year sonic trajectory through acoustic space coordinates.
 
 ---
 
-## 7. Security & Rate Limiting
-- **OAuth 2.0 Security:** Access and refresh tokens are managed server-side inside encrypted JWT sessions; CLIENT_SECRET is never exposed to the client.
-- **Token Refresh Loop:** Transparent token renewal using Spotify's OAuth 2.0 token endpoint before access token expiration via Auth.js callbacks.
-- **Rate Limit Interceptor:** Implement an API utility wrapper that intercepts 429 Too Many Requests responses, reads the Retry-After header, and gracefully degrades the UI or queues retries to prevent application crashes.
+## 4. Technical Architecture & Non-Functional Requirements
+
+### 4.1 Tech Stack & Platform
+- **Framework:** Next.js 16.3.1 (App Router, Turbopack) & React 19.2.8
+- **Edge Deployment:** Cloudflare Workers via OpenNext (`@opennextjs/cloudflare`)
+- **Relational Database:** Cloudflare D1 Serverless SQLite with `PRAGMA foreign_keys = ON` and composite covering indexes
+- **Object Storage:** Cloudflare R2 (`spotify-vault-storage`) for raw ZIP archives, JSON datasets, and ML model weights
+- **Client Cache & Offline Fallback:** Browser `IndexedDB` (`idb`) + `localStorage` for instant 0ms offline capability
+- **Design & Styling:** Tailwind CSS v4, `tw-animate-css`, `motion/react`, `@base-ui/react`, Lucide React
+- **Authentication:** Auth.js v5 (NextAuth v5 beta) with Spotify OAuth 2.0 PKCE and server-side token rotation
+- **Testing:** Playwright E2E test suite (`@playwright/test`)
+- **Package Manager:** `pnpm` v11
+
+### 4.2 Security & Data Privacy
+- **Zero Token Leakage:** All Spotify `client_secret` and access/refresh tokens remain encrypted inside server-side HTTP-only cookies and Cloudflare environment secrets.
+- **Authenticated D1 REST Gateway:** Direct database access protected by `X-Secret-Key` / `X-D1-Secret` authentication headers.
+- **Safe Example Templates:** Clear separation of secret credentials with public [`.env.example`](file:///.env.example) and strict `.gitignore` rules preventing accidental credential exposure.
+
+### 4.3 Performance & Reliability SLA
+- **Sub-15ms Edge Database Queries:** Optimized SQLite covering indexes eliminate table scans on analytics queries.
+- **Zero Layout Shift & Virtualization:** High-density bento grids and virtualization maintain smooth 60 FPS scrolling across large dataset catalogs.
+- **Fault-Tolerant Fallbacks:** Automatic graceful degradation to mock data or offline IndexedDB if Spotify API encounters rate limits (HTTP 429) or offline conditions.
 
 ---
 
-## 8. Milestones & Implementation Plan
-1. **Phase 1: Authentication & Layout Setup**
-   - Install Auth.js v5, TanStack Query, and @types/spotify-api.
-   - Configure Spotify OAuth 2.0 flow with refresh token rotation.
-   - Implement Gruvbox-themed Shell (Navbar, Profile Avatar, Login/Logout buttons).
-2. **Phase 2: Core Data Fetching Services**
-   - Create typed API client helper with 429 Rate Limit interception.
-   - Implement TanStack Query hooks for /v1/me, /v1/me/top/*, and /v1/audio-features.
-3. **Phase 3: Interactive Dashboard UI & Charts**
-   - Build Top Artists / Tracks grid with time-range tab filters (powered by cached queries).
-   - Implement Bento Box layout for Radar charts and KPI metrics.
-4. **Phase 4: Optimization & Deployment**
-   - Add loading skeletons, error boundaries, and responsive design polish.
+## 5. Implementation Milestones & Roadmap
+- [x] **Milestone 1:** Spotify OAuth 2.0 PKCE authentication with NextAuth v5 and token rotation.
+- [x] **Milestone 2:** Live Spotify telemetry dashboard with Recharts, Taste Radar, and NowPlaying bar.
+- [x] **Milestone 3:** Cloudflare D1 schema design, composite covering indexes, and R2 storage integration.
+- [x] **Milestone 4:** Full 9-model Machine Learning Intelligence suite implementation.
+- [x] **Milestone 5:** Gruvbox Flat Glass OS design system overhaul (frosted acrylics, solid pills, no emoticons).
+- [x] **Milestone 6:** OpenNext serverless monolith integration, Cloudflare Workers deployment, and automated GitHub Actions CI/CD.
+- [x] **Milestone 7:** Playwright E2E test suite integration and repository documentation alignment.

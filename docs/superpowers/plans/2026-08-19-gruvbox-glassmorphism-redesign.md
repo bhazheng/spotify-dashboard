@@ -23,9 +23,9 @@
 **Interfaces:**
 - Produces: CSS utility classes `.liquid-glass-card`, `.liquid-glass-sidebar`, `.ambient-glow-orb`, `.gruvbox-specular`, `.radar-polygon`, refined Gruvbox oklch color tokens.
 
-- [ ] **Step 1: Update `src/app/globals.css` with Liquid Acrylic design tokens & utility classes**
-- [ ] **Step 2: Verify CSS builds cleanly via Next.js compiler**
-- [ ] **Step 3: Commit CSS changes to git**
+- [x] **Step 1: Update `src/app/globals.css` with Liquid Acrylic design tokens & utility classes**
+- [x] **Step 2: Verify CSS builds cleanly via Next.js compiler**
+- [x] **Step 3: Commit CSS changes to git**
 
 ---
 
@@ -37,9 +37,9 @@
 - Consumes: `useSession`, `signIn`, `signOut` from `next-auth/react`, `useCurrentUser` from `@/lib/api-hooks`, `MockUserProfile` from `@/lib/mock-data`.
 - Produces: `<SidebarNav user={activeUser} isDemo={isDemo} onToggleDemo={toggleDemo} activeSection={section} onSelectSection={setSection} />`.
 
-- [ ] **Step 1: Create `src/components/sidebar-nav.tsx` with macOS Sonoma styled frosted glass pillar**
-- [ ] **Step 2: Add responsive mobile sheet drawer for small screens**
-- [ ] **Step 3: Commit sidebar component to git**
+- [x] **Step 1: Create `src/components/sidebar-nav.tsx` with macOS Sonoma styled frosted glass pillar**
+- [x] **Step 2: Add responsive mobile sheet drawer for small screens**
+- [x] **Step 3: Commit sidebar component to git**
 
 ---
 
@@ -53,10 +53,10 @@
 - Consumes: `<SidebarNav />`, `<NowPlayingBar />`, ambient backdrop blobs.
 - Produces: Full workstation dashboard shell with smooth scrolling, section anchors, and dynamic lighting layer.
 
-- [ ] **Step 1: Refactor `src/app/page.tsx` to mount `SidebarNav` and ambient aura glow layers**
-- [ ] **Step 2: Update `src/components/navbar.tsx` as the mobile-optimized top bar with drawer trigger**
-- [ ] **Step 3: Update `src/components/section-dock.tsx` with glass pill dock styling**
-- [ ] **Step 4: Commit layout shell updates to git**
+- [x] **Step 1: Refactor `src/app/page.tsx` to mount `SidebarNav` and ambient aura glow layers**
+- [x] **Step 2: Update `src/components/navbar.tsx` as the mobile-optimized top bar with drawer trigger**
+- [x] **Step 3: Update `src/components/section-dock.tsx` with glass pill dock styling**
+- [x] **Step 4: Commit layout shell updates to git**
 
 ---
 
@@ -68,9 +68,9 @@
 - Consumes: `useAudioFeatures(isDemo)` from `@/lib/api-hooks`.
 - Produces: Upgraded SVG Taste Radar polygon with glowing vertex beacons, live coordinate tooltips, BPM pulse gauge, and frosted telemetry metric cards.
 
-- [ ] **Step 1: Enhance `AudioTasteRadar` SVG with animated Gruvbox gradients, glowing vertex points, and hover tooltips**
-- [ ] **Step 2: Style Bento metric cards with liquid acrylic frosted borders and micro-progress gauges**
-- [ ] **Step 3: Commit `audio-features-bento.tsx` to git**
+- [x] **Step 1: Enhance `AudioTasteRadar` SVG with animated Gruvbox gradients, glowing vertex points, and hover tooltips**
+- [x] **Step 2: Style Bento metric cards with liquid acrylic frosted borders and micro-progress gauges**
+- [x] **Step 3: Commit `audio-features-bento.tsx` to git**
 
 ---
 
@@ -83,9 +83,9 @@
 - Consumes: `useTopTracks`, `useTopArtists`, `useAudioPreview`.
 - Produces: Tabbed telemetry cards with `motion/react` layoutId pill transitions, interactive 30s audio preview with animated frequency equalizers, and high-precision tabular layout.
 
-- [ ] **Step 1: Refactor `src/components/top-tracks.tsx` with animated glass time range switcher and audio preview equalizer**
-- [ ] **Step 2: Refactor `src/components/top-artists.tsx` with artist genre tags, popularity gauges, and glass table rows**
-- [ ] **Step 3: Commit Top Tracks and Top Artists updates to git**
+- [x] **Step 1: Refactor `src/components/top-tracks.tsx` with animated glass time range switcher and audio preview equalizer**
+- [x] **Step 2: Refactor `src/components/top-artists.tsx` with artist genre tags, popularity gauges, and glass table rows**
+- [x] **Step 3: Commit Top Tracks and Top Artists updates to git**
 
 ---
 
@@ -102,9 +102,9 @@
 - Consumes: Spotify API hooks and mock data.
 - Produces: Consistent frosted glass styling with hover row illumination, acoustic tuning sliders, and monospaced telemetry across all remaining dashboard views.
 
-- [ ] **Step 1: Update `recommendations-view.tsx` and `spotify-search-box.tsx` with liquid acrylic search pills and sliders**
-- [ ] **Step 2: Update `discover-section.tsx`, `history-and-playlists.tsx`, `library-and-saved.tsx`, and `genre-cloud.tsx` with matching glass cards and tabular layouts**
-- [ ] **Step 3: Commit feature components to git**
+- [x] **Step 1: Update `recommendations-view.tsx` and `spotify-search-box.tsx` with liquid acrylic search pills and sliders**
+- [x] **Step 2: Update `discover-section.tsx`, `history-and-playlists.tsx`, `library-and-saved.tsx`, and `genre-cloud.tsx` with matching glass cards and tabular layouts**
+- [x] **Step 3: Commit feature components to git**
 
 ---
 
@@ -116,6 +116,6 @@
 - Consumes: `usePlaybackState`, `usePlaybackControls`, `useAudioPreview`.
 - Produces: Bottom docked acrylic player with smooth second-by-second progress interpolation, equalizer animation, and responsive controls.
 
-- [ ] **Step 1: Polish `src/components/now-playing-bar.tsx` with refined liquid acrylic styling and specular edge highlight**
-- [ ] **Step 2: Run `npm run build` and `npm run lint` to verify zero errors**
-- [ ] **Step 3: Commit final updates to git**
+- [x] **Step 1: Polish `src/components/now-playing-bar.tsx` with refined liquid acrylic styling and specular edge highlight**
+- [x] **Step 2: Run `npm run build` and `npm run lint` to verify zero errors**
+- [x] **Step 3: Commit final updates to git**

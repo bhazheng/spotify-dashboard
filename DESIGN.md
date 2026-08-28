@@ -6,11 +6,12 @@
 
 ## 1. Design Vision & Philosophy
 
-**Gruvbox Flat Glass OS** is built upon four foundational pillars:
+**Gruvbox Flat Glass OS** is built upon five foundational pillars:
 1. **Flat Glass Translucency:** Subtle frosted surfaces with uniform diffusion (`backdrop-blur-md` to `backdrop-blur-lg`), clean 1px hairline borders, and zero heavy neon glow halos.
-2. **Industrial Telemetry & Solid Accents:** High-contrast solid-filled pills, monospaced data readouts, and warm Gruvbox chromatic accents.
+2. **Industrial Telemetry & Solid Accents:** High-contrast solid-filled pills (`#fabd2f` active with `#282828` text), monospaced data readouts (`ui-monospace`, `Fira Code`), and warm Gruvbox chromatic accents.
 3. **Structured Surface Geometry:** Flat bento grid structures with unified corner radii (`rounded-xl` / `rounded-2xl`), eliminating heavy drop shadows or glossy skeuomorphic bevels.
-4. **No Emoticons Policy:** Clean technical iconography powered exclusively by vector SVG icons (Lucide).
+4. **Strict No-Emoticons Policy:** Clean technical iconography powered exclusively by vector SVG icons (Lucide).
+5. **Hardware-Accelerated 60 FPS Micro-Motion:** Physics-based spring animations (`motion/react`) with progressive staggered waterfall intervals.
 
 ---
 
@@ -81,5 +82,24 @@ Every interactive pill, mode toggle, and status badge follows the **Solid Filled
 1. **Persistent Header:** Frosted navigation bar with solid-filled route indicators (`Live Dashboard` vs `Offline Vault`).
 2. **Hero Telemetry Band:** 4 high-contrast aggregate stat capsules (*Total Streams*, *Hours*, *First Logged*, *Latest Play*).
 3. **Data Grid Tier:** Side-by-side Top Artists and Top Tracks tables with on-scroll infinite virtualization.
-4. **Visual Analytics Suite:** Sequential staggered waterfall rendering from Top Albums Vinyl Gallery -> Top Genres Spectrum -> Monthly Velocity Barometer -> Calendar Heatmap -> Deep Metrics Grid.
-5. **Behavioral AI Hub:** Expandable Machine Learning intelligence grid featuring 8 multi-dimensional behavioral models.
+4. **Visual Analytics Suite:** Sequential staggered waterfall rendering:
+   - **Top Albums Vinyl Gallery:** Vinyl artwork cards with turntable-inspired hover spins.
+   - **Top Genres Spectrum:** Micro-genre proportional heat distribution.
+   - **Monthly Velocity Barometer:** Historical velocity bars with monthly trendlines.
+   - **Calendar Streak Heatmap:** GitHub-style chronological activity matrices.
+   - **Circular Golden Hour Clock:** 24-hour radial listening habits visualizer.
+   - **Discovery vs Comfort Zone:** Discovery ratio progress bar.
+   - **Listening Session Analyzer:** Session depth histograms.
+   - **Behavioral Breakdown:** Skip rates & platform distribution.
+5. **Behavioral AI Hub:** Expandable Machine Learning intelligence grid featuring 9 multi-dimensional models:
+   1. Musical Personality & MBTI Profiler
+   2. Time-Travel Sound Capsule Generator
+   3. Anomaly Rediscovery Engine
+   4. Obsession Lifecycle & Burnout Predictor
+   5. Markov Chain Next-Track Recommender
+   6. Deep Skip & Fatigue Classifier
+   7. Musical DNA & Genre Migration Flow
+   8. Context Lifestyle Clusterer ($k=4$)
+   9. Taste Evolution Galaxy
+6. **Deep Dive Drawer Modals:** Slide-over inspection drawers with multi-tab analytics for Artists, Albums, and Tracks.
+

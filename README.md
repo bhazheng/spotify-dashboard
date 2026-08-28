@@ -9,10 +9,11 @@
 ![System Architecture](./docs/architecture.svg)
 
 The application follows a **Modern Serverless Monolith Architecture** deployed on Cloudflare Workers using OpenNext (`@opennextjs/cloudflare`):
-* **Frontend Presentation Tier (`src/components/`, `src/app/`):** Gruvbox Flat Glass OS design system, viewport-triggered lazy loading with `IntersectionObserver`, and instant 0ms session persistence via `localStorage`.
+* **Frontend Presentation Tier (`src/components/`, `src/app/`):** Gruvbox Flat Glass OS design system, viewport-triggered lazy loading with `IntersectionObserver`, and instant 0ms session persistence via `localStorage` and `IndexedDB`.
 * **Server REST API Tier (`src/app/api/`, `src/server/`):** 100% server-side execution, RFC-compliant standardized `RestResponse` envelope, single-flight deduplicated analytics caching, and exponential backoff Spotify API rate limiter.
 * **Database & Storage Tier (Cloudflare D1 + R2):** High-speed SQLite relational database (`worker/schema.sql`) with strict primary/foreign key cascading integrity, composite covering indexes, and user-partitioned R2 object storage.
-* **Machine Learning Intelligence Tier (`src/server/ml/`):** 8 server-side statistical and machine learning services executed on demand with server-side LRU memory caching.
+* **Machine Learning Intelligence Tier (`src/server/ml/`):** 9 server-side statistical and machine learning services executed on demand with server-side LRU memory caching.
+* **Autonomous Worker & D1-REST Gateway (`worker/src/`):** Independent Cloudflare Worker providing direct authenticated SQL `/query` and `/rest/:table` batch APIs with 400-query chunking.
 
 ---
 
@@ -140,14 +141,14 @@ When `my_spotify_data.zip` is uploaded via the UI:
 ```text
 [User Drops my_spotify_data.zip]
                │
-               ▼ (Single Multi-Part POST with Real-Time XHR Progress Ring)
-     POST /api/vault/ingest-zip
+               ▼ (Single Multi-Part POST with Real-Time Progress Indicator)
+     POST /api/vault/ingest-zip (or local IndexedDB batch)
                │
    ┌───────────┴────────────────────────────────────────┐
-   │ 100% SERVER-SIDE EXECUTION (Edge Runtime)          │
+   │ 100% SERVER-SIDE / WORKER EDGE EXECUTION           │
    │                                                    │
    │ 1. Stream raw ZIP backup directly to Cloudflare R2 │
-   │ 2. Unpack JSON chunks in Node.js V8 memory         │
+   │ 2. Unpack JSON chunks in Node.js / V8 memory       │
    │ 3. PreprocessingService sanitizes records:         │
    │    - Validates required metadata                   │
    │    - Normalizes 22-char Spotify IDs & URIs         │
@@ -173,15 +174,14 @@ All routes return standardized `RestResponse` JSON envelopes with semantic HTTP 
 
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
-| `/api/vault/ingest-zip` | `POST` | Uploads raw ZIP, extracts, sanitizes, and ingests into D1 and R2 |
-| `/api/vault/ingest` | `POST` | Ingests preprocessed JSON batch records into D1 |
-| `/api/vault/backup` | `POST` | Direct backup upload of master archive to Cloudflare R2 |
 | `/api/vault/stats` | `GET` | Aggregated user overview stats (`totalPlays`, `totalMs`, `topArtists`, `topTracks`) |
 | `/api/vault/analytics` | `GET` | Full statistical suite (Velocity, Streak, Duration, Sessions, Discovery, Golden Hour, Behavior) |
-| `/api/vault/ml` | `GET` | Executes on-demand Machine Learning model (`kmeans`, `markov`, `skip`, `personality`, etc.) |
+| `/api/vault/ml` | `GET` | Executes on-demand Machine Learning model (`kmeans`, `markov`, `skip`, `personality`, `anomaly`, `obsession`, `capsule`, `migration`, `galaxy`) |
 | `/api/vault/artist-dive` | `GET` | Artist deep dive details, top 20 tracks, top albums, and obsession timeline |
 | `/api/vault/track-dive` | `GET` | Track deep dive details, first/last play dates, skips, completions, and monthly curve |
 | `/api/vault/album-dive` | `GET` | Album deep dive details, full ranked tracklist breakdown, and monthly progression |
+| `/api/vault/enrich` | `POST` | Background catalog enrichment runner fetching missing metadata from Spotify API |
+| `/api/vault/health` | `GET` | Database connectivity, health check, and table row counts |
 | `/api/vault/tracks` | `GET` | Master catalog track search and list |
 | `/api/vault/tracks/[id]` | `GET`, `PUT` | Read single track details or update enrichment metadata |
 | `/api/vault/artists` | `GET` | Master catalog artists list |
@@ -204,11 +204,19 @@ All routes return standardized `RestResponse` JSON envelopes with semantic HTTP 
 | `/api/spotify/artist-image` | `GET` | 22-char Spotify Artist ID point lookup for HD photo and follower counts |
 | `/api/spotify/album-preview` | `GET` | 22-char Spotify Album ID point lookup for vinyl artwork and release metadata |
 
+### 5.3 D1 Gateway & Batch REST API (`/query`, `/api/d1/query`, `/rest/*`)
+
+| Endpoint | Method | Description |
+| :--- | :--- | :--- |
+| `/query` / `/api/d1/query` | `POST` | Direct SQL query and batch statement execution protected by `X-Secret-Key` / `X-D1-Secret` |
+| `/rest/:table` | `GET`, `POST` | Dynamic CRUD operations with limit, offset, filter, and ordering |
+| `/rest/:table/:id` | `GET`, `PUT`, `DELETE` | Point record CRUD by primary key ID |
+
 ---
 
 ## 6. Machine Learning Intelligence Suite
 
-The platform includes 8 statistical and machine learning models executed server-side on demand:
+The platform includes **9 statistical and machine learning models** executed server-side on demand:
 
 1. **Musical Personality & MBTI Profiler (`PersonalityProfilerService`):**
    * Multi-dimensional psychological audio classifier decoding auditory archetypes (*The Midnight Devotee*, *The Hyper-Genre Nomad*, *The Album Purist*).
@@ -226,6 +234,8 @@ The platform includes 8 statistical and machine learning models executed server-
    * Multi-year tracking of dominant acoustic universe shifts and sonic diversity metrics.
 8. **Context Lifestyle Clusterer (`KMeansService`):**
    * Unsupervised K-Means clustering ($k=4$) categorizing streams into lifestyle patterns (*Deep Focus*, *Nocturnal Odyssey*, *Weekend Vitality*, *Daily Commute*).
+9. **Taste Evolution Galaxy (`TasteEvolutionService`):**
+   * 2D dimensional taste reduction mapping multi-year sonic trajectory through acoustic space coordinates.
 
 ---
 
@@ -237,7 +247,13 @@ The platform includes 8 statistical and machine learning models executed server-
 * **Spotify Developer Account**: Create an application in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
 
 ### 7.2 Environment Configuration
-Create a `.env.local` file in the root directory:
+Copy the template [`.env.example`](file:///.env.example) to `.env.local`:
+
+```bash
+cp .env.example .env.local
+```
+
+Configure the environment variables in `.env.local`:
 
 ```env
 # NextAuth / Auth.js
@@ -274,11 +290,16 @@ Runs Next.js (`http://127.0.0.1:3000`) and the Cloudflare Miniflare Worker (`htt
 pnpm run dev
 ```
 
+### 7.6 Run Playwright E2E Tests
+```bash
+npx playwright test
+```
+
 ---
 
 ## 8. How to Download Your Extended Streaming History from Spotify
 
-To unlock lifetime Vault analytics and all 8 Machine Learning models:
+To unlock lifetime Vault analytics and all 9 Machine Learning models:
 
 1. **Open Spotify Privacy Settings:**
    * Go to the [Spotify Account Privacy](https://www.spotify.com/account/privacy/) page and log in.
@@ -303,9 +324,9 @@ This repository includes pre-configured GitHub Actions workflows:
    * Runs TypeScript type checking (`tsc --noEmit`).
    * Configures multi-path incremental build cache for Next.js Turbopack and pnpm store.
    * Auto-provisions the production D1 database ID.
-   * Executes database schema migrations using `worker/schema.sql -y`.
+   * Executes database schema migrations using `scripts/apply-d1-schema.mjs` and `worker/schema.sql`.
    * Injects production environment secrets into `wrangler.toml [vars]`.
-   * Builds and deploys the OpenNext Serverless Monolith to Cloudflare Workers.
+   * Builds and deploys the OpenNext Serverless Monolith to Cloudflare Workers via `cloudflare/wrangler-action@v3`.
 
 2. **`.github/workflows/export-data.yml`**:
    * Manual workflow dispatch to export and download D1 SQL tables and R2 storage bucket manifests as a downloadable artifact.
@@ -325,8 +346,9 @@ In GitHub (`Settings` -> `Secrets and variables` -> `Actions`), configure:
 
 ## 10. Design System: Gruvbox Flat Glass OS
 
-The user interface follows the **Gruvbox Flat Glass OS** design system detailed in `DESIGN.md`:
+The user interface follows the **Gruvbox Flat Glass OS** design system detailed in [`DESIGN.md`](file:///DESIGN.md):
 * **Flat Frosted Translucency:** Frosted acrylic panes (`backdrop-blur-md` to `backdrop-blur-lg`) with hairline specular borders (`rgba(235, 219, 178, 0.08)`).
-* **Solid Flat Pills:** High-contrast solid-filled badge and toggle components with zero colored glow shadows on card containers.
+* **Solid Flat Pills:** High-contrast solid-filled badge and toggle components (`#fabd2f` active with `#282828` text) with zero colored glow shadows on card containers.
 * **Pro-Audio Telemetry Deck:** Monospaced data readouts, 60 FPS hardware-accelerated animations, and responsive bento grid layouts.
 * **Strict Iconography:** 100% clean vector SVG icons (Lucide) with zero emoticons.
+
