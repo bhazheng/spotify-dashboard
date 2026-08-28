@@ -44,10 +44,11 @@ export class VaultServerCache {
     const fetchPromise = (async () => {
       try {
         const rawPlays: PlayLog[] = [];
-        const PAGE_SIZE = 25000;
+        const PAGE_SIZE = 10000;
         let offset = 0;
         let hasMore = true;
-        const maxTotalRows = 300000; // Cap at 300k plays
+        // Strict Cloudflare Worker RAM limit guard: 25,000 rows (~18MB RAM, well within 128MB limit)
+        const maxTotalRows = 25000;
 
         while (hasMore && rawPlays.length < maxTotalRows) {
           const res = await D1Client.query(`
@@ -65,7 +66,7 @@ export class VaultServerCache {
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
             WHERE p.user_id = ?
-            ORDER BY p.timestamp ASC
+            ORDER BY p.timestamp DESC
             LIMIT ? OFFSET ?
           `, [userId, PAGE_SIZE, offset]);
 
@@ -92,6 +93,9 @@ export class VaultServerCache {
             offset += PAGE_SIZE;
           }
         }
+
+        // Reverse to maintain chronological order for timeline algorithms
+        rawPlays.reverse();
 
         // Store in Server Memory Cache
         globalUserVaultCache.set(userId, {
