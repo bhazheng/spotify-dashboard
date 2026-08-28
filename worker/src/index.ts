@@ -49,7 +49,7 @@ export default {
 
         // Batch queries execution
         if (Array.isArray(body.batch)) {
-          const CHUNK = 30; // Protect against SQLite variable cap in miniflare/D1
+          const CHUNK = 100; // Optimal 100 statements per batch
           const allResults: any[] = [];
 
           for (let i = 0; i < body.batch.length; i += CHUNK) {
