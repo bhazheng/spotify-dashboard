@@ -1,6 +1,8 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
-# dependencies
+# ==============================================================================
+# Dependencies & Package Managers
+# ==============================================================================
 /node_modules
 /.pnp
 .pnp.*
@@ -12,47 +14,104 @@
 .pnpm-store
 .npmrc
 
-# testing
-/coverage
-
-# next.js
+# ==============================================================================
+# Next.js & Build Outputs
+# ==============================================================================
 /.next/
 /out/
-
-# production
 /build
-
-# misc
-.DS_Store
-*.pem
-.open-next
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env*
-
-# vercel
-.vercel
-
-# typescript
+/dist
+/.turbo/
 *.tsbuildinfo
 next-env.d.ts
 
-
-# Cloudflare Wrangler state and secrets
+# ==============================================================================
+# Cloudflare Workers & OpenNext Edge Artifacts
+# ==============================================================================
 .wrangler/
 worker/.wrangler/
+.open-next/
+.open-next.output/
+.mf/
+.cloudflare/
+/exports/
 
+# ==============================================================================
+# Testing (Playwright & Coverage)
+# ==============================================================================
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
+playwright/.cache/
+
+# ==============================================================================
+# Environment Variables & Secrets
+# ==============================================================================
+# Ignore local and actual environment variable files
+.env
+.env.*
+.env*.local
+
+# Opt-in to commit template / example environment configurations
+!.env.example
+
+# ==============================================================================
+# Cloudflare / Vercel Deployments
+# ==============================================================================
+.vercel
+
+# ==============================================================================
 # Large Raw Spotify History Datasets & Extracts
+# ==============================================================================
 spotify_data_extract/
 *.zip
+*.zst
+*.zstd
 Streaming_History_Audio_*.json
 endsong_*.json
+StreamingHistory*.json
+YourLibrary*.json
+Playlist*.json
+Userdata*.json
+Inferences*.json
+Marquee*.json
+IdentifierMatches*.json
+Follow*.json
+SearchQueries*.json
 
+# ==============================================================================
+# Certificates & Security Keys
+# ==============================================================================
+certificates/
+*.pem
+*.key
+*.crt
+*.cer
+*.pfx
+*.p12
 
-certificates
+# ==============================================================================
+# Debug & Logs
+# ==============================================================================
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+lerna-debug.log*
+
+# ==============================================================================
+# Operating System & IDE / Editor Artifacts
+# ==============================================================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+.idea/
+*.swp
+*.swo
+*~
