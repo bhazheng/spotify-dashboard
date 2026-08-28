@@ -62,6 +62,8 @@ export function preprocessStreamingHistory(rawRecords: any[]): PreprocessingResu
   const tracksMap = new Map<string, PreprocessedCatalogTrack>();
   const artistsMap = new Map<string, { plays: number; ms: number }>();
   const albumsMap = new Map<string, { name: string; artist: string; plays: number; ms: number }>();
+  // Pre-ingestion unique event hash set to eliminate in-archive duplicates
+  const seenEventKeys = new Set<string>();
 
   let totalRawRecords = 0;
   let filteredCount = 0;
@@ -101,6 +103,14 @@ export function preprocessStreamingHistory(rawRecords: any[]): PreprocessingResu
       trackId = `local:${artistName.toLowerCase()}:${trackName.toLowerCase()}`;
     }
 
+    // 4. Pre-Ingestion Duplicate Event Check (Check before storing)
+    const eventKey = `${trackId}_${timestamp}`;
+    if (seenEventKeys.has(eventKey)) {
+      filteredCount++;
+      continue; // Skip exact duplicate playback in the input stream
+    }
+    seenEventKeys.add(eventKey);
+
     const playRecord: PreprocessedPlayRecord = {
       ts: dateObj.toISOString(),
       timestamp,
@@ -118,7 +128,7 @@ export function preprocessStreamingHistory(rawRecords: any[]): PreprocessingResu
 
     validPlays.push(playRecord);
 
-    // 4. De-duplicate Track Catalog
+    // 5. De-duplicate Track Catalog
     if (!tracksMap.has(trackId)) {
       tracksMap.set(trackId, {
         id: trackId,
@@ -128,7 +138,7 @@ export function preprocessStreamingHistory(rawRecords: any[]): PreprocessingResu
       });
     }
 
-    // 5. Aggregate Global Artist Catalog
+    // 6. Aggregate Global Artist Catalog
     let art = artistsMap.get(artistName);
     if (!art) {
       art = { plays: 0, ms: 0 };
@@ -137,7 +147,7 @@ export function preprocessStreamingHistory(rawRecords: any[]): PreprocessingResu
     art.plays++;
     art.ms += msPlayed;
 
-    // 6. Aggregate Global Album Catalog
+    // 7. Aggregate Global Album Catalog
     const albumId = `${albumName}:::${artistName}`;
     let alb = albumsMap.get(albumId);
     if (!alb) {
