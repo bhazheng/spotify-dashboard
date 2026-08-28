@@ -20,6 +20,9 @@ import { Button } from "@/components/ui/button";
 import { ApiErrorCard } from "@/components/ui/api-error-card";
 import { motion, AnimatePresence } from "motion/react";
 import { checkCloudHealth } from "@/lib/cloud-vault";
+import JSZip from "jszip";
+import { PreprocessingEngine } from "@/lib/vault-preprocess";
+import { D1Client } from "@/lib/d1-client";
 
 export interface VaultStats {
   totalPlays: number;
@@ -61,10 +64,6 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
     setProgressText("Reading and extracting Spotify ZIP archive...");
 
     try {
-      const JSZip = (await import("jszip")).default;
-      const { PreprocessingEngine } = await import("@/lib/vault-preprocess");
-      const { D1Client } = await import("@/lib/d1-client");
-
       // 1. Extract ZIP client-side
       const zip = new JSZip();
       const zipContent = await zip.loadAsync(file);
@@ -382,7 +381,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
                   <p className="text-xs font-mono text-muted-foreground">or click to browse from your computer</p>
                 </div>
                 <div className="text-[10px] font-mono text-muted-foreground/60 border border-white/5 bg-black/20 px-3 py-1.5 rounded-md">
-                  Single Multi-Part POST to /api/vault/ingest-zip
+                  Direct Ingestion to Cloudflare D1
                 </div>
               </>
             )}
@@ -394,7 +393,7 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
                 statusCode={errorDetails.statusCode}
                 error={errorDetails.error}
                 message={errorDetails.message}
-                endpoint="/api/vault/ingest-zip"
+                endpoint="/api/query"
               />
             )}
           </AnimatePresence>

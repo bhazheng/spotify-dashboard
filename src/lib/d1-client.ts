@@ -77,7 +77,7 @@ export class D1Client {
     }
 
     const base = getBaseUrl();
-    const url = `${base}/query`;
+    const url = `${base}/api/query`;
     const res = await fetch(url, {
       method: "POST",
       headers: this.getHeaders(),
@@ -147,7 +147,7 @@ export class D1Client {
     }
 
     const base = getBaseUrl();
-    const url = `${base}/query`;
+    const url = `${base}/api/query`;
     const res = await fetch(url, {
       method: "POST",
       headers: this.getHeaders(),
@@ -180,12 +180,12 @@ export class D1Client {
   }
 
   /**
-   * Fluent CRUD operations directly querying Cloudflare D1 via /rest/:table REST API
+   * Fluent CRUD operations directly querying Cloudflare D1 via /api/rest/:table REST API
    */
   static table<T = any>(tableName: "artists" | "albums" | "tracks" | "plays" | string) {
     return {
       /**
-       * GET /rest/:table (List & Filter)
+       * GET /api/rest/:table (List & Filter)
        */
       async list(options?: {
         limit?: number;
@@ -195,7 +195,7 @@ export class D1Client {
         [key: string]: any;
       }): Promise<T[]> {
         const base = getBaseUrl();
-        const url = new URL(`${base || ""}/rest/${tableName}`, typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:3000");
+        const url = new URL(`${base || ""}/api/rest/${tableName}`, typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:3000");
         if (options) {
           Object.entries(options).forEach(([k, v]) => {
             if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
@@ -208,7 +208,7 @@ export class D1Client {
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(err.error || `Failed to fetch /rest/${tableName}`);
+          throw new Error(err.error || `Failed to fetch /api/rest/${tableName}`);
         }
 
         const data = await res.json();
@@ -216,11 +216,11 @@ export class D1Client {
       },
 
       /**
-       * GET /rest/:table/:id (Point lookup)
+       * GET /api/rest/:table/:id (Point lookup)
        */
       async get(id: string | number): Promise<T | null> {
         const base = getBaseUrl();
-        const url = `${base}/rest/${tableName}/${encodeURIComponent(String(id))}`;
+        const url = `${base}/api/rest/${tableName}/${encodeURIComponent(String(id))}`;
         const res = await fetch(url, {
           headers: D1Client.getHeaders(),
         });
@@ -233,11 +233,11 @@ export class D1Client {
       },
 
       /**
-       * POST /rest/:table (Create record)
+       * POST /api/rest/:table (Create record)
        */
       async create(data: Partial<T>): Promise<{ message: string; data: T }> {
         const base = getBaseUrl();
-        const url = `${base}/rest/${tableName}`;
+        const url = `${base}/api/rest/${tableName}`;
         const res = await fetch(url, {
           method: "POST",
           headers: D1Client.getHeaders(),
@@ -246,18 +246,18 @@ export class D1Client {
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(err.error || `Failed to create record in /rest/${tableName}`);
+          throw new Error(err.error || `Failed to create record in /api/rest/${tableName}`);
         }
 
         return res.json();
       },
 
       /**
-       * PATCH /rest/:table/:id (Update record)
+       * PATCH /api/rest/:table/:id (Update record)
        */
       async update(id: string | number, data: Partial<T>): Promise<{ message: string; data: T }> {
         const base = getBaseUrl();
-        const url = `${base}/rest/${tableName}/${encodeURIComponent(String(id))}`;
+        const url = `${base}/api/rest/${tableName}/${encodeURIComponent(String(id))}`;
         const res = await fetch(url, {
           method: "PATCH",
           headers: D1Client.getHeaders(),
@@ -266,18 +266,18 @@ export class D1Client {
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(err.error || `Failed to update record in /rest/${tableName}/${id}`);
+          throw new Error(err.error || `Failed to update record in /api/rest/${tableName}/${id}`);
         }
 
         return res.json();
       },
 
       /**
-       * DELETE /rest/:table/:id (Delete record)
+       * DELETE /api/rest/:table/:id (Delete record)
        */
       async delete(id: string | number): Promise<{ message: string }> {
         const base = getBaseUrl();
-        const url = `${base}/rest/${tableName}/${encodeURIComponent(String(id))}`;
+        const url = `${base}/api/rest/${tableName}/${encodeURIComponent(String(id))}`;
         const res = await fetch(url, {
           method: "DELETE",
           headers: D1Client.getHeaders(),
@@ -285,7 +285,7 @@ export class D1Client {
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(err.error || `Failed to delete record in /rest/${tableName}/${id}`);
+          throw new Error(err.error || `Failed to delete record in /api/rest/${tableName}/${id}`);
         }
 
         return res.json();

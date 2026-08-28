@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
     const data = await res.json();
     return NextResponse.json(data, { status: res.status, headers: CORS_HEADERS });
   } catch (error: any) {
-    console.error("[POST /query] Error:", error);
+    console.error("[POST /api/query] Error:", error);
     return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500, headers: CORS_HEADERS });
   }
 }
