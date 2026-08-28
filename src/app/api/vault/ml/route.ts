@@ -38,11 +38,11 @@ export async function GET(req: NextRequest) {
     const cachedResult = await EdgeCache.match(cacheKeyUrl);
     if (cachedResult) {
       return RestResponse.success(cachedResult, {
-        cacheControl: "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
+        cacheControl: "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
       });
     }
 
-    // 2. Pull lifetime plays into Server-Side In-Memory Cache (Warm Cache Strategy)
+    // 2. Pull all lifetime plays into Server-Side In-Memory Cache (Warm Cache Strategy)
     const allPlays = await VaultServerCache.getPlaysForUser(userId);
     if (!allPlays || allPlays.length === 0) {
       return RestResponse.success(null);
@@ -86,11 +86,11 @@ export async function GET(req: NextRequest) {
         return RestResponse.badRequest(`Unknown ML model: ${model}`);
     }
 
-    // 4. Store computed ML result in Cloudflare Edge CDN Cache (1 hour TTL)
-    await EdgeCache.put(cacheKeyUrl, result, 3600);
+    // 4. Store computed ML result in Cloudflare Edge CDN Cache (24 Hours TTL)
+    await EdgeCache.put(cacheKeyUrl, result, 86400);
 
     return RestResponse.success(result, {
-      cacheControl: "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
+      cacheControl: "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
     });
   } catch (error) {
     console.error(`[GET /api/vault/ml] Error:`, error);

@@ -20,11 +20,11 @@ export async function GET(req: NextRequest) {
     const cachedResult = await EdgeCache.match(cacheKeyUrl);
     if (cachedResult) {
       return RestResponse.success(cachedResult, {
-        cacheControl: "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
+        cacheControl: "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
       });
     }
 
-    // 2. Pull lifetime plays into Server-Side In-Memory Cache (Warm Cache Strategy)
+    // 2. Pull all lifetime plays into Server-Side In-Memory Cache (Warm Cache Strategy)
     const allPlays = await VaultServerCache.getPlaysForUser(userId);
     if (!allPlays || allPlays.length === 0) {
       return RestResponse.success(null);
@@ -36,12 +36,12 @@ export async function GET(req: NextRequest) {
     const timezone: ClientTimezoneInfo = { offsetMinutes: tzOffset, timeZone: "UTC" };
     const dateRange: DateRangeFilter = start > 0 ? { start, end } : { start: 0, end: Date.now() };
 
-    // 4. Compute Analytics from memory & store in Cloudflare Edge CDN Cache (1 hour TTL)
+    // 4. Compute Analytics from memory & store in Cloudflare Edge CDN Cache (24 Hours TTL)
     const result = AnalyticsService.computeVaultAnalytics(filteredPlays, dateRange, timezone);
-    await EdgeCache.put(cacheKeyUrl, result, 3600);
+    await EdgeCache.put(cacheKeyUrl, result, 86400);
 
     return RestResponse.success(result, {
-      cacheControl: "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
+      cacheControl: "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
     });
   } catch (error) {
     console.error("[GET /api/vault/analytics] Error:", error);
