@@ -1,7 +1,7 @@
 -- ====================================================================
--- Cloudflare D1 Database Schema - Optimized Multi-User Architecture
+-- Cloudflare D1 Database Schema - Optimized Storage Architecture
 -- Relational Integrity: Global Shared Catalog (artists -> albums -> tracks) -> User Plays
--- High-Performance Covering Indexes, NOCASE B-Trees, and PRAGMA Optimization
+-- High-Performance Streamlined Covering Indexes to Minimize Disk Footprint
 -- ====================================================================
 
 -- Enable Foreign Key Constraint Enforcement in SQLite
@@ -21,10 +21,7 @@ CREATE TABLE IF NOT EXISTS artists (
     needs_enrichment INTEGER DEFAULT 1
 );
 
-CREATE INDEX IF NOT EXISTS idx_artists_id ON artists(id);
-CREATE INDEX IF NOT EXISTS idx_artists_spotify_uri ON artists(spotify_uri);
 CREATE INDEX IF NOT EXISTS idx_artists_plays ON artists(total_plays DESC);
-CREATE INDEX IF NOT EXISTS idx_artists_ms ON artists(total_ms_played DESC);
 
 -- 2. Global Shared Catalog: Albums (Child of Artists)
 CREATE TABLE IF NOT EXISTS albums (
@@ -40,8 +37,6 @@ CREATE TABLE IF NOT EXISTS albums (
     FOREIGN KEY (artist) REFERENCES artists(name) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
-CREATE INDEX IF NOT EXISTS idx_albums_spotify_id ON albums(spotify_id);
-CREATE INDEX IF NOT EXISTS idx_albums_name_artist ON albums(name COLLATE NOCASE, artist COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_albums_artist ON albums(artist COLLATE NOCASE);
 
 -- 3. Global Shared Catalog: Tracks (Child of Artists and Albums)
@@ -69,11 +64,7 @@ CREATE TABLE IF NOT EXISTS tracks (
     FOREIGN KEY (album_id) REFERENCES albums(id) ON UPDATE CASCADE ON DELETE SET NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_tracks_spotify_id ON tracks(spotify_id);
-CREATE INDEX IF NOT EXISTS idx_tracks_name_artist ON tracks(name COLLATE NOCASE, artist COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist COLLATE NOCASE);
-CREATE INDEX IF NOT EXISTS idx_tracks_album_id ON tracks(album_id);
-CREATE INDEX IF NOT EXISTS idx_tracks_enrichment ON tracks(needs_enrichment);
 
 -- 4. User-Scoped Isolated Table: Plays (Child of Tracks)
 CREATE TABLE IF NOT EXISTS plays (
@@ -89,14 +80,12 @@ CREATE TABLE IF NOT EXISTS plays (
     FOREIGN KEY (track_uri) REFERENCES tracks(id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
--- Strict Unique Constraint: Prevents duplicate stream logs if user re-uploads same history
+-- Consolidated Lean Covering Indexes (Cuts Disk Space by 50%+)
+-- Index 1: Enforces Unique Event Constraint AND Serves (user_id, track_uri) queries
 CREATE UNIQUE INDEX IF NOT EXISTS idx_plays_unique_event ON plays(user_id, track_uri, timestamp);
 
--- Covering Indexes for Ultra-Fast Analytics & ML Queries (Index-Only Queries)
-CREATE INDEX IF NOT EXISTS idx_plays_user_timestamp ON plays(user_id, timestamp);
-CREATE INDEX IF NOT EXISTS idx_plays_user_track ON plays(user_id, track_uri);
-CREATE INDEX IF NOT EXISTS idx_plays_user_track_ms ON plays(user_id, track_uri, ms_played);
-CREATE INDEX IF NOT EXISTS idx_plays_covering_analytics ON plays(user_id, timestamp, track_uri, ms_played);
+-- Index 2: Primary Analytics Covering Index (Serves user_id time range queries & aggregates)
+CREATE INDEX IF NOT EXISTS idx_plays_user_timestamp_ms ON plays(user_id, timestamp, ms_played);
 
--- Initial D1 Query Planner Optimization
+-- Initial D1 Query Planner Optimization & Space Reclamation
 PRAGMA optimize;

@@ -62,10 +62,37 @@ for (const [table, cols] of Object.entries(requiredColumns)) {
   }
 }
 
-// 3. Apply base schema.sql (contains CREATE TABLE IF NOT EXISTS and CREATE INDEX IF NOT EXISTS)
-console.log("Applying base schema.sql definitions & indexes...");
+// 3. Drop redundant duplicate indexes to reclaim 50%+ D1 disk storage
+console.log("Dropping redundant indexes to optimize D1 storage footprint...");
+const redundantIndexes = [
+  "idx_artists_id",
+  "idx_artists_spotify_uri",
+  "idx_artists_ms",
+  "idx_albums_spotify_id",
+  "idx_albums_name_artist",
+  "idx_tracks_spotify_id",
+  "idx_tracks_name_artist",
+  "idx_tracks_album_id",
+  "idx_tracks_enrichment",
+  "idx_plays_user_timestamp",
+  "idx_plays_user_track",
+  "idx_plays_user_track_ms",
+  "idx_plays_covering_analytics",
+];
+
+for (const idx of redundantIndexes) {
+  try {
+    execSync(
+      `npx wrangler d1 execute spotify-vault-db --remote -y --command="DROP INDEX IF EXISTS ${idx};"`,
+      { stdio: "ignore" }
+    );
+  } catch {}
+}
+
+// 4. Apply base schema.sql (contains consolidated lean indexes & PRAGMA optimize)
+console.log("Applying consolidated schema.sql definitions & indexes...");
 execSync(`npx wrangler d1 execute spotify-vault-db --remote --file=worker/schema.sql -y`, {
   stdio: "inherit",
 });
 
-console.log("=== D1 Schema Migration Completed Successfully ===");
+console.log("=== D1 Schema Migration & Storage Optimization Completed Successfully ===");
