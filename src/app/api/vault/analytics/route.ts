@@ -2,67 +2,53 @@ import { NextRequest } from "next/server";
 import { AnalyticsService, RestResponse, auth } from "@/server";
 import { DateRangeFilter, ClientTimezoneInfo, PlayLog } from "@/shared/types";
 import { D1Client } from "@/lib/d1-client";
-import { unstable_cache } from "next/cache";
 
 export const dynamic = "force-dynamic";
 
-// Helper to fetch entire raw history via unified D1Client (Native D1 or REST)
-async function getRawPlaysForUser(userId: string): Promise<PlayLog[]> {
-  const rawPlays: PlayLog[] = [];
-  const PAGE_SIZE = 10000;
-  let offset = 0;
-  let hasMore = true;
+// High-speed scoped play history fetcher
+async function getRawPlaysForUser(
+  userId: string,
+  start: number = 0,
+  end: number = Date.now(),
+  maxRows: number = 35000
+): Promise<PlayLog[]> {
+  try {
+    const res = await D1Client.query(`
+      SELECT 
+        p.timestamp as ts,
+        p.ms_played,
+        t.name as master_metadata_track_name,
+        t.artist as master_metadata_album_artist_name,
+        t.album_name as master_metadata_album_album_name,
+        t.album_image_url,
+        p.reason_start,
+        p.reason_end,
+        p.platform,
+        t.id as spotify_track_uri
+      FROM plays p
+      JOIN tracks t ON p.track_uri = t.id
+      WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ?
+      ORDER BY p.timestamp ASC
+      LIMIT ?
+    `, [userId, start, end, maxRows]);
 
-  while (hasMore) {
-    try {
-      const res = await D1Client.query(`
-        SELECT 
-          p.timestamp as ts,
-          p.ms_played,
-          t.name as master_metadata_track_name,
-          t.artist as master_metadata_album_artist_name,
-          t.album_name as master_metadata_album_album_name,
-          t.album_image_url,
-          p.reason_start,
-          p.reason_end,
-          p.platform,
-          t.id as spotify_track_uri
-        FROM plays p
-        JOIN tracks t ON p.track_uri = t.id
-        WHERE p.user_id = ?
-        ORDER BY p.timestamp ASC
-        LIMIT ? OFFSET ?
-      `, [userId, PAGE_SIZE, offset]);
-
-      const rows = res.results || [];
-      for (let i = 0; i < rows.length; i++) {
-        const row = rows[i];
-        rawPlays.push({
-          ts: new Date(row.ts).toISOString(),
-          ms_played: row.ms_played,
-          master_metadata_track_name: row.master_metadata_track_name,
-          master_metadata_album_artist_name: row.master_metadata_album_artist_name,
-          master_metadata_album_album_name: row.master_metadata_album_album_name,
-          album_image_url: row.album_image_url,
-          reason_start: row.reason_start,
-          reason_end: row.reason_end,
-          platform: row.platform,
-          spotify_track_uri: row.spotify_track_uri,
-        });
-      }
-
-      if (rows.length < PAGE_SIZE) {
-        hasMore = false;
-      } else {
-        offset += PAGE_SIZE;
-      }
-    } catch (err) {
-      console.warn("[analytics] D1 query batch warning:", err);
-      hasMore = false;
-    }
+    const rows = res.results || [];
+    return rows.map((row: any) => ({
+      ts: row.ts ? new Date(row.ts).toISOString() : new Date().toISOString(),
+      ms_played: row.ms_played || 0,
+      master_metadata_track_name: row.master_metadata_track_name || "Unknown Track",
+      master_metadata_album_artist_name: row.master_metadata_album_artist_name || "Unknown Artist",
+      master_metadata_album_album_name: row.master_metadata_album_album_name || "Unknown Album",
+      album_image_url: row.album_image_url,
+      reason_start: row.reason_start || "",
+      reason_end: row.reason_end || "",
+      platform: row.platform || "",
+      spotify_track_uri: row.spotify_track_uri || "",
+    }));
+  } catch (err) {
+    console.error("[analytics] D1 query error:", err);
+    return [];
   }
-
-  return rawPlays;
 }
 
 export async function GET(req: NextRequest) {
@@ -74,25 +60,18 @@ export async function GET(req: NextRequest) {
     const end = searchParams.get("end") ? Number(searchParams.get("end")) : Date.now();
     const tzOffset = searchParams.get("tzOffset") ? Number(searchParams.get("tzOffset")) : 0;
 
-    const getCachedAnalytics = unstable_cache(
-      async (uid: string, s: number, e: number, tz: number) => {
-        const rawPlays = await getRawPlaysForUser(uid);
-        if (!rawPlays || rawPlays.length === 0) return null;
+    const rawPlays = await getRawPlaysForUser(userId, start, end);
+    if (!rawPlays || rawPlays.length === 0) {
+      return RestResponse.success(null);
+    }
 
-        const timezone: ClientTimezoneInfo = { offsetMinutes: tz, timeZone: "UTC" };
-        const dateRange: DateRangeFilter = s > 0 ? { start: s, end: e } : { start: 0, end: Date.now() };
+    const timezone: ClientTimezoneInfo = { offsetMinutes: tzOffset, timeZone: "UTC" };
+    const dateRange: DateRangeFilter = start > 0 ? { start, end } : { start: 0, end: Date.now() };
 
-        return AnalyticsService.computeVaultAnalytics(rawPlays, dateRange, timezone);
-      },
-      ['vault-analytics', userId, String(start), String(end), String(tzOffset)],
-      { revalidate: 3600, tags: [`vault-analytics-${userId}`] }
-    );
-
-    const result = await getCachedAnalytics(userId, start, end, tzOffset);
-
-    if (!result) return RestResponse.success(null);
-
-    return RestResponse.success(result, { cacheControl: "private, max-age=300, stale-while-revalidate=86400" });
+    const result = AnalyticsService.computeVaultAnalytics(rawPlays, dateRange, timezone);
+    return RestResponse.success(result, {
+      cacheControl: "private, max-age=60, stale-while-revalidate=300",
+    });
   } catch (error) {
     console.error("[GET /api/vault/analytics] Error:", error);
     return RestResponse.serverError(error);

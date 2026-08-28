@@ -14,67 +14,53 @@ import {
 } from "@/server";
 import { PlayLog, DateRangeFilter } from "@/shared/types";
 import { D1Client } from "@/lib/d1-client";
-import { unstable_cache } from "next/cache";
 
 export const dynamic = "force-dynamic";
 
-// Helper to fetch entire raw history via unified D1Client (Native D1 or REST)
-async function getRawPlaysForUser(userId: string): Promise<PlayLog[]> {
-  const rawPlays: PlayLog[] = [];
-  const PAGE_SIZE = 10000;
-  let offset = 0;
-  let hasMore = true;
+// High-speed scoped play history fetcher for ML models
+async function getRawPlaysForUser(
+  userId: string,
+  start: number = 0,
+  end: number = Date.now(),
+  maxRows: number = 35000
+): Promise<PlayLog[]> {
+  try {
+    const res = await D1Client.query(`
+      SELECT 
+        p.timestamp as ts,
+        p.ms_played,
+        t.name as master_metadata_track_name,
+        t.artist as master_metadata_album_artist_name,
+        t.album_name as master_metadata_album_album_name,
+        t.album_image_url,
+        p.reason_start,
+        p.reason_end,
+        p.platform,
+        t.id as spotify_track_uri
+      FROM plays p
+      JOIN tracks t ON p.track_uri = t.id
+      WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ?
+      ORDER BY p.timestamp ASC
+      LIMIT ?
+    `, [userId, start, end, maxRows]);
 
-  while (hasMore) {
-    try {
-      const res = await D1Client.query(`
-        SELECT 
-          p.timestamp as ts,
-          p.ms_played,
-          t.name as master_metadata_track_name,
-          t.artist as master_metadata_album_artist_name,
-          t.album_name as master_metadata_album_album_name,
-          t.album_image_url,
-          p.reason_start,
-          p.reason_end,
-          p.platform,
-          t.id as spotify_track_uri
-        FROM plays p
-        JOIN tracks t ON p.track_uri = t.id
-        WHERE p.user_id = ?
-        ORDER BY p.timestamp ASC
-        LIMIT ? OFFSET ?
-      `, [userId, PAGE_SIZE, offset]);
-
-      const rows = res.results || [];
-      for (let i = 0; i < rows.length; i++) {
-        const row = rows[i];
-        rawPlays.push({
-          ts: new Date(row.ts).toISOString(),
-          ms_played: row.ms_played,
-          master_metadata_track_name: row.master_metadata_track_name,
-          master_metadata_album_artist_name: row.master_metadata_album_artist_name,
-          master_metadata_album_album_name: row.master_metadata_album_album_name,
-          album_image_url: row.album_image_url,
-          reason_start: row.reason_start,
-          reason_end: row.reason_end,
-          platform: row.platform,
-          spotify_track_uri: row.spotify_track_uri,
-        });
-      }
-
-      if (rows.length < PAGE_SIZE) {
-        hasMore = false;
-      } else {
-        offset += PAGE_SIZE;
-      }
-    } catch (err) {
-      console.warn("[ml] D1 query batch fetch warning:", err);
-      hasMore = false;
-    }
+    const rows = res.results || [];
+    return rows.map((row: any) => ({
+      ts: row.ts ? new Date(row.ts).toISOString() : new Date().toISOString(),
+      ms_played: row.ms_played || 0,
+      master_metadata_track_name: row.master_metadata_track_name || "Unknown Track",
+      master_metadata_album_artist_name: row.master_metadata_album_artist_name || "Unknown Artist",
+      master_metadata_album_album_name: row.master_metadata_album_album_name || "Unknown Album",
+      album_image_url: row.album_image_url,
+      reason_start: row.reason_start || "",
+      reason_end: row.reason_end || "",
+      platform: row.platform || "",
+      spotify_track_uri: row.spotify_track_uri || "",
+    }));
+  } catch (err) {
+    console.error("[ml] D1 query error:", err);
+    return [];
   }
-
-  return rawPlays;
 }
 
 export async function GET(req: NextRequest) {
@@ -85,7 +71,6 @@ export async function GET(req: NextRequest) {
     const model = searchParams.get("model");
     const start = searchParams.get("start") ? Number(searchParams.get("start")) : 0;
     const end = searchParams.get("end") ? Number(searchParams.get("end")) : Date.now();
-    const tzOffset = searchParams.get("tzOffset") ? Number(searchParams.get("tzOffset")) : 0;
     const paramsRaw = searchParams.get("params");
     const params = paramsRaw ? JSON.parse(paramsRaw) : undefined;
 
@@ -93,59 +78,48 @@ export async function GET(req: NextRequest) {
       return RestResponse.badRequest("Missing required 'model' parameter.");
     }
 
-    const getCachedMLModel = unstable_cache(
-      async (uid: string, mdl: string, s: number, e: number, prmStr: string) => {
-        const rawPlays = await getRawPlaysForUser(uid);
-        if (!rawPlays || rawPlays.length === 0) return null;
+    const rawPlays = await getRawPlaysForUser(userId, start, end);
+    if (!rawPlays || rawPlays.length === 0) {
+      return RestResponse.success(null);
+    }
 
-        const dateRange: DateRangeFilter = s > 0 ? { start: s, end: e } : { start: 0, end: Date.now() };
-        const parsedParams = prmStr ? JSON.parse(prmStr) : undefined;
-        let result: any = null;
+    const dateRange: DateRangeFilter = start > 0 ? { start, end } : { start: 0, end: Date.now() };
+    let result: any = null;
 
-        switch (mdl) {
-          case "kmeans":
-            result = KMeansService.runContextClustering(rawPlays, dateRange, parsedParams?.k || 4);
-            break;
-          case "markov":
-            result = MarkovService.buildTransitionMatrix(rawPlays, dateRange, parsedParams?.seedTrack);
-            break;
-          case "skip":
-            result = SkipClassifierService.runSkipClassification(rawPlays, dateRange);
-            break;
-          case "taste":
-            result = TasteEvolutionService.runTasteEvolution(rawPlays);
-            break;
-          case "obsession":
-            result = ObsessionLifecycleService.runObsessionLifecycle(rawPlays, dateRange);
-            break;
-          case "anomaly":
-            result = AnomalyRediscoveryService.runRediscovery(rawPlays, dateRange);
-            break;
-          case "migration":
-            result = GenreMigrationService.runGenreMigration(rawPlays);
-            break;
-          case "personality":
-            result = PersonalityProfilerService.runProfiling(rawPlays, dateRange);
-            break;
-          case "capsule":
-            result = SoundCapsuleService.runSoundCapsule(rawPlays, dateRange, parsedParams?.targetPeriod);
-            break;
-          default:
-            return null; // Model not found
-        }
-
-        return result;
-      },
-      ['vault-ml-model', userId, model, String(start), String(end), paramsRaw || ""],
-      { revalidate: 3600, tags: [`vault-ml-${userId}`] }
-    );
-
-    const result = await getCachedMLModel(userId, model, start, end, paramsRaw || "");
-
-    if (!result) return RestResponse.badRequest(`Unknown or failed ML model: ${model}`);
+    switch (model) {
+      case "kmeans":
+        result = KMeansService.runContextClustering(rawPlays, dateRange, params?.k || 4);
+        break;
+      case "markov":
+        result = MarkovService.buildTransitionMatrix(rawPlays, dateRange, params?.seedTrack);
+        break;
+      case "skip":
+        result = SkipClassifierService.runSkipClassification(rawPlays, dateRange);
+        break;
+      case "taste":
+        result = TasteEvolutionService.runTasteEvolution(rawPlays);
+        break;
+      case "obsession":
+        result = ObsessionLifecycleService.runObsessionLifecycle(rawPlays, dateRange);
+        break;
+      case "anomaly":
+        result = AnomalyRediscoveryService.runRediscovery(rawPlays, dateRange);
+        break;
+      case "migration":
+        result = GenreMigrationService.runGenreMigration(rawPlays);
+        break;
+      case "personality":
+        result = PersonalityProfilerService.runProfiling(rawPlays, dateRange);
+        break;
+      case "capsule":
+        result = SoundCapsuleService.runSoundCapsule(rawPlays, dateRange, params?.targetPeriod);
+        break;
+      default:
+        return RestResponse.badRequest(`Unknown ML model: ${model}`);
+    }
 
     return RestResponse.success(result, {
-      cacheControl: "private, max-age=300, stale-while-revalidate=86400",
+      cacheControl: "private, max-age=60, stale-while-revalidate=300",
     });
   } catch (error) {
     console.error(`[GET /api/vault/ml] Error:`, error);
