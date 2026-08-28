@@ -5,50 +5,72 @@ import { D1Client } from "@/lib/d1-client";
 
 export const dynamic = "force-dynamic";
 
-// High-speed scoped play history fetcher
+// High-speed chunked batch fetcher for play history (Default: All Lifetime Data)
 async function getRawPlaysForUser(
   userId: string,
   start: number = 0,
-  end: number = Date.now(),
-  maxRows: number = 35000
+  end: number = Date.now()
 ): Promise<PlayLog[]> {
-  try {
-    const res = await D1Client.query(`
-      SELECT 
-        p.timestamp as ts,
-        p.ms_played,
-        t.name as master_metadata_track_name,
-        t.artist as master_metadata_album_artist_name,
-        t.album_name as master_metadata_album_album_name,
-        t.album_image_url,
-        p.reason_start,
-        p.reason_end,
-        p.platform,
-        t.id as spotify_track_uri
-      FROM plays p
-      JOIN tracks t ON p.track_uri = t.id
-      WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ?
-      ORDER BY p.timestamp ASC
-      LIMIT ?
-    `, [userId, start, end, maxRows]);
+  const rawPlays: PlayLog[] = [];
+  const PAGE_SIZE = 20000;
+  let offset = 0;
+  let hasMore = true;
+  const maxTotalRows = 300000; // Safeguard up to 300,000 lifetime plays
 
-    const rows = res.results || [];
-    return rows.map((row: any) => ({
-      ts: row.ts ? new Date(row.ts).toISOString() : new Date().toISOString(),
-      ms_played: row.ms_played || 0,
-      master_metadata_track_name: row.master_metadata_track_name || "Unknown Track",
-      master_metadata_album_artist_name: row.master_metadata_album_artist_name || "Unknown Artist",
-      master_metadata_album_album_name: row.master_metadata_album_album_name || "Unknown Album",
-      album_image_url: row.album_image_url,
-      reason_start: row.reason_start || "",
-      reason_end: row.reason_end || "",
-      platform: row.platform || "",
-      spotify_track_uri: row.spotify_track_uri || "",
-    }));
-  } catch (err) {
-    console.error("[analytics] D1 query error:", err);
-    return [];
+  // Default to full lifetime span if start is 0 or end is not provided
+  const queryStart = start > 0 ? start : 0;
+  const queryEnd = end > 0 ? end : Date.now();
+
+  while (hasMore && rawPlays.length < maxTotalRows) {
+    try {
+      const res = await D1Client.query(`
+        SELECT 
+          p.timestamp as ts,
+          p.ms_played,
+          t.name as master_metadata_track_name,
+          t.artist as master_metadata_album_artist_name,
+          t.album_name as master_metadata_album_album_name,
+          t.album_image_url,
+          p.reason_start,
+          p.reason_end,
+          p.platform,
+          t.id as spotify_track_uri
+        FROM plays p
+        JOIN tracks t ON p.track_uri = t.id
+        WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ?
+        ORDER BY p.timestamp ASC
+        LIMIT ? OFFSET ?
+      `, [userId, queryStart, queryEnd, PAGE_SIZE, offset]);
+
+      const rows = res.results || [];
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        rawPlays.push({
+          ts: row.ts ? new Date(row.ts).toISOString() : new Date().toISOString(),
+          ms_played: row.ms_played || 0,
+          master_metadata_track_name: row.master_metadata_track_name || "Unknown Track",
+          master_metadata_album_artist_name: row.master_metadata_album_artist_name || "Unknown Artist",
+          master_metadata_album_album_name: row.master_metadata_album_album_name || "Unknown Album",
+          album_image_url: row.album_image_url,
+          reason_start: row.reason_start || "",
+          reason_end: row.reason_end || "",
+          platform: row.platform || "",
+          spotify_track_uri: row.spotify_track_uri || "",
+        });
+      }
+
+      if (rows.length < PAGE_SIZE) {
+        hasMore = false;
+      } else {
+        offset += PAGE_SIZE;
+      }
+    } catch (err) {
+      console.error("[analytics] D1 query batching error at offset", offset, err);
+      hasMore = false;
+    }
   }
+
+  return rawPlays;
 }
 
 export async function GET(req: NextRequest) {
