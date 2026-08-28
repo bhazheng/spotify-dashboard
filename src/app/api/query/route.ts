@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
 
       // 2. Batch queries execution
       if (Array.isArray(body.batch)) {
-        const CHUNK = 100;
+        const CHUNK = 150;
         const allResults: any[] = [];
 
         for (let i = 0; i < body.batch.length; i += CHUNK) {

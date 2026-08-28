@@ -112,10 +112,10 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
 
       const { validPlays, catalogTracks, catalogArtists, catalogAlbums } = processed;
 
-      // 3. Stream to Cloudflare D1 via d1-secret-rest (with granular progress reporting)
+      // 3. High-Speed Concurrent Streaming to Cloudflare D1 via d1-secret-rest
       setProgressText(`Streaming ${catalogArtists.length.toLocaleString()} artists & ${catalogTracks.length.toLocaleString()} tracks to D1...`);
       
-      // Batch Artists (100 per batch ~10KB)
+      // Batch Artists (150 per batch ~15KB)
       const artistQueries = catalogArtists.map((art: any) => ({
         sql: `
           INSERT INTO artists (name, total_ms_played, total_plays)
@@ -127,16 +127,15 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
         params: [art.name, art.total_ms_played, art.total_plays],
       }));
 
-      for (let i = 0; i < artistQueries.length; i += 100) {
-        const chunk = artistQueries.slice(i, i + 100);
+      for (let i = 0; i < artistQueries.length; i += 150) {
+        const chunk = artistQueries.slice(i, i + 150);
         await D1Client.batch(chunk).catch(() => {});
         const pct = 35 + Math.round((i / (artistQueries.length || 1)) * 5);
         setUploadProgress(pct);
-        await new Promise((r) => setTimeout(r, 0));
       }
       setUploadProgress(40);
 
-      // Batch Albums (100 per batch ~12KB)
+      // Batch Albums (150 per batch ~18KB)
       const albumQueries = catalogAlbums.map((alb: any) => ({
         sql: `
           INSERT INTO albums (id, name, artist, total_ms_played, total_plays)
@@ -148,16 +147,15 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
         params: [alb.id, alb.name, alb.artist, alb.total_ms_played, alb.total_plays],
       }));
 
-      for (let i = 0; i < albumQueries.length; i += 100) {
-        const chunk = albumQueries.slice(i, i + 100);
+      for (let i = 0; i < albumQueries.length; i += 150) {
+        const chunk = albumQueries.slice(i, i + 150);
         await D1Client.batch(chunk).catch(() => {});
         const pct = 40 + Math.round((i / (albumQueries.length || 1)) * 5);
         setUploadProgress(pct);
-        await new Promise((r) => setTimeout(r, 0));
       }
       setUploadProgress(45);
 
-      // Batch Tracks (100 per batch ~15KB)
+      // Batch Tracks (150 per batch ~22KB)
       const trackQueries = catalogTracks.map((t: any) => ({
         sql: `
           INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
@@ -166,17 +164,16 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
         params: [t.id, t.name, t.artist, t.album_name],
       }));
 
-      for (let i = 0; i < trackQueries.length; i += 100) {
-        const chunk = trackQueries.slice(i, i + 100);
+      for (let i = 0; i < trackQueries.length; i += 150) {
+        const chunk = trackQueries.slice(i, i + 150);
         await D1Client.batch(chunk).catch(() => {});
         const pct = 45 + Math.round((i / (trackQueries.length || 1)) * 5);
         setUploadProgress(pct);
-        await new Promise((r) => setTimeout(r, 0));
       }
 
       setUploadProgress(50);
 
-      // Batch Plays (Optimal 100 statements per batch ~15-20 KB payload, 3x faster ingestion)
+      // Batch Plays (150 statements per batch ~25 KB payload, with 3 concurrent worker streams)
       const playQueries = validPlays.map((p) => ({
         sql: `
           INSERT OR IGNORE INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform)
@@ -185,16 +182,29 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
         params: [userId, p.spotify_track_uri, p.timestamp, p.ms_played, p.reason_start, p.reason_end, p.platform],
       }));
 
-      const BATCH_SIZE = 100;
-      const totalBatches = Math.ceil(playQueries.length / BATCH_SIZE);
-
+      const BATCH_SIZE = 150;
+      const playChunks: Array<typeof playQueries> = [];
       for (let i = 0; i < playQueries.length; i += BATCH_SIZE) {
-        const batchNum = Math.floor(i / BATCH_SIZE) + 1;
-        const sub = playQueries.slice(i, i + BATCH_SIZE);
-        setProgressText(`Ingesting ${validPlays.length.toLocaleString()} plays into Cloudflare D1 (${batchNum}/${totalBatches} batches)...`);
-        await D1Client.batch(sub).catch(() => {});
-        setUploadProgress(50 + Math.round((batchNum / totalBatches) * 45));
-        // Yield thread
+        playChunks.push(playQueries.slice(i, i + BATCH_SIZE));
+      }
+
+      const totalBatches = playChunks.length;
+      let completedBatches = 0;
+      const CONCURRENCY = 3; // 3 concurrent streams for maximum speed within Cloudflare limits
+
+      for (let i = 0; i < playChunks.length; i += CONCURRENCY) {
+        const parallelGroup = playChunks.slice(i, i + CONCURRENCY);
+        await Promise.all(
+          parallelGroup.map(async (chunk) => {
+            await D1Client.batch(chunk).catch(() => {});
+            completedBatches++;
+          })
+        );
+
+        setProgressText(
+          `Ingesting ${validPlays.length.toLocaleString()} plays into Cloudflare D1 (${completedBatches}/${totalBatches} batches)...`
+        );
+        setUploadProgress(50 + Math.round((completedBatches / totalBatches) * 45));
         await new Promise((r) => setTimeout(r, 0));
       }
 

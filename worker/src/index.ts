@@ -49,7 +49,7 @@ export default {
 
         // Batch queries execution
         if (Array.isArray(body.batch)) {
-          const CHUNK = 100; // Optimal 100 statements per batch
+          const CHUNK = 150; // Optimal 150 statements per batch (~25KB payload)
           const allResults: any[] = [];
 
           for (let i = 0; i < body.batch.length; i += CHUNK) {
