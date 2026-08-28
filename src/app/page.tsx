@@ -12,9 +12,12 @@ import { LibraryAndSaved } from "@/components/library-and-saved";
 import { SpotifySearchBox } from "@/components/spotify-search-box";
 import { RecommendationsView } from "@/components/recommendations-view";
 import { GenreCloud } from "@/components/genre-cloud";
-import { LiveTasteRadar } from "@/components/live-telemetry/live-taste-radar";
-import { LivePopularityMatrix } from "@/components/live-telemetry/live-popularity-matrix";
-import { SectionDock } from "@/components/section-dock";
+
+// Dynamic Code-Splitting for heavy telemetry graphics & chart canvases
+const LiveTasteRadar = dynamic(() => import("@/components/live-telemetry/live-taste-radar").then(m => m.LiveTasteRadar), { ssr: false });
+const LivePopularityMatrix = dynamic(() => import("@/components/live-telemetry/live-popularity-matrix").then(m => m.LivePopularityMatrix), { ssr: false });
+const SectionDock = dynamic(() => import("@/components/section-dock").then(m => m.SectionDock), { ssr: false });
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
