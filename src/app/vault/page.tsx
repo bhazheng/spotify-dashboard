@@ -20,10 +20,10 @@ import { useVaultMetric } from "@/lib/use-vault-analytics";
 import { ArtistRowItem } from "@/components/artist-row-item";
 import { TrackRowItem } from "@/components/track-row-item";
 
-// Lazy-load heavier visual & ML components
-import { ArtistDeepDive } from "@/components/artist-deep-dive";
-import { TrackDeepDive } from "@/components/track-deep-dive";
-import { AlbumDeepDive } from "@/components/album-deep-dive";
+// Dynamic code splitting for modal deep dives (Loads JS only when user clicks an artist/album/track)
+const ArtistDeepDive = dynamic(() => import("@/components/artist-deep-dive").then(m => m.ArtistDeepDive), { ssr: false });
+const TrackDeepDive = dynamic(() => import("@/components/track-deep-dive").then(m => m.TrackDeepDive), { ssr: false });
+const AlbumDeepDive = dynamic(() => import("@/components/album-deep-dive").then(m => m.AlbumDeepDive), { ssr: false });
 const MLSelector = dynamic(() => import("@/components/ml").then(m => m.MLSelector), { ssr: false });
 const ProgressiveVaultAnalytics = dynamic(() => import("@/components/vault-stats").then(m => m.ProgressiveVaultAnalytics), { ssr: false });
 
