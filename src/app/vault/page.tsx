@@ -44,13 +44,34 @@ export default function VaultPage() {
     return years.length > 0 ? years : [new Date().getFullYear()];
   };
 
-  // Layer 1: Instant 0ms Session Restoration from Local Cache
-  const [stats, setStats] = useState<VaultStats | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [isQuerying, setIsQuerying] = useState(false);
-  const [availableYears, setAvailableYears] = useState<number[]>([]);
+  // Layer 1: Instant Synchronous Cache Hydration from Local Storage (< 0.1ms)
+  const [stats, setStats] = useState<VaultStats | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw =
+          localStorage.getItem(`${VAULT_STORAGE_KEY}_${userId}`) ||
+          localStorage.getItem(VAULT_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.totalPlays > 0) {
+            return parsed;
+          }
+        }
+      } catch {}
+    }
+    return null;
+  });
 
-  // Load cached stats from localStorage immediately on mount / userId change
+  const [loading, setLoading] = useState<boolean>(!stats);
+  const [isQuerying, setIsQuerying] = useState(false);
+  const [availableYears, setAvailableYears] = useState<number[]>(() => {
+    if (stats?.firstPlayDate && stats?.lastPlayDate) {
+      return computeYears(stats.firstPlayDate, stats.lastPlayDate);
+    }
+    return [];
+  });
+
+  // Re-read local cache when userId changes
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
@@ -68,9 +89,7 @@ export default function VaultPage() {
             setDashboardStage(3);
           }
         }
-      } catch {
-        // ignore
-      }
+      } catch {}
     }
   }, [userId]);
 
