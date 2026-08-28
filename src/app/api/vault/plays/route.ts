@@ -55,7 +55,10 @@ export async function DELETE(req: NextRequest) {
     const userId = searchParams.get("userId") || (session?.user as any)?.id || session?.user?.email || "default-user";
 
     const { D1Client } = await import("@/lib/d1-client");
+    const { VaultServerCache } = await import("@/server/cache/vault-cache");
+
     await D1Client.query("DELETE FROM plays WHERE user_id = ?", [userId]);
+    VaultServerCache.invalidateUser(userId);
 
     return RestResponse.success({ success: true, message: `Play history cleared for user: ${userId}` });
   } catch (error) {
