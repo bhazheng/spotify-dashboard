@@ -113,7 +113,7 @@ export class D1Client {
   ): Promise<D1QueryResult<T>[]> {
     const nativeDb = await getNativeDb();
     if (nativeDb) {
-      const CHUNK = 30;
+      const CHUNK = 400;
       const allResults: D1QueryResult<T>[] = [];
 
       for (let i = 0; i < queries.length; i += CHUNK) {

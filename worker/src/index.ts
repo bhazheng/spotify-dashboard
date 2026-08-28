@@ -49,7 +49,7 @@ export default {
 
         // Batch queries execution
         if (Array.isArray(body.batch)) {
-          const CHUNK = 150; // Optimal 150 statements per batch (~25KB payload)
+          const CHUNK = 400; // Calibrated to 80% Cloudflare limit (~64KB per batch)
           const allResults: any[] = [];
 
           for (let i = 0; i < body.batch.length; i += CHUNK) {

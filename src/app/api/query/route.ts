@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
 
       // 2. Batch queries execution
       if (Array.isArray(body.batch)) {
-        const CHUNK = 150;
+        const CHUNK = 400; // Calibrated to 80% Cloudflare limit (~64KB per batch)
         const allResults: any[] = [];
 
         for (let i = 0; i < body.batch.length; i += CHUNK) {
