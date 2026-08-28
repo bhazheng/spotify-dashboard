@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server";
 import { D1Client } from "@/lib/d1-client";
+import { EdgeCache } from "@/server/cache/edge-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,16 @@ export async function GET(req: NextRequest) {
     const userId = searchParams.get("userId") || (session?.user as any)?.id || session?.user?.email || "default-user";
     const orderCol = sortBy === "plays" ? "plays" : "ms";
 
+    // 1. Check Cloudflare Edge CDN Cache (0 Row Reads from D1)
+    const cacheKeyUrl = `https://edge-cache.local/api/vault/stats?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}`;
+    const cachedResult = await EdgeCache.match(cacheKeyUrl);
+    if (cachedResult) {
+      return NextResponse.json(cachedResult, {
+        status: 200,
+        headers: { "Cache-Control": "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400" },
+      });
+    }
+
     try {
       const batchRes = await D1Client.batch([
         {
@@ -24,7 +35,7 @@ export async function GET(req: NextRequest) {
               MIN(timestamp) as minDate,
               MAX(timestamp) as maxDate
             FROM plays 
-            WHERE user_id = ? AND timestamp BETWEEN ? AND ? AND ms_played >= 10000
+            WHERE user_id = ? AND timestamp >= ? AND timestamp <= ? AND ms_played >= 10000
           `,
           params: [userId, start, end],
         },
@@ -38,7 +49,7 @@ export async function GET(req: NextRequest) {
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
             LEFT JOIN artists a ON t.artist = a.name
-            WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
+            WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 10000
             GROUP BY t.artist
             ORDER BY ${orderCol} DESC
             LIMIT 50
@@ -57,7 +68,7 @@ export async function GET(req: NextRequest) {
               SUM(p.ms_played) as ms
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
+            WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 10000
             GROUP BY t.id
             ORDER BY ${orderCol} DESC
             LIMIT 50
@@ -67,24 +78,26 @@ export async function GET(req: NextRequest) {
       ]);
 
       const totals: any = batchRes[0]?.results?.[0] || {};
-      return NextResponse.json(
-        {
-          totalPlays: totals.totalPlays || 0,
-          totalMsPlayed: totals.totalMsPlayed || 0,
-          firstPlayDate: totals.minDate ? new Date(totals.minDate).toISOString() : "Unknown",
-          lastPlayDate: totals.maxDate ? new Date(totals.maxDate).toISOString() : "Unknown",
-          topArtists: batchRes[1]?.results || [],
-          topTracks: batchRes[2]?.results || [],
-          userId,
-          isDataInDatabase: true,
-          storageTarget: "cloudflare-d1-r2",
-          source: "d1-secret-rest",
-        },
-        {
-          status: 200,
-          headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=300" },
-        }
-      );
+      const payload = {
+        totalPlays: totals.totalPlays || 0,
+        totalMsPlayed: totals.totalMsPlayed || 0,
+        firstPlayDate: totals.minDate ? new Date(totals.minDate).toISOString() : "Unknown",
+        lastPlayDate: totals.maxDate ? new Date(totals.maxDate).toISOString() : "Unknown",
+        topArtists: batchRes[1]?.results || [],
+        topTracks: batchRes[2]?.results || [],
+        userId,
+        isDataInDatabase: true,
+        storageTarget: "cloudflare-d1-r2",
+        source: "d1-secret-rest",
+      };
+
+      // 2. Store in Edge Cache (30 Minutes TTL)
+      await EdgeCache.put(cacheKeyUrl, payload, 1800);
+
+      return NextResponse.json(payload, {
+        status: 200,
+        headers: { "Cache-Control": "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400" },
+      });
     } catch (d1Err) {
       console.error("[/api/vault/stats] D1 Client error:", d1Err);
       return NextResponse.json({ error: "Local D1 not initialized" }, { status: 404 });

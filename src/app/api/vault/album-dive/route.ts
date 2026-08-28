@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { RestResponse, auth } from "@/server";
 import { D1Client } from "@/lib/d1-client";
+import { EdgeCache } from "@/server/cache/edge-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,15 @@ export async function GET(req: NextRequest) {
 
     const canonicalAlbumId = id || `${albumName}:::${artistName}`;
     const targetAlbumName = albumName || canonicalAlbumId.split(":::")[0];
+
+    // 1. Check Cloudflare Edge CDN Cache
+    const cacheKeyUrl = `https://edge-cache.local/api/vault/album-dive?userId=${encodeURIComponent(userId)}&id=${encodeURIComponent(canonicalAlbumId)}`;
+    const cachedResult = await EdgeCache.match(cacheKeyUrl);
+    if (cachedResult) {
+      return RestResponse.success(cachedResult, {
+        cacheControl: "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
+      });
+    }
 
     const batchRes = await D1Client.batch([
       {
@@ -77,26 +87,30 @@ export async function GET(req: NextRequest) {
     const albumInfo: any = batchRes[0]?.results?.[0] || { name: targetAlbumName, artist: artistName || "Unknown Artist" };
     const totals: any = batchRes[3]?.results?.[0] || {};
 
-    return RestResponse.success(
-      {
-        id: canonicalAlbumId,
-        name: albumInfo.name || targetAlbumName,
-        artist: albumInfo.artist || artistName,
-        imageUrl: albumInfo.imageUrl,
-        releaseDate: albumInfo.releaseDate || "Unknown",
-        totalPlays: totals.totalPlays || 0,
-        totalMs: totals.totalMs || 0,
-        firstPlayed: totals.firstPlayed ? new Date(totals.firstPlayed).toISOString().slice(0, 10) : "Unknown",
-        lastPlayed: totals.lastPlayed ? new Date(totals.lastPlayed).toISOString().slice(0, 10) : "Unknown",
-        tracklist: batchRes[1]?.results || [],
-        monthlyProgression: (batchRes[2]?.results || []).map((row: any) => ({
-          month: row.ym,
-          plays: row.plays,
-          hours: Number((row.ms / 3600000).toFixed(1)),
-        })),
-      },
-      { cacheControl: "private, max-age=300, stale-while-revalidate=86400" }
-    );
+    const payload = {
+      id: canonicalAlbumId,
+      name: albumInfo.name || targetAlbumName,
+      artist: albumInfo.artist || artistName,
+      imageUrl: albumInfo.imageUrl,
+      releaseDate: albumInfo.releaseDate || "Unknown",
+      totalPlays: totals.totalPlays || 0,
+      totalMs: totals.totalMs || 0,
+      firstPlayed: totals.firstPlayed ? new Date(totals.firstPlayed).toISOString().slice(0, 10) : "Unknown",
+      lastPlayed: totals.lastPlayed ? new Date(totals.lastPlayed).toISOString().slice(0, 10) : "Unknown",
+      tracklist: batchRes[1]?.results || [],
+      monthlyProgression: (batchRes[2]?.results || []).map((row: any) => ({
+        month: row.ym,
+        plays: row.plays,
+        hours: Number((row.ms / 3600000).toFixed(1)),
+      })),
+    };
+
+    // 2. Store in Edge Cache (1 Hour TTL)
+    await EdgeCache.put(cacheKeyUrl, payload, 3600);
+
+    return RestResponse.success(payload, {
+      cacheControl: "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
+    });
   } catch (error) {
     return RestResponse.serverError(error);
   }

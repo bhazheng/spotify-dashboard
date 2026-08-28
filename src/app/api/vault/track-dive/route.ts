@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { RestResponse, auth } from "@/server";
 import { D1Client } from "@/lib/d1-client";
+import { EdgeCache } from "@/server/cache/edge-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,15 @@ export async function GET(req: NextRequest) {
 
     // Determine canonical track ID (Primary Key)
     const canonicalTrackId = id || `local:${(artistName || "").toLowerCase()}:${(trackName || "").toLowerCase()}`;
+
+    // 1. Check Cloudflare Edge CDN Cache
+    const cacheKeyUrl = `https://edge-cache.local/api/vault/track-dive?userId=${encodeURIComponent(userId)}&id=${encodeURIComponent(canonicalTrackId)}`;
+    const cachedResult = await EdgeCache.match(cacheKeyUrl);
+    if (cachedResult) {
+      return RestResponse.success(cachedResult, {
+        cacheControl: "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
+      });
+    }
 
     const batchRes = await D1Client.batch([
       {
@@ -67,30 +77,34 @@ export async function GET(req: NextRequest) {
     const skipP = totals.skips || 0;
     const compP = totals.completions || 0;
 
-    return RestResponse.success(
-      {
-        name: trackInfo.name || trackName,
-        artist: trackInfo.artist || artistName,
-        albumName: trackInfo.albumName || "Unknown Album",
-        albumImageUrl: trackInfo.albumImageUrl,
-        audioPreviewUrl: trackInfo.audioPreviewUrl,
-        spotifyUri: trackInfo.spotifyUri || canonicalTrackId,
-        totalPlays: totalP,
-        totalMs: totals.totalMs || 0,
-        firstPlayed: totals.firstPlayed ? new Date(totals.firstPlayed).toISOString().slice(0, 10) : "Unknown",
-        lastPlayed: totals.lastPlayed ? new Date(totals.lastPlayed).toISOString().slice(0, 10) : "Unknown",
-        skips: skipP,
-        completions: compP,
-        skipRate: totalP > 0 ? Math.round((skipP / totalP) * 100) : 0,
-        completionRate: totalP > 0 ? Math.round((compP / totalP) * 100) : 0,
-        progressionTimeline: (batchRes[1]?.results || []).map((row: any) => ({
-          month: row.ym,
-          plays: row.plays,
-          hours: Number((row.ms / 3600000).toFixed(1)),
-        })),
-      },
-      { cacheControl: "private, max-age=300, stale-while-revalidate=86400" }
-    );
+    const payload = {
+      name: trackInfo.name || trackName,
+      artist: trackInfo.artist || artistName,
+      albumName: trackInfo.albumName || "Unknown Album",
+      albumImageUrl: trackInfo.albumImageUrl,
+      audioPreviewUrl: trackInfo.audioPreviewUrl,
+      spotifyUri: trackInfo.spotifyUri || canonicalTrackId,
+      totalPlays: totalP,
+      totalMs: totals.totalMs || 0,
+      firstPlayed: totals.firstPlayed ? new Date(totals.firstPlayed).toISOString().slice(0, 10) : "Unknown",
+      lastPlayed: totals.lastPlayed ? new Date(totals.lastPlayed).toISOString().slice(0, 10) : "Unknown",
+      skips: skipP,
+      completions: compP,
+      skipRate: totalP > 0 ? Math.round((skipP / totalP) * 100) : 0,
+      completionRate: totalP > 0 ? Math.round((compP / totalP) * 100) : 0,
+      progressionTimeline: (batchRes[1]?.results || []).map((row: any) => ({
+        month: row.ym,
+        plays: row.plays,
+        hours: Number((row.ms / 3600000).toFixed(1)),
+      })),
+    };
+
+    // 2. Store in Edge Cache (1 Hour TTL)
+    await EdgeCache.put(cacheKeyUrl, payload, 3600);
+
+    return RestResponse.success(payload, {
+      cacheControl: "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
+    });
   } catch (error) {
     return RestResponse.serverError(error);
   }

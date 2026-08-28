@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { RestResponse, auth } from "@/server";
 import { D1Client } from "@/lib/d1-client";
+import { EdgeCache } from "@/server/cache/edge-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,15 @@ export async function GET(req: NextRequest) {
 
     if (!artistName) {
       return RestResponse.badRequest("Missing required query parameter: 'artistName'.");
+    }
+
+    // 1. Check Cloudflare Edge CDN Cache (0 D1 Reads)
+    const cacheKeyUrl = `https://edge-cache.local/api/vault/artist-dive?userId=${encodeURIComponent(userId)}&artistName=${encodeURIComponent(artistName.toLowerCase())}`;
+    const cachedResult = await EdgeCache.match(cacheKeyUrl);
+    if (cachedResult) {
+      return RestResponse.success(cachedResult, {
+        cacheControl: "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
+      });
     }
 
     const batchRes = await D1Client.batch([
@@ -88,20 +98,24 @@ export async function GET(req: NextRequest) {
     const artistInfo: any = batchRes[0]?.results?.[0] || { name: artistName };
     const totals: any = batchRes[4]?.results?.[0] || {};
 
-    return RestResponse.success(
-      {
-        name: artistInfo.name || artistName,
-        imageUrl: artistInfo.imageUrl,
-        genres: artistInfo.genres ? (typeof artistInfo.genres === "string" ? artistInfo.genres.split(",") : artistInfo.genres) : [],
-        spotifyUri: artistInfo.spotifyUri,
-        totalPlays: totals.totalPlays || 0,
-        totalMs: totals.totalMs || 0,
-        topTracks: batchRes[1]?.results || [],
-        topAlbums: batchRes[2]?.results || [],
-        timeline: batchRes[3]?.results || [],
-      },
-      { cacheControl: "private, max-age=300, stale-while-revalidate=86400" }
-    );
+    const payload = {
+      name: artistInfo.name || artistName,
+      imageUrl: artistInfo.imageUrl,
+      genres: artistInfo.genres ? (typeof artistInfo.genres === "string" ? artistInfo.genres.split(",") : artistInfo.genres) : [],
+      spotifyUri: artistInfo.spotifyUri,
+      totalPlays: totals.totalPlays || 0,
+      totalMs: totals.totalMs || 0,
+      topTracks: batchRes[1]?.results || [],
+      topAlbums: batchRes[2]?.results || [],
+      timeline: batchRes[3]?.results || [],
+    };
+
+    // 2. Store in Edge Cache (1 Hour TTL)
+    await EdgeCache.put(cacheKeyUrl, payload, 3600);
+
+    return RestResponse.success(payload, {
+      cacheControl: "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
+    });
   } catch (error) {
     return RestResponse.serverError(error);
   }
