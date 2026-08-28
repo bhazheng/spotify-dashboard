@@ -47,10 +47,9 @@ export class VaultServerCache {
         const PAGE_SIZE = 25000;
         let offset = 0;
         let hasMore = true;
-        // Supports all lifetime plays (up to 500,000 songs)
-        const maxTotalRows = 500000;
 
-        while (hasMore && rawPlays.length < maxTotalRows) {
+        // Pure Batching: Loops continuously through all chunks until the database is exhausted
+        while (hasMore) {
           const res = await D1Client.query(`
             SELECT 
               p.timestamp as ts,
