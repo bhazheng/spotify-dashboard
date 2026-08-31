@@ -172,22 +172,33 @@ All routes return standardized `RestResponse` JSON envelopes with semantic HTTP 
 
 ### 5.1 Vault Database & Analytics API (`/api/vault/*`)
 
-| Endpoint | Method | Description |
-| :--- | :--- | :--- |
-| `/api/vault/stats` | `GET` | Aggregated user overview stats (`totalPlays`, `totalMs`, `topArtists`, `topTracks`) |
-| `/api/vault/analytics` | `GET` | Full statistical suite (Velocity, Streak, Duration, Sessions, Discovery, Golden Hour, Behavior) |
-| `/api/vault/ml` | `GET` | Executes on-demand Machine Learning model (`kmeans`, `markov`, `skip`, `personality`, `anomaly`, `obsession`, `capsule`, `migration`, `galaxy`) |
-| `/api/vault/artist-dive` | `GET` | Artist deep dive details, top 20 tracks, top albums, and obsession timeline |
-| `/api/vault/track-dive` | `GET` | Track deep dive details, first/last play dates, skips, completions, and monthly curve |
-| `/api/vault/album-dive` | `GET` | Album deep dive details, full ranked tracklist breakdown, and monthly progression |
-| `/api/vault/enrich` | `POST` | Background catalog enrichment runner fetching missing metadata from Spotify API |
-| `/api/vault/health` | `GET` | Database connectivity, health check, and table row counts |
-| `/api/vault/tracks` | `GET` | Master catalog track search and list |
-| `/api/vault/tracks/[id]` | `GET`, `PUT` | Read single track details or update enrichment metadata |
-| `/api/vault/artists` | `GET` | Master catalog artists list |
-| `/api/vault/albums` | `GET`, `POST` | Master catalog albums list or create new album entry |
-| `/api/vault/albums/[id]` | `GET`, `PUT` | Read single album details or update cover image |
-| `/api/vault/plays` | `GET` | Filtered user playback history logs |
+| Endpoint | Method | Description | Caching Tier |
+| :--- | :--- | :--- | :--- |
+| `/api/vault/stats` | `GET` | Instant summary KPI totals (`totalPlays`, `totalMsPlayed`, `minDate`, `maxDate`) | Edge CDN & Memory (30m) |
+| `/api/vault/top-artists` | `GET` | Dedicated top artists endpoint (ranked by `ms` or `plays`) with cover artwork | Edge CDN & Memory (30m) |
+| `/api/vault/top-tracks` | `GET` | Dedicated top tracks endpoint (ranked by `ms` or `plays`) with audio previews | Edge CDN & Memory (30m) |
+| `/api/vault/analytics/velocity` | `GET` | Dedicated Monthly Velocity Barometer chart dataset | Edge CDN & Memory (24h) |
+| `/api/vault/analytics/calendar` | `GET` | Dedicated Calendar Streak Heatmap and daily activity dataset | Edge CDN & Memory (24h) |
+| `/api/vault/analytics/duration` | `GET` | Dedicated Track Duration Spectrum & bin distribution | Edge CDN & Memory (24h) |
+| `/api/vault/analytics/sessions` | `GET` | Dedicated Listening Session Analyzer & marathon metrics | Edge CDN & Memory (24h) |
+| `/api/vault/analytics/discovery` | `GET` | Dedicated Discovery vs. Comfort Zone exploration curve | Edge CDN & Memory (24h) |
+| `/api/vault/analytics/golden-hour` | `GET` | Dedicated Circular Golden Hour Clock 24h radar polygon | Edge CDN & Memory (24h) |
+| `/api/vault/analytics/behavior` | `GET` | Dedicated Listening Behavior Breakdown (skips, completions, platforms) | Edge CDN & Memory (24h) |
+| `/api/vault/analytics/albums` | `GET` | Dedicated Top Albums Gallery & ranked playtime breakdown | Edge CDN & Memory (24h) |
+| `/api/vault/analytics/genres` | `GET` | Dedicated Top Genres Spectrum & dominant category share | Edge CDN & Memory (24h) |
+| `/api/vault/analytics` | `GET` | Root composite analytics handler (supports `?chart=...` filter or full payload) | Edge CDN & Memory (24h) |
+| `/api/vault/ml` | `GET` | Executes on-demand Machine Learning model (`kmeans`, `markov`, `skip`, `personality`, `anomaly`, `obsession`, `capsule`, `migration`, `galaxy`) | Edge CDN & Memory (24h) |
+| `/api/vault/artist-dive` | `GET` | Artist deep dive details, top 20 tracks, top albums, and obsession timeline | Edge CDN & Memory (1h) |
+| `/api/vault/track-dive` | `GET` | Track deep dive details, first/last play dates, skips, completions, and monthly curve | Edge CDN & Memory (1h) |
+| `/api/vault/album-dive` | `GET` | Album deep dive details, full ranked tracklist breakdown, and monthly progression | Edge CDN & Memory (1h) |
+| `/api/vault/enrich` | `POST` | Background catalog enrichment runner fetching missing metadata from Spotify API | No Cache (Queue) |
+| `/api/vault/health` | `GET` | Database connectivity, health check, and table row counts | Direct |
+| `/api/vault/tracks` | `GET` | Master catalog track search and list | Edge CDN & Memory (5m) |
+| `/api/vault/tracks/[id]` | `GET`, `PUT` | Read single track details or update enrichment metadata | Edge CDN & Memory (24h) |
+| `/api/vault/artists` | `GET` | Master catalog artists list | Edge CDN & Memory (5m) |
+| `/api/vault/albums` | `GET`, `POST` | Master catalog albums list or create new album entry | Edge CDN & Memory (5m) |
+| `/api/vault/albums/[id]` | `GET`, `PUT` | Read single album details or update cover image | Edge CDN & Memory (24h) |
+| `/api/vault/plays` | `GET` | Filtered user playback history logs with cursor pagination | Edge CDN & Memory (30m) |
 
 ### 5.2 Spotify Proxy & Live Telemetry API (`/api/spotify/*`)
 

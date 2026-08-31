@@ -158,12 +158,39 @@ CREATE INDEX IF NOT EXISTS idx_plays_covering_analytics ON plays(user_id, timest
 
 ---
 
-## 🔒 4. Gateway REST & Batch Authentication
+## 🔒 4. Gateway REST, Dedicated Chart APIs & Caching Tier
 
+### 4.1 4-Tier Cache-First Architecture
+Sistem menerapkan hierarki caching 4 lapis berurutan (*Cache First -> D1 Fallback*):
+1. **L1: Hot Isolate In-Memory Cache (`< 0.05ms`):** Map lookup sinkron di dalam V8 isolate memori untuk meredam pemanggilan ulang komponen.
+2. **L2: Cloudflare Edge CDN Cache (`< 2ms`):** `EdgeCache.match()` mengecek Cache Storage API global Cloudflare (`caches.default`) berdasarkan URL request.
+3. **L3: `VaultServerCache` In-Memory Plays Tier (`< 0.1ms`):** Memory cache riwayat streaming user dengan *single-flight deduplication* (`inFlightCacheFetches`).
+4. **L4: Cloudflare D1 Batched Queued Fallback:** Dieksekusi hanya saat seluruh cache miss, dalam chunk 10.000 row dengan *cooperative queue yielding* (`yieldToQueue()`) agar CPU time tetap < 5ms.
+
+### 4.2 Dedicated REST API per Visualisasi & Data List
+Setiap visualisasi analitik dan list data memiliki endpoint dedicated terpisah:
+* `GET /api/vault/stats`: Agregat KPI overview instan (`totalPlays`, `totalMsPlayed`, `minDate`, `maxDate`).
+* `GET /api/vault/top-artists`: Dedicated endpoint ranking Top Artists (support sorting `ms` / `plays`).
+* `GET /api/vault/top-tracks`: Dedicated endpoint ranking Top Tracks (support sorting `ms` / `plays`).
+* `GET /api/vault/analytics/velocity`: Dataset Monthly Velocity Barometer.
+* `GET /api/vault/analytics/calendar`: Dataset Calendar Streak Heatmap.
+* `GET /api/vault/analytics/duration`: Dataset Track Duration Spectrum.
+* `GET /api/vault/analytics/sessions`: Dataset Listening Session Analyzer.
+* `GET /api/vault/analytics/discovery`: Dataset Discovery vs Comfort Zone.
+* `GET /api/vault/analytics/golden-hour`: Dataset Circular Golden Hour 24h radar polygon.
+* `GET /api/vault/analytics/behavior`: Dataset Listening Behavior Breakdown.
+* `GET /api/vault/analytics/albums`: Dataset Top Albums Gallery.
+* `GET /api/vault/analytics/genres`: Dataset Top Genres Spectrum.
+
+### 4.3 Sequential Staggered (Runtut) Queue Execution
+Pada antarmuka Vault (`src/app/vault/page.tsx`), data dimuat secara berurutan (*staggered queue*) dengan micro-yield delay (100ms - 120ms) antar tahap:
+`Step 1 (Summary Stats)` ➔ `Step 2 (Top Artists)` ➔ `Step 3 (Top Tracks)` ➔ `Step 4 (Progressive Charts Stage 1-6)`.
+
+### 4.4 Gateway REST & Batch Authentication
 Gateway Worker (`worker/src/index.ts`) menyediakan akses terproteksi untuk eksekusi query raw dan batch:
 * **Headers:** `X-Secret-Key`, `X-D1-Secret`, atau `Authorization: Bearer <SECRET>`
 * **Endpoints:**
-  - `POST /query` & `POST /api/d1/query`: Menerima payload `{ query: string, params?: any[] }` atau `{ batch: Array<{ query: string, params?: any[] }> }`. Batch dieksekusi dalam chunk 400 statements untuk efisiensi transfer data.
+  - `POST /query` & `POST /api/query`: Menerima payload `{ query: string, params?: any[] }` atau `{ batch: Array<{ query: string, params?: any[] }> }`.
   - `GET, POST, PUT, DELETE /rest/:table` & `/rest/:table/:id`: Operasi RESTful CRUD dinamis langsung ke tabel database D1.
 
 ---

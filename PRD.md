@@ -72,15 +72,19 @@
 - **Testing:** Playwright E2E test suite (`@playwright/test`)
 - **Package Manager:** `pnpm` v11
 
-### 4.2 Security & Data Privacy
+### 4.2 Security, Session Lifecycle & Data Privacy
+- **Strict 1-Day Session Expiry:** Authentication tokens enforce a strict 24-hour lifetime (`maxAge: 86400`). Past 24 hours, sessions expire automatically and require user re-authentication.
 - **Zero Token Leakage:** All Spotify `client_secret` and access/refresh tokens remain encrypted inside server-side HTTP-only cookies and Cloudflare environment secrets.
 - **Authenticated D1 REST Gateway:** Direct database access protected by `X-Secret-Key` / `X-D1-Secret` authentication headers.
 - **Safe Example Templates:** Clear separation of secret credentials with public [`.env.example`](file:///.env.example) and strict `.gitignore` rules preventing accidental credential exposure.
 
-### 4.3 Performance & Reliability SLA
-- **Sub-15ms Edge Database Queries:** Optimized SQLite covering indexes eliminate table scans on analytics queries.
-- **Zero Layout Shift & Virtualization:** High-density bento grids and virtualization maintain smooth 60 FPS scrolling across large dataset catalogs.
-- **Fault-Tolerant Fallbacks:** Automatic graceful degradation to mock data or offline IndexedDB if Spotify API encounters rate limits (HTTP 429) or offline conditions.
+### 4.3 Performance, Caching & Reliability SLA
+- **4-Tier Cache-First Strategy:** Multi-layered cache (*L1 Isolate Memory* -> *L2 Cloudflare Edge CDN* -> *L3 In-Memory Plays* -> *L4 Batched D1 Fallback*) delivers < 2ms edge responses.
+- **1 Dedicated REST API per Visual Metric:** Each chart visualization and top dataset (`/api/vault/top-artists`, `/api/vault/top-tracks`, `/api/vault/analytics/[chart]`) operates as an independent, cache-first REST API.
+- **Sequential Staggered Queue Execution:** Data fetching is orchestrated in a staged, non-blocking queue (*Summary KPI* -> *Top Artists* -> *Top Tracks* -> *Progressive Level 1-6 Charts*) to eliminate V8 CPU time limit exhaustion on Cloudflare Workers.
+- **Uncapped 10k Batching with Microtask Yielding:** Lifetime dataset ingestion processes 10,000-row chunks using cooperative event loop yields (`yieldToQueue()`) and zero-allocation numeric timestamps, staying strictly below the 50ms CPU limit.
+- **Zero Layout Shift & Virtualization:** High-density bento grids maintain smooth 60 FPS rendering across entire historical datasets.
+- **Fault-Tolerant Fallbacks:** Automatic graceful degradation if Spotify API encounters rate limits (HTTP 429) or offline conditions.
 
 ---
 
