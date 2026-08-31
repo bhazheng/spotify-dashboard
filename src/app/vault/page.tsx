@@ -12,11 +12,12 @@ import { getVaultInitialData } from "@/lib/vault-db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Clock, CalendarDays, Disc3, User, Loader2, Calendar, Trash2 } from "lucide-react";
+import { Trophy, Clock, CalendarDays, Disc3, User, Loader2, Calendar, Trash2, LogIn, ShieldCheck, Database } from "lucide-react";
 import { format, parseISO, isValid } from "date-fns";
 import { motion, AnimatePresence } from "motion/react";
-import { useSession } from "next-auth/react";
+import { useSession, signIn } from "next-auth/react";
 import { useVaultMetric } from "@/lib/use-vault-analytics";
+import { useCurrentUser } from "@/lib/api-hooks";
 import { ArtistRowItem } from "@/components/artist-row-item";
 import { TrackRowItem } from "@/components/track-row-item";
 
@@ -30,8 +31,11 @@ const ProgressiveVaultAnalytics = dynamic(() => import("@/components/vault-stats
 const VAULT_STORAGE_KEY = "spotify_vault_cached_session";
 
 export default function VaultPage() {
-  const { data: session } = useSession();
-  const userId = (session?.user as any)?.id || session?.user?.email || "default-user";
+  const { data: session, status } = useSession();
+  const isLoggedIn = !!session?.user;
+  const isLoadingSession = status === "loading";
+  const { data: currentUserProfile } = useCurrentUser();
+  const userId = (session?.user as any)?.id || session?.user?.email || null;
 
   // Helper to compute available years from date strings
   const computeYears = (firstDate: string, lastDate: string): number[] => {
@@ -46,7 +50,7 @@ export default function VaultPage() {
 
   // Layer 1: Instant Synchronous Cache Hydration from Local Storage (< 0.1ms)
   const [stats, setStats] = useState<VaultStats | null>(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && userId) {
       try {
         const raw =
           localStorage.getItem(`${VAULT_STORAGE_KEY}_${userId}`) ||
@@ -73,7 +77,7 @@ export default function VaultPage() {
 
   // Re-read local cache when userId changes
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && userId) {
       try {
         const raw =
           localStorage.getItem(`${VAULT_STORAGE_KEY}_${userId}`) ||
@@ -109,10 +113,10 @@ export default function VaultPage() {
   // Save session to localStorage whenever stats changes
   const saveSession = (newStats: VaultStats | null) => {
     if (typeof window !== "undefined") {
-      if (newStats && newStats.totalPlays > 0) {
+      if (newStats && newStats.totalPlays > 0 && userId) {
         localStorage.setItem(`${VAULT_STORAGE_KEY}_${userId}`, JSON.stringify(newStats));
       } else {
-        localStorage.removeItem(`${VAULT_STORAGE_KEY}_${userId}`);
+        if (userId) localStorage.removeItem(`${VAULT_STORAGE_KEY}_${userId}`);
         localStorage.removeItem(VAULT_STORAGE_KEY);
       }
     }
@@ -132,6 +136,11 @@ export default function VaultPage() {
 
   // Layer 2: Background D1 Sync & Revalidation on F5 Mount
   useEffect(() => {
+    if (!isLoggedIn || !userId) {
+      setLoading(false);
+      return;
+    }
+
     let isMounted = true;
     const checkExistingData = async () => {
       try {
@@ -170,7 +179,7 @@ export default function VaultPage() {
 
     checkExistingData();
     return () => { isMounted = false; };
-  }, [userId]);
+  }, [userId, isLoggedIn]);
 
   // When dateRange or sortBy changes, re-query server D1
   useEffect(() => {
@@ -261,10 +270,10 @@ export default function VaultPage() {
       <div className="ambient-glow-orb ambient-glow-green w-[400px] h-[400px] bottom-24 left-1/4 opacity-15" />
 
       {/* Top Navigation */}
-      <Navbar />
+      <Navbar user={currentUserProfile} />
 
       {/* Background Engines */}
-      {stats?.isDataInDatabase && (
+      {isLoggedIn && stats?.isDataInDatabase && (
         <>
           <VaultBackgroundMLTrainer isDataInDatabase={stats.isDataInDatabase} />
           <VaultEnrichmentEngine />
@@ -272,7 +281,7 @@ export default function VaultPage() {
       )}
 
       {/* Modal Deep Dives */}
-      {selectedArtistForChart && (
+      {isLoggedIn && selectedArtistForChart && (
         <ArtistDeepDive
           artistName={selectedArtistForChart}
           isDataInDatabase={true}
@@ -281,7 +290,7 @@ export default function VaultPage() {
         />
       )}
 
-      {selectedTrackForChart && (
+      {isLoggedIn && selectedTrackForChart && (
         <TrackDeepDive
           selectedTrack={selectedTrackForChart}
           isDataInDatabase={true}
@@ -290,7 +299,7 @@ export default function VaultPage() {
         />
       )}
 
-      {selectedAlbumForChart && (
+      {isLoggedIn && selectedAlbumForChart && (
         <AlbumDeepDive
           selectedAlbum={selectedAlbumForChart}
           isDataInDatabase={true}
@@ -300,8 +309,81 @@ export default function VaultPage() {
       )}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 relative z-10 pb-32">
-        {/* Header Title Section */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+        {isLoadingSession ? (
+          <div className="h-64 flex flex-col items-center justify-center gap-3">
+            <Loader2 className="h-8 w-8 text-primary animate-spin" />
+            <span className="text-xs font-mono text-muted-foreground">Checking authentication session...</span>
+          </div>
+        ) : !isLoggedIn ? (
+          /* State: Login Required Gate for Vault Access */
+          <motion.div
+            key="vault-login-gate"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            className="py-12 sm:py-20 max-w-xl mx-auto space-y-6"
+          >
+            <Card className="liquid-glass-card border border-white/15 rounded-3xl shadow-2xl overflow-hidden backdrop-blur-3xl">
+              <CardContent className="pt-10 pb-10 px-6 sm:px-12 text-center space-y-6">
+                <div className="h-16 w-16 mx-auto rounded-2xl bg-primary/20 flex items-center justify-center border border-primary/40 text-primary shadow-[0_0_24px_rgba(184,187,38,0.3)]">
+                  <Database className="h-8 w-8 animate-pulse" />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-center gap-2">
+                    <span className="font-mono text-xs text-primary font-bold uppercase tracking-wider">
+                      Lifetime Audio Vault
+                    </span>
+                    <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary font-mono text-[9px] font-bold uppercase">
+                      Auth Required
+                    </Badge>
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-foreground">
+                    spotify://vault
+                  </h1>
+                  <p className="text-xs sm:text-sm font-mono text-muted-foreground max-w-md mx-auto leading-relaxed">
+                    Please log in with your Spotify account to upload, analyze, and sync your lifetime historical data with the Cloudflare D1 Vault.
+                  </p>
+                </div>
+
+                {/* Scope Badges */}
+                <div className="flex flex-wrap justify-center gap-2 pt-1">
+                  <Badge className="font-mono text-[9px] font-bold bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary px-2 py-0.5">
+                    Cloudflare D1 SQL
+                  </Badge>
+                  <Badge className="font-mono text-[9px] font-bold bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary px-2 py-0.5">
+                    IndexedDB Cache
+                  </Badge>
+                  <Badge className="font-mono text-[9px] font-bold bg-primary text-primary-foreground shadow-sm shadow-primary/25 border border-primary px-2 py-0.5">
+                    ML Intelligence
+                  </Badge>
+                </div>
+
+                {/* Login Action */}
+                <div className="pt-4 flex items-center justify-center">
+                  <Button
+                    size="lg"
+                    disabled={isLoadingSession}
+                    onClick={() => signIn("spotify")}
+                    className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs font-bold px-8 py-5 rounded-xl shadow-lg transition-transform active:scale-95 h-12"
+                  >
+                    <LogIn className="h-4 w-4 mr-2" />
+                    {isLoadingSession ? "Checking session..." : "Connect Spotify to Access Vault"}
+                  </Button>
+                </div>
+
+                <div className="flex items-center justify-center gap-2 text-[10px] font-mono text-muted-foreground pt-2">
+                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                  <span>Strict multi-user data isolation per Spotify ID</span>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ) : (
+          <>
+            {/* Header Title Section */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs text-primary font-bold uppercase tracking-wider">
@@ -728,6 +810,8 @@ export default function VaultPage() {
               </motion.div>
             )}
           </AnimatePresence>
+        )}
+          </>
         )}
       </main>
 

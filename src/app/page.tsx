@@ -206,21 +206,6 @@ export default function DashboardPage() {
                     <ShieldCheck className="h-3.5 w-3.5 text-primary" />
                     <span>OAuth 2.0 PKCE • Strict read-only tokens</span>
                   </div>
-
-                  {/* Vault Alternative Notice */}
-                  <div className="pt-2 border-t border-white/10 text-center">
-                    <p className="text-[10px] font-mono text-muted-foreground mb-3">
-                      Have a "my_spotify_data.zip" file?
-                    </p>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => window.location.href = '/vault'}
-                      className="bg-transparent border-primary/30 text-primary hover:bg-primary/10 font-mono text-xs font-bold rounded-lg h-9 px-6"
-                    >
-                      Open Local Data Vault
-                    </Button>
-                  </div>
                 </CardContent>
               </Card>
             </motion.div>

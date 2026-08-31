@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
 import { VaultAnalyticsResult } from "@/server/services/analytics-service";
 
-// Module-level in-memory cache for instant zero-latency UI rendering (< 1ms)
-let fullAnalyticsCache: { key: string; data: VaultAnalyticsResult } | null = null;
-let inFlightAnalyticsPromise: { key: string; promise: Promise<VaultAnalyticsResult> } | null = null;
+// Module-level per-chart in-memory cache for instant zero-latency UI rendering (< 1ms)
+const chartAnalyticsCache = new Map<string, { cachedAt: number; data: any }>();
+const inFlightChartPromises = new Map<string, Promise<any>>();
 
 export type AnalyticsMetricType =
   | "all"
@@ -20,8 +20,34 @@ export type AnalyticsMetricType =
   | "albums"
   | "genres";
 
+function getEndpointForMetric(metric: AnalyticsMetricType): string {
+  switch (metric) {
+    case "velocity":
+      return "/api/vault/analytics/velocity";
+    case "calendar":
+      return "/api/vault/analytics/calendar";
+    case "duration":
+      return "/api/vault/analytics/duration";
+    case "sessions":
+      return "/api/vault/analytics/sessions";
+    case "discovery":
+      return "/api/vault/analytics/discovery";
+    case "golden-hour":
+      return "/api/vault/analytics/golden-hour";
+    case "behavior":
+      return "/api/vault/analytics/behavior";
+    case "albums":
+      return "/api/vault/analytics/albums";
+    case "genres":
+      return "/api/vault/analytics/genres";
+    case "all":
+    default:
+      return "/api/vault/analytics";
+  }
+}
+
 /**
- * Pure Server-First Hook that requests Analytics securely from D1 using a GET request.
+ * Dedicated REST API Hook: Every analytics chart queries its own dedicated REST API endpoint.
  */
 export function useVaultMetric<T>(
   metric: AnalyticsMetricType = "all",
@@ -32,67 +58,72 @@ export function useVaultMetric<T>(
     timeZone: typeof window !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC",
   };
 
-  const cacheKey = dateRange ? `${dateRange.start}-${dateRange.end}_tz${timezone.offsetMinutes}` : `all_tz${timezone.offsetMinutes}`;
+  const rangeKey = dateRange ? `${dateRange.start}-${dateRange.end}` : "all";
+  const cacheKey = `${metric}_${rangeKey}_tz${timezone.offsetMinutes}`;
 
   const [data, setData] = useState<T | null>(() => {
-    if (fullAnalyticsCache && fullAnalyticsCache.key === cacheKey) {
-      return extractMetric<T>(fullAnalyticsCache.data, metric);
-    }
-    return null;
+    const cached = chartAnalyticsCache.get(cacheKey);
+    return cached ? (cached.data as T) : null;
   });
-  const [loading, setLoading] = useState<boolean>(!fullAnalyticsCache || fullAnalyticsCache.key !== cacheKey);
+
+  const [loading, setLoading] = useState<boolean>(() => {
+    return !chartAnalyticsCache.has(cacheKey);
+  });
 
   useEffect(() => {
     let isMounted = true;
 
-    // 1. Instant Memory Cache hit (0ms)
-    if (fullAnalyticsCache && fullAnalyticsCache.key === cacheKey) {
-      setData(extractMetric<T>(fullAnalyticsCache.data, metric));
+    // 1. Instant In-Memory Cache hit (0ms)
+    const cached = chartAnalyticsCache.get(cacheKey);
+    if (cached) {
+      setData(cached.data as T);
       setLoading(false);
       return;
     }
 
-    const fetchAllAnalytics = async () => {
+    const fetchChartMetric = async () => {
       setLoading(true);
       try {
-        // 2. Single-Flight De-Duplication: All 8 visual components share EXACTLY 1 in-flight Promise
-        if (!inFlightAnalyticsPromise || inFlightAnalyticsPromise.key !== cacheKey) {
-          const promise = (async () => {
-            const start = dateRange ? dateRange.start : 0;
-            const end = dateRange ? dateRange.end : Date.now();
+        // 2. Dedicated Single-Flight REST API fetch per chart
+        if (!inFlightChartPromises.has(cacheKey)) {
+          const endpoint = getEndpointForMetric(metric);
+          const start = dateRange ? dateRange.start : 0;
+          const end = dateRange ? dateRange.end : Date.now();
 
+          const promise = (async () => {
             const res = await fetch(
-              `/api/vault/analytics?start=${start}&end=${end}&tzOffset=${timezone.offsetMinutes}`
+              `${endpoint}?start=${start}&end=${end}&tzOffset=${timezone.offsetMinutes}`
             );
 
             if (!res.ok) {
               const errJson = await res.json().catch(() => ({}));
-              throw new Error(errJson.message || `Server analytics error: ${res.status}`);
+              throw new Error(errJson.message || `Server chart error: ${res.status}`);
             }
 
-            const result: VaultAnalyticsResult = await res.json();
-            fullAnalyticsCache = { key: cacheKey, data: result };
+            const result = await res.json();
+            chartAnalyticsCache.set(cacheKey, { cachedAt: Date.now(), data: result });
             return result;
           })();
 
-          inFlightAnalyticsPromise = { key: cacheKey, promise };
+          inFlightChartPromises.set(cacheKey, promise);
         }
 
-        const fullResult = await inFlightAnalyticsPromise.promise;
+        const chartResult = await inFlightChartPromises.get(cacheKey);
 
         if (isMounted) {
-          setData(extractMetric<T>(fullResult, metric));
+          setData(chartResult as T);
         }
       } catch (err) {
-        console.error(`[useVaultMetric:${metric}] Error:`, err);
+        console.error(`[useVaultMetric:${metric}] Error fetching chart API:`, err);
       } finally {
+        inFlightChartPromises.delete(cacheKey);
         if (isMounted) {
           setLoading(false);
         }
       }
     };
 
-    fetchAllAnalytics();
+    fetchChartMetric();
 
     return () => {
       isMounted = false;
@@ -100,19 +131,4 @@ export function useVaultMetric<T>(
   }, [cacheKey, metric]);
 
   return { data, loading };
-}
-
-function extractMetric<T>(fullData: VaultAnalyticsResult | null | undefined, metric: AnalyticsMetricType): T {
-  if (!fullData) return null as any;
-  if (metric === "all") return fullData as any;
-  if (metric === "velocity") return (fullData.velocity || null) as any;
-  if (metric === "calendar") return (fullData.calendar || null) as any;
-  if (metric === "duration") return (fullData.durationSpectrum || null) as any;
-  if (metric === "sessions") return (fullData.sessions || null) as any;
-  if (metric === "discovery") return (fullData.discovery || null) as any;
-  if (metric === "golden-hour") return (fullData.goldenHour || null) as any;
-  if (metric === "behavior") return (fullData.behavior || null) as any;
-  if (metric === "albums") return (fullData.topAlbums || null) as any;
-  if (metric === "genres") return (fullData.topGenres || null) as any;
-  return null as any;
 }

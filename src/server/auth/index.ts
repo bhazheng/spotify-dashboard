@@ -79,11 +79,15 @@ async function refreshAccessToken(token: any) {
   }
 }
 
+// Strictly enforce 1-day (24 hours / 86400 seconds) session expiration
+const SESSION_MAX_AGE_SEC = 24 * 60 * 60;
+const SESSION_MAX_AGE_MS = SESSION_MAX_AGE_SEC * 1000;
+
 export const authConfig = {
   secret,
   trustHost: true,
   basePath: "/api/auth",
-  redirectProxyUrl: process.env.NODE_ENV === "production" 
+  redirectProxyUrl: process.env.NODE_ENV === "production"
     ? "https://spotify-dashboard.bhazheng.workers.dev/api/auth"
     : "http://127.0.0.1:3000/api/auth",
   providers: [
@@ -114,25 +118,48 @@ export const authConfig = {
       return baseUrl;
     },
     async jwt({ token, account, user }: any) {
+      const now = Date.now();
+
+      // Initial Sign In: Record exact creation timestamp & 1-day hard expiration
       if (account && user) {
         return {
           ...token,
+          createdAt: now,
+          sessionExpiresAt: now + SESSION_MAX_AGE_MS,
           accessToken: account.access_token,
           accessTokenExpires: account.expires_at
             ? account.expires_at * 1000
-            : Date.now() + 3600 * 1000,
+            : now + 3600 * 1000,
           refreshToken: account.refresh_token,
           user,
         };
       }
 
-      if (token.accessTokenExpires && Date.now() < (token.accessTokenExpires as number)) {
+      // Hard 1-Day Session Expiration Check (Past 24 hours = Expired)
+      if (token.sessionExpiresAt && now > (token.sessionExpiresAt as number)) {
+        console.warn("[NextAuth] 1-day session expired. Invalidation triggered.");
+        return {
+          ...token,
+          error: "SessionExpiredError",
+          accessToken: undefined,
+        };
+      }
+
+      // If Spotify access token is still fresh, return active token
+      if (token.accessTokenExpires && now < (token.accessTokenExpires as number)) {
         return token;
       }
 
+      // Refresh Spotify Access Token within the 1-day window
       return refreshAccessToken(token);
     },
     async session({ session, token }: any) {
+      if (token.error === "SessionExpiredError") {
+        session.error = "SessionExpiredError";
+        session.accessToken = undefined;
+        return session;
+      }
+
       session.accessToken = token.accessToken as string;
       session.error = token.error as string | undefined;
       if (token.user) {
@@ -143,6 +170,13 @@ export const authConfig = {
       }
       return session;
     },
+  },
+  session: {
+    strategy: "jwt" as const,
+    maxAge: SESSION_MAX_AGE_SEC, // 1 day = 86400 seconds
+  },
+  jwt: {
+    maxAge: SESSION_MAX_AGE_SEC, // 1 day = 86400 seconds
   },
   pages: {
     signIn: "/",
