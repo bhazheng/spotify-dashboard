@@ -144,8 +144,11 @@ export default function VaultPage() {
     let isMounted = true;
     const checkExistingData = async () => {
       try {
-        // 1. Check Server D1 Database
-        const res = await fetch(`/api/vault/stats?userId=${encodeURIComponent(userId)}&start=0&end=${Date.now()}&sortBy=ms`);
+        const start = 0;
+        const end = Date.now();
+
+        // 1. Step 1: Summary KPI Stats (instant overview)
+        const res = await fetch(`/api/vault/stats?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}`);
         if (res.ok) {
           const data = await res.json();
           if (data && data.totalPlays > 0 && isMounted) {
@@ -159,6 +162,30 @@ export default function VaultPage() {
             setStats(fullStats);
             saveSession(fullStats);
             setLoading(false);
+
+            // 2. Step 2: Dedicated Top Artists REST API (Staggered Queue 100ms)
+            await new Promise(r => setTimeout(r, 100));
+            if (!isMounted) return;
+
+            const artistsRes = await fetch(`/api/vault/top-artists?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}&limit=50`);
+            if (artistsRes.ok && isMounted) {
+              const topArtists = await artistsRes.json();
+              if (Array.isArray(topArtists)) {
+                setStats(prev => prev ? { ...prev, topArtists } : prev);
+              }
+            }
+
+            // 3. Step 3: Dedicated Top Tracks REST API (Staggered Queue 120ms)
+            await new Promise(r => setTimeout(r, 120));
+            if (!isMounted) return;
+
+            const tracksRes = await fetch(`/api/vault/top-tracks?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}&limit=50`);
+            if (tracksRes.ok && isMounted) {
+              const topTracks = await tracksRes.json();
+              if (Array.isArray(topTracks)) {
+                setStats(prev => prev ? { ...prev, topTracks } : prev);
+              }
+            }
             return;
           }
         }
@@ -201,6 +228,30 @@ export default function VaultPage() {
               ...data,
               isDataInDatabase: true,
             }));
+          }
+        }
+
+        // Staggered fetch for Top Artists (100ms)
+        await new Promise(r => setTimeout(r, 100));
+        if (!isMounted) return;
+
+        const artistsRes = await fetch(`/api/vault/top-artists?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}&limit=50`);
+        if (artistsRes.ok && isMounted) {
+          const topArtists = await artistsRes.json();
+          if (Array.isArray(topArtists)) {
+            setStats(prev => prev ? { ...prev, topArtists } : prev);
+          }
+        }
+
+        // Staggered fetch for Top Tracks (120ms)
+        await new Promise(r => setTimeout(r, 120));
+        if (!isMounted) return;
+
+        const tracksRes = await fetch(`/api/vault/top-tracks?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}&limit=50`);
+        if (tracksRes.ok && isMounted) {
+          const topTracks = await tracksRes.json();
+          if (Array.isArray(topTracks)) {
+            setStats(prev => prev ? { ...prev, topTracks } : prev);
           }
         }
       } catch (err) {

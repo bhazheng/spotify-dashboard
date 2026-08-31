@@ -172,6 +172,8 @@ export default {
       // 2.5. Cache-First Tier: Cloudflare Edge Cache for Vault GET APIs
       const isGetVaultApi = request.method === "GET" && (
         url.pathname === "/api/vault/stats" ||
+        url.pathname === "/api/vault/top-artists" ||
+        url.pathname === "/api/vault/top-tracks" ||
         url.pathname === "/api/vault/plays" ||
         url.pathname === "/api/vault/track" ||
         url.pathname === "/api/vault/album" ||
@@ -270,6 +272,60 @@ export default {
           },
           1800
         );
+      }
+
+      // 3.1. D1: Dedicated Top Artists API (GET /api/vault/top-artists)
+      if (url.pathname === "/api/vault/top-artists" && request.method === "GET") {
+        const start = parseInt(url.searchParams.get("start") || "0", 10);
+        const end = parseInt(url.searchParams.get("end") || String(Date.now()), 10);
+        const sortBy = url.searchParams.get("sortBy") || "ms";
+        const limit = Math.min(100, parseInt(url.searchParams.get("limit") || "50", 10));
+        const orderCol = sortBy === "plays" ? "plays" : "ms";
+
+        const topArtistsRes = await env.DB.prepare(`
+          SELECT
+            t.artist as name,
+            COUNT(p.track_uri) as plays,
+            SUM(p.ms_played) as ms,
+            a.image_url as imageUrl
+          FROM plays p
+          JOIN tracks t ON p.track_uri = t.id
+          LEFT JOIN artists a ON t.artist = a.name
+          WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
+          GROUP BY t.artist
+          ORDER BY ${orderCol} DESC
+          LIMIT ?
+        `).bind(userId, start, end, limit).all();
+
+        return jsonResponseWithCache(topArtistsRes.results || [], 1800);
+      }
+
+      // 3.2. D1: Dedicated Top Tracks API (GET /api/vault/top-tracks)
+      if (url.pathname === "/api/vault/top-tracks" && request.method === "GET") {
+        const start = parseInt(url.searchParams.get("start") || "0", 10);
+        const end = parseInt(url.searchParams.get("end") || String(Date.now()), 10);
+        const sortBy = url.searchParams.get("sortBy") || "ms";
+        const limit = Math.min(100, parseInt(url.searchParams.get("limit") || "50", 10));
+        const orderCol = sortBy === "plays" ? "plays" : "ms";
+
+        const topTracksRes = await env.DB.prepare(`
+          SELECT
+            t.name as name,
+            t.artist as artist,
+            t.id as uri,
+            t.album_image_url as albumImageUrl,
+            t.audio_preview_url as audioPreviewUrl,
+            COUNT(p.track_uri) as plays,
+            SUM(p.ms_played) as ms
+          FROM plays p
+          JOIN tracks t ON p.track_uri = t.id
+          WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
+          GROUP BY t.id
+          ORDER BY ${orderCol} DESC
+          LIMIT ?
+        `).bind(userId, start, end, limit).all();
+
+        return jsonResponseWithCache(topTracksRes.results || [], 1800);
       }
 
       // 3.5. D1: Raw Play History (GET /api/vault/plays)
