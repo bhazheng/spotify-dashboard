@@ -56,13 +56,11 @@ export class MarkovService {
     const rangeEnd = dateRange ? dateRange.end : Infinity;
 
     const filtered = allPlays.filter((p) => {
-      const t = new Date(p.ts).getTime();
+      const t = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
       return !hasRange || (t >= rangeStart && t <= rangeEnd);
     });
 
-    const sortedPlays = [...filtered].sort(
-      (a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime()
-    );
+    const sortedPlays = filtered;
 
     const transitions = new Map<string, Map<string, number>>();
     const trackCounts = new Map<string, number>();
@@ -78,8 +76,8 @@ export class MarkovService {
 
       if (current.ms_played < 20000 || next.ms_played < 20000) continue;
 
-      const currentTime = new Date(current.ts).getTime();
-      const nextTime = new Date(next.ts).getTime();
+      const currentTime = typeof current.ts === "number" ? current.ts : (Number(current.ts) || new Date(current.ts).getTime());
+      const nextTime = typeof next.ts === "number" ? next.ts : (Number(next.ts) || new Date(next.ts).getTime());
 
       if (nextTime - (currentTime + current.ms_played) > SESSION_GAP_MS) continue;
 

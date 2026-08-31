@@ -45,7 +45,7 @@ export class SkipClassifierService {
     const rangeEnd = dateRange ? dateRange.end : Infinity;
 
     const plays = allPlays.filter((p) => {
-      const t = new Date(p.ts).getTime();
+      const t = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
       return !hasRange || (t >= rangeStart && t <= rangeEnd);
     });
 
@@ -54,6 +54,7 @@ export class SkipClassifierService {
 
     let totalSkips = 0;
     let totalPlays = plays.length;
+    const dScratch = new Date();
 
     for (let i = 0; i < plays.length; i++) {
       const p = plays[i];
@@ -74,7 +75,9 @@ export class SkipClassifierService {
       if (isSkip) aStat.skips++;
       else if (reason === "trackdone" || p.ms_played >= 30000) aStat.completions++;
 
-      const hour = Number(p.ts.slice(11, 13)) || 0;
+      const t = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
+      dScratch.setTime(t);
+      const hour = dScratch.getHours();
       let slot = "Morning (05:00 - 12:00)";
       if (hour >= 12 && hour < 17) slot = "Afternoon (12:00 - 17:00)";
       else if (hour >= 17 && hour < 22) slot = "Evening (17:00 - 22:00)";

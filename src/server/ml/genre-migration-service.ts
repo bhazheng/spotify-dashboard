@@ -19,11 +19,12 @@ export class GenreMigrationService {
     if (dateRange) {
       const { start, end } = dateRange;
       plays = allPlays.filter((p) => {
-        const time = new Date(p.ts).getTime();
+        const time = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
         return time >= start && time <= end;
       });
     }
 
+    const dScratch = new Date();
     const yearMap = new Map<string, { artistCounts: Record<string, number>; totalPlays: number }>();
 
     for (let i = 0; i < plays.length; i++) {
@@ -32,7 +33,12 @@ export class GenreMigrationService {
       const artist = p.master_metadata_album_artist_name;
       if (!artist) continue;
 
-      const year = p.ts.slice(0, 4);
+      let year = typeof p.ts === "string" && p.ts.length >= 4 ? p.ts.slice(0, 4) : "";
+      if (!year) {
+        const time = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
+        dScratch.setTime(time);
+        year = String(dScratch.getUTCFullYear());
+      }
       let entry = yearMap.get(year);
       if (!entry) {
         entry = { artistCounts: {}, totalPlays: 0 };

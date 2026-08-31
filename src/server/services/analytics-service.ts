@@ -174,7 +174,7 @@ export class AnalyticsService {
 
     for (let i = 0; i < allPlays.length; i++) {
       const p = allPlays[i];
-      const time = new Date(p.ts).getTime();
+      const time = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
       const artist = p.master_metadata_album_artist_name || "";
       const trackName = p.master_metadata_track_name || "";
       const albumName = p.master_metadata_album_album_name || artist || "Unknown Album";

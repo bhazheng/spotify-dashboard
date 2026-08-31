@@ -36,7 +36,7 @@ export class PersonalityProfilerService {
     if (dateRange) {
       const { start, end } = dateRange;
       plays = allPlays.filter((p) => {
-        const time = new Date(p.ts).getTime();
+        const time = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
         return time >= start && time <= end;
       });
     }
@@ -56,6 +56,8 @@ export class PersonalityProfilerService {
     let nocturnalPlays = 0;
     let totalMs = 0;
 
+    const dScratch = new Date();
+
     for (let i = 0; i < plays.length; i++) {
       const p = plays[i];
       if (p.ms_played < 10000) continue;
@@ -69,9 +71,10 @@ export class PersonalityProfilerService {
       const track = p.master_metadata_track_name || "";
       if (track) trackCounts.set(track, (trackCounts.get(track) || 0) + 1);
 
-      const d = new Date(p.ts);
-      const hr = d.getHours();
-      const day = d.getDay();
+      const time = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
+      dScratch.setTime(time);
+      const hr = dScratch.getHours();
+      const day = dScratch.getDay();
       hourCounts[hr]++;
       dayCounts[day]++;
 

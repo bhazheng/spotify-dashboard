@@ -28,10 +28,12 @@ export class ObsessionLifecycleService {
     if (dateRange) {
       const { start, end } = dateRange;
       plays = allPlays.filter((p) => {
-        const time = new Date(p.ts).getTime();
+        const time = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
         return time >= start && time <= end;
       });
     }
+
+    const dScratch = new Date();
 
     const trackHistory = new Map<
       string,
@@ -55,8 +57,12 @@ export class ObsessionLifecycleService {
       if (!track || !artist) continue;
 
       const key = `${track}:::${artist}`;
-      const time = new Date(p.ts).getTime();
-      const ym = p.ts.slice(0, 7);
+      const time = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
+      let ym = typeof p.ts === "string" && p.ts.length >= 7 ? p.ts.slice(0, 7) : "";
+      if (!ym) {
+        dScratch.setTime(time);
+        ym = `${dScratch.getUTCFullYear()}-${String(dScratch.getUTCMonth() + 1).padStart(2, "0")}`;
+      }
 
       let item = trackHistory.get(key);
       if (!item) {

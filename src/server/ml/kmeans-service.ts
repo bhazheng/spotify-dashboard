@@ -64,17 +64,18 @@ export class KMeansService {
     const vectors: FeatureVector[] = [];
     const hourlyCounts = new Array(24).fill(0);
     const dayCounts = new Array(7).fill(0);
+    const dScratch = new Date();
 
     for (let i = 0; i < allPlays.length; i++) {
       const play = allPlays[i];
-      const time = new Date(play.ts).getTime();
+      const time = typeof play.ts === "number" ? play.ts : (Number(play.ts) || new Date(play.ts).getTime());
 
       if (hasRange && (time < rangeStart || time > rangeEnd)) continue;
 
       if (play.ms_played >= 10000) {
-        const date = new Date(time);
-        const hour = date.getHours();
-        const dayOfWeek = date.getDay();
+        dScratch.setTime(time);
+        const hour = dScratch.getHours();
+        const dayOfWeek = dScratch.getDay();
         const isWeekend = dayOfWeek === 0 || dayOfWeek === 6 ? 1 : 0;
 
         const rawPlatform = (play.platform || "other").toLowerCase();
@@ -109,7 +110,9 @@ export class KMeansService {
       };
     }
 
-    const numericalData = vectors.map((v) => [
+    const activeVectors = vectors.length > 2000 ? vectors.slice(-2000) : vectors;
+
+    const numericalData = activeVectors.map((v) => [
       v.hour / 24,
       v.dayOfWeek / 7,
       Math.min(1, v.durationSec / 600),
@@ -172,7 +175,7 @@ export class KMeansService {
     const clusters: ContextCluster[] = [];
 
     for (let c = 0; c < k; c++) {
-      const clusterVectors = vectors.filter((_, idx) => assignments[idx] === c);
+      const clusterVectors = activeVectors.filter((_, idx) => assignments[idx] === c);
       if (clusterVectors.length === 0) continue;
 
       const artistCounts: Record<string, { count: number; imageUrl?: string }> = {};

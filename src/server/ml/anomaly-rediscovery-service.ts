@@ -27,12 +27,14 @@ export class AnomalyRediscoveryService {
     if (dateRange) {
       const { start, end } = dateRange;
       plays = allPlays.filter((p) => {
-        const time = new Date(p.ts).getTime();
+        const time = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
         return time >= start && time <= end;
       });
     }
 
     if (plays.length === 0) return [];
+
+    const dScratch = new Date();
 
     // Track metadata & chronological monthly bucket mapping
     const trackStats = new Map<
@@ -58,7 +60,12 @@ export class AnomalyRediscoveryService {
       if (!track || !artist) continue;
 
       const key = `${track}:::${artist}`;
-      const ym = p.ts.slice(0, 7);
+      let ym = typeof p.ts === "string" && p.ts.length >= 7 ? p.ts.slice(0, 7) : "";
+      if (!ym) {
+        const t = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
+        dScratch.setTime(t);
+        ym = `${dScratch.getUTCFullYear()}-${String(dScratch.getUTCMonth() + 1).padStart(2, "0")}`;
+      }
 
       let stat = trackStats.get(key);
       if (!stat) {

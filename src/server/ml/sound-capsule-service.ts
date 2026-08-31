@@ -31,11 +31,15 @@ export class SoundCapsuleService {
     let plays = allPlays;
 
     if (targetPeriod) {
-      plays = allPlays.filter((p) => p.ts.startsWith(targetPeriod));
+      plays = allPlays.filter((p) => {
+        if (typeof p.ts === "string" && p.ts.startsWith(targetPeriod)) return true;
+        const time = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
+        return String(new Date(time).getUTCFullYear()) === targetPeriod;
+      });
     } else if (dateRange) {
       const { start, end } = dateRange;
       plays = allPlays.filter((p) => {
-        const time = new Date(p.ts).getTime();
+        const time = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
         return time >= start && time <= end;
       });
     }
