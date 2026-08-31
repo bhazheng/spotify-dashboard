@@ -24,8 +24,8 @@ export default {
     }
 
     try {
-      // 1. D1-Secret-REST: RAW SQL Query & Batch Endpoint (/query & /api/d1/query)
-      if ((url.pathname === "/query" || url.pathname === "/api/d1/query") && request.method === "POST") {
+      // 1. D1-Secret-REST: RAW SQL Query & Batch Endpoint (/query, /api/query & /api/d1/query)
+      if ((url.pathname === "/query" || url.pathname === "/api/query" || url.pathname === "/api/d1/query") && request.method === "POST") {
         const expectedSecret = env.D1_REST_SECRET || env.AUTH_SECRET;
         const providedSecret =
           request.headers.get("X-Secret-Key") ||

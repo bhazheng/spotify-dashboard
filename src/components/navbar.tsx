@@ -65,44 +65,56 @@ export function Navbar({ user }: NavbarProps) {
                 PRO
               </Badge>
             </div>
-            <p className="text-[10px] text-muted-foreground hidden md:block font-mono truncate">
+            <p className="text-[10px] text-muted-foreground hidden xl:block font-mono truncate">
               Liquid Acrylic Audio Telemetry & Listening Engine
             </p>
           </div>
         </div>
 
-        {/* Center: Desktop Navigation Quick Links (>= 1024px) */}
-        <nav className="hidden lg:flex items-center gap-1 p-1 bg-white/5 border border-white/10 rounded-xl">
+        {/* Center: Navigation Quick Links (Visible on Tablet & Desktop >= 640px) */}
+        <nav className="hidden sm:flex items-center gap-1 p-1 bg-white/5 border border-white/10 rounded-xl shrink-0">
           <Link
             href="/"
-            className={"px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 " + (isLiveActive ? "bg-primary text-primary-foreground font-bold border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
+            className={
+              "px-2.5 sm:px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 " +
+              (isLiveActive
+                ? "bg-primary text-primary-foreground font-bold border border-primary shadow-sm shadow-primary/20"
+                : "text-muted-foreground hover:text-foreground hover:bg-white/5")
+            }
           >
-            <Radio className="h-3.5 w-3.5" />
-            Live API Dashboard
+            <Radio className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden lg:inline">Live API Dashboard</span>
+            <span className="lg:hidden">Live API</span>
           </Link>
           <Link
             href="/vault"
-            className={"px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 " + (isVaultActive ? "bg-primary text-primary-foreground font-bold border border-primary" : "text-muted-foreground hover:text-foreground hover:bg-white/5")}
+            className={
+              "px-2.5 sm:px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 " +
+              (isVaultActive
+                ? "bg-primary text-primary-foreground font-bold border border-primary shadow-sm shadow-primary/20"
+                : "text-muted-foreground hover:text-foreground hover:bg-white/5")
+            }
           >
-            <Database className="h-3.5 w-3.5" />
-            Offline Data Vault
+            <Database className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden lg:inline">Offline Data Vault</span>
+            <span className="lg:hidden">Data Vault</span>
           </Link>
         </nav>
 
-        {/* Right: Desktop Controls (>= 640px) */}
+        {/* Right: Desktop & Tablet Controls (>= 640px) */}
         <div className="hidden sm:flex items-center gap-2.5 shrink-0">
           {isLoggedIn && currentUser ? (
-            <div className="flex items-center gap-2.5 pl-2.5 border-l border-[rgba(168,153,132,0.2)]">
+            <div className="flex items-center gap-2 sm:gap-2.5 pl-2 sm:pl-2.5 border-l border-[rgba(168,153,132,0.2)]">
               <div className="text-right flex flex-col items-end justify-center min-w-0">
                 <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                  <span className="text-xs sm:text-sm font-bold font-mono text-foreground truncate max-w-[130px] md:max-w-[180px]">
+                  <span className="text-xs sm:text-sm font-bold font-mono text-foreground truncate max-w-[100px] md:max-w-[150px] lg:max-w-[180px]">
                     {displayName}
                   </span>
                   <Badge className="bg-primary text-primary-foreground font-bold border border-primary font-mono text-[8px] px-1.5 py-0 shrink-0">
                     LIVE
                   </Badge>
                 </div>
-                <p className="text-[10px] text-muted-foreground font-mono truncate">
+                <p className="text-[10px] text-muted-foreground font-mono truncate hidden md:block">
                   {product} • {country}
                 </p>
               </div>

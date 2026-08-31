@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import * as tf from "@tensorflow/tfjs";
+import "@tensorflow/tfjs-backend-webgl";
+import "@tensorflow/tfjs-backend-cpu";
 import { getAllValidPlaysFromDB } from "@/lib/vault-db";
 
 /**
@@ -23,7 +25,18 @@ export function VaultBackgroundMLTrainer({ isDataInDatabase }: { isDataInDatabas
       setStatus("training");
       
       try {
-        await tf.ready();
+        try {
+          await tf.ready();
+        } catch {
+          try {
+            await tf.setBackend("cpu");
+            await tf.ready();
+          } catch (backendErr) {
+            console.warn("[Background ML] TensorFlow backend not available:", backendErr);
+            if (isMounted) setStatus("idle");
+            return;
+          }
+        }
         
         const historyData = await getAllValidPlaysFromDB();
         

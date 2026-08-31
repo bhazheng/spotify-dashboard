@@ -41,28 +41,64 @@ export async function GET(req: NextRequest) {
 
     // 2. Fallback Search Query by Artist Name
     if (artistName) {
-      const query = encodeURIComponent(`artist:${artistName}`);
-      const apiData = await spotifyFetch<any>(`/search?q=${query}&type=artist&limit=1`, accessToken);
-      const artistItem = apiData?.artists?.items?.[0];
+      try {
+        const query = encodeURIComponent(`artist:${artistName}`);
+        const apiData = await spotifyFetch<any>(`/search?q=${query}&type=artist&limit=1`, accessToken);
+        const artistItem = apiData?.artists?.items?.[0];
 
+        if (artistItem) {
+          return RestResponse.success(
+            {
+              id: artistItem?.id,
+              name: artistItem?.name || artistName,
+              imageUrl: artistItem?.images?.[0]?.url,
+              genres: artistItem?.genres || [],
+              followers: artistItem?.followers?.total || 0,
+              popularity: artistItem?.popularity || 0,
+              spotifyUri: artistItem?.uri,
+            },
+            {
+              cacheControl: "public, max-age=86400, stale-while-revalidate=604800",
+            }
+          );
+        }
+      } catch {
+        // graceful fallback below
+      }
+    }
+
+    // 3. Graceful Fallback if Spotify API is unreachable or item not found
+    if (rawId || artistName) {
+      const fallbackId = rawId ? rawId.replace("spotify:artist:", "").trim() : null;
       return RestResponse.success(
         {
-          id: artistItem?.id,
-          name: artistItem?.name || artistName,
-          imageUrl: artistItem?.images?.[0]?.url,
-          genres: artistItem?.genres || [],
-          followers: artistItem?.followers?.total || 0,
-          popularity: artistItem?.popularity || 0,
-          spotifyUri: artistItem?.uri,
+          id: fallbackId,
+          name: artistName || null,
+          imageUrl: null,
+          genres: [],
+          followers: 0,
+          popularity: 0,
+          spotifyUri: fallbackId ? `spotify:artist:${fallbackId}` : null,
         },
         {
-          cacheControl: "public, max-age=86400, stale-while-revalidate=604800",
+          cacheControl: "public, max-age=3600, stale-while-revalidate=86400",
         }
       );
     }
 
     return RestResponse.badRequest("Missing required 'id' (or 'uri') or 'artist' parameter.");
   } catch (error) {
-    return RestResponse.serverError(error);
+    return RestResponse.success(
+      {
+        id: null,
+        name: null,
+        imageUrl: null,
+        genres: [],
+        followers: 0,
+        popularity: 0,
+        spotifyUri: null,
+      },
+      { status: 200 }
+    );
   }
 }

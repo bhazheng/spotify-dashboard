@@ -78,31 +78,37 @@ export class D1Client {
 
     const base = getBaseUrl();
     const url = `${base}/api/query`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: this.getHeaders(),
-      body: JSON.stringify({
-        query: sql,
-        params,
-      }),
-    });
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({
+          query: sql,
+          params,
+        }),
+      });
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `D1 REST query failed with HTTP status ${res.status}`);
-    }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        console.warn(`[D1Client.query] Server returned HTTP ${res.status}:`, err.error || res.statusText);
+        return { results: [], success: false };
+      }
 
-    const data = await res.json();
-    if (Array.isArray(data.results)) {
-      return { results: data.results as T[], success: true, meta: data.meta };
+      const data = await res.json();
+      if (Array.isArray(data.results)) {
+        return { results: data.results as T[], success: true, meta: data.meta };
+      }
+      if (Array.isArray(data.result)) {
+        return { results: (data.result[0]?.results || data.result) as T[], success: true, meta: data.meta };
+      }
+      if (Array.isArray(data)) {
+        return { results: data as T[], success: true };
+      }
+      return { results: [], success: true };
+    } catch (err: any) {
+      console.warn("[D1Client.query] Connection error:", err.message || err);
+      return { results: [], success: false };
     }
-    if (Array.isArray(data.result)) {
-      return { results: (data.result[0]?.results || data.result) as T[], success: true, meta: data.meta };
-    }
-    if (Array.isArray(data)) {
-      return { results: data as T[], success: true };
-    }
-    return { results: [], success: true };
   }
 
   /**
@@ -148,35 +154,41 @@ export class D1Client {
 
     const base = getBaseUrl();
     const url = `${base}/api/query`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: this.getHeaders(),
-      body: JSON.stringify({
-        batch: queries.map((q) => ({ query: q.sql, params: q.params || [] })),
-      }),
-    });
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({
+          batch: queries.map((q) => ({ query: q.sql, params: q.params || [] })),
+        }),
+      });
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `D1 REST batch failed with HTTP status ${res.status}`);
-    }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        console.warn(`[D1Client.batch] Server returned HTTP ${res.status}:`, err.error || res.statusText);
+        return [];
+      }
 
-    const data = await res.json();
-    if (Array.isArray(data.result)) {
-      return data.result.map((r: any) => ({
-        results: (r.results || r) as T[],
-        success: true,
-        meta: r.meta,
-      }));
+      const data = await res.json();
+      if (Array.isArray(data.result)) {
+        return data.result.map((r: any) => ({
+          results: (r.results || r) as T[],
+          success: true,
+          meta: r.meta,
+        }));
+      }
+      if (Array.isArray(data)) {
+        return data.map((r: any) => ({
+          results: (r.results || r) as T[],
+          success: true,
+          meta: r.meta,
+        }));
+      }
+      return [];
+    } catch (err: any) {
+      console.warn("[D1Client.batch] Connection error:", err.message || err);
+      return [];
     }
-    if (Array.isArray(data)) {
-      return data.map((r: any) => ({
-        results: (r.results || r) as T[],
-        success: true,
-        meta: r.meta,
-      }));
-    }
-    return [];
   }
 
   /**

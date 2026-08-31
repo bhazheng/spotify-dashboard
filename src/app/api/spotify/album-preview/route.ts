@@ -44,28 +44,64 @@ export async function GET(req: NextRequest) {
 
     // 2. Fallback Search Query by Album Name + Artist
     if (albumName) {
-      const query = encodeURIComponent(artistName ? `album:${albumName} artist:${artistName}` : `album:${albumName}`);
-      const searchRes = await spotifyFetch<any>(`/search?q=${query}&type=album&limit=1`, accessToken);
-      const found = searchRes?.albums?.items?.[0];
+      try {
+        const query = encodeURIComponent(artistName ? `album:${albumName} artist:${artistName}` : `album:${albumName}`);
+        const searchRes = await spotifyFetch<any>(`/search?q=${query}&type=album&limit=1`, accessToken);
+        const found = searchRes?.albums?.items?.[0];
 
+        if (found) {
+          return RestResponse.success(
+            {
+              id: found?.id,
+              name: found?.name || albumName,
+              artist: found?.artists?.[0]?.name || artistName,
+              imageUrl: found?.images?.[0]?.url,
+              releaseDate: found?.release_date,
+              totalTracks: found?.total_tracks,
+              spotifyUri: found?.uri,
+            },
+            {
+              cacheControl: "public, max-age=86400, stale-while-revalidate=604800",
+            }
+          );
+        }
+      } catch {
+        // graceful fallback below
+      }
+    }
+
+    // 3. Graceful Fallback if Spotify API is unreachable or item not found
+    if (rawId || albumName) {
+      const fallbackId = rawId ? rawId.replace("spotify:album:", "").trim() : null;
       return RestResponse.success(
         {
-          id: found?.id,
-          name: found?.name || albumName,
-          artist: found?.artists?.[0]?.name || artistName,
-          imageUrl: found?.images?.[0]?.url,
-          releaseDate: found?.release_date,
-          totalTracks: found?.total_tracks,
-          spotifyUri: found?.uri,
+          id: fallbackId,
+          name: albumName || null,
+          artist: artistName || null,
+          imageUrl: null,
+          releaseDate: null,
+          totalTracks: 0,
+          spotifyUri: fallbackId ? `spotify:album:${fallbackId}` : null,
         },
         {
-          cacheControl: "public, max-age=86400, stale-while-revalidate=604800",
+          cacheControl: "public, max-age=3600, stale-while-revalidate=86400",
         }
       );
     }
 
     return RestResponse.badRequest("Missing required 'id' (or 'uri') or 'album' parameter.");
   } catch (error) {
-    return RestResponse.serverError(error);
+    return RestResponse.success(
+      {
+        id: null,
+        name: null,
+        artist: null,
+        imageUrl: null,
+        releaseDate: null,
+        totalTracks: 0,
+        spotifyUri: null,
+      },
+      { status: 200 }
+    );
   }
 }
