@@ -34,10 +34,13 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install pnpm & Wrangler
+      - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
           run_install: false
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile=false
 
       - name: Create export workspace
         run: |
