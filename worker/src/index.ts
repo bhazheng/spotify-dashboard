@@ -169,6 +169,43 @@ export default {
         });
       }
 
+      // 2.5. Cache-First Tier: Cloudflare Edge Cache for Vault GET APIs
+      const isGetVaultApi = request.method === "GET" && (
+        url.pathname === "/api/vault/stats" ||
+        url.pathname === "/api/vault/plays" ||
+        url.pathname === "/api/vault/track" ||
+        url.pathname === "/api/vault/album" ||
+        url.pathname === "/api/vault/artist" ||
+        url.pathname === "/api/vault/artists" ||
+        url.pathname === "/api/vault/albums"
+      );
+
+      const cfCache = typeof caches !== "undefined" && (caches as any).default ? (caches as any).default : null;
+      if (isGetVaultApi && cfCache) {
+        try {
+          const cached = await cfCache.match(request);
+          if (cached) {
+            return cached;
+          }
+        } catch {}
+      }
+
+      // Helper to return cached JSON response
+      const jsonResponseWithCache = async (data: any, ttlSec = 1800) => {
+        const headers = new Headers(CORS_HEADERS);
+        headers.set("Content-Type", "application/json");
+        headers.set("Cache-Control", `public, max-age=${ttlSec}, s-maxage=${ttlSec}, stale-while-revalidate=86400`);
+        headers.set("ETag", `W/"d1-vault-${Date.now()}"`);
+
+        const res = new Response(JSON.stringify(data), { headers, status: 200 });
+        if (isGetVaultApi && cfCache) {
+          try {
+            await cfCache.put(request, res.clone());
+          } catch {}
+        }
+        return res;
+      };
+
       // 3. D1: User-Scoped Aggregated Stats & Time Range Query
       if (url.pathname === "/api/vault/stats" && request.method === "GET") {
         const start = parseInt(url.searchParams.get("start") || "0", 10);
@@ -220,7 +257,7 @@ export default {
 
         const totals: any = totalsRes.results?.[0] || {};
 
-        return Response.json(
+        return jsonResponseWithCache(
           {
             totalPlays: totals.totalPlays || 0,
             totalMsPlayed: totals.totalMsPlayed || 0,
@@ -231,7 +268,7 @@ export default {
             userId,
             storageTarget: "cloudflare-d1-r2",
           },
-          { headers: CORS_HEADERS }
+          1800
         );
       }
 
@@ -261,7 +298,7 @@ export default {
           LIMIT ? OFFSET ?
         `).bind(userId, start, end, limit, offset).all();
 
-        return Response.json(res.results || [], { headers: CORS_HEADERS });
+        return jsonResponseWithCache(res.results || [], 1800);
       }
 
       // 4. D1: User-Scoped Track Deep Dive (GET /api/vault/track - ID Point Lookup)
@@ -309,7 +346,7 @@ export default {
         const skipP = totals.skips || 0;
         const compP = totals.completions || 0;
 
-        return Response.json(
+        return jsonResponseWithCache(
           {
             name: trackInfo.name || trackName,
             artist: trackInfo.artist || artistName,
@@ -331,7 +368,7 @@ export default {
               hours: Number((row.ms / 3600000).toFixed(1)),
             })),
           },
-          { headers: CORS_HEADERS }
+          1800
         );
       }
 
@@ -387,7 +424,7 @@ export default {
         const albumInfo: any = albumInfoRes.results?.[0] || { name: albumName || canonicalAlbumId.split(":::")[0], artist: artistName };
         const totals: any = totalsRes.results?.[0] || {};
 
-        return Response.json(
+        return jsonResponseWithCache(
           {
             id: canonicalAlbumId,
             name: albumInfo.name || albumName,
@@ -405,7 +442,7 @@ export default {
               hours: Number((row.ms / 3600000).toFixed(1)),
             })),
           },
-          { headers: CORS_HEADERS }
+          1800
         );
       }
 
@@ -419,7 +456,7 @@ export default {
         } else {
           res = await env.DB.prepare(`SELECT * FROM tracks LIMIT ?`).bind(limit).all();
         }
-        return Response.json(res.results || [], { headers: CORS_HEADERS });
+        return jsonResponseWithCache(res.results || [], 1800);
       }
 
       if (url.pathname.startsWith("/api/vault/tracks/") && request.method === "PUT") {
@@ -448,7 +485,7 @@ export default {
       if (url.pathname === "/api/vault/artists" && request.method === "GET") {
         const limit = parseInt(url.searchParams.get("limit") || "50", 10);
         const res = await env.DB.prepare(`SELECT * FROM artists ORDER BY total_plays DESC LIMIT ?`).bind(limit).all();
-        return Response.json(res.results || [], { headers: CORS_HEADERS });
+        return jsonResponseWithCache(res.results || [], 1800);
       }
 
       // 8. D1: Master Catalog Albums (GET, POST, PUT /api/vault/albums)
@@ -461,7 +498,7 @@ export default {
         } else {
           res = await env.DB.prepare(`SELECT * FROM albums ORDER BY total_plays DESC LIMIT ?`).bind(limit).all();
         }
-        return Response.json(res.results || [], { headers: CORS_HEADERS });
+        return jsonResponseWithCache(res.results || [], 1800);
       }
 
       if (url.pathname === "/api/vault/albums" && request.method === "POST") {
@@ -564,7 +601,7 @@ export default {
         const artistInfo: any = artistInfoRes.results?.[0] || { name: artistName };
         const totals: any = totalsRes.results?.[0] || {};
 
-        return Response.json(
+        return jsonResponseWithCache(
           {
             name: artistInfo.name || artistName,
             imageUrl: artistInfo.imageUrl,
@@ -576,7 +613,7 @@ export default {
             topAlbums: albumsRes.results || [],
             timeline: timelineRes.results || [],
           },
-          { headers: CORS_HEADERS }
+          1800
         );
       }
 

@@ -22,22 +22,7 @@ export class EdgeCache {
    * Match request against Cloudflare Edge CDN Cache
    */
   static async match<T = any>(cacheKeyUrl: string): Promise<T | null> {
-    const cfCache = this.getCache();
-
-    // 1. Cloudflare Edge CDN Cache Match (< 2ms)
-    if (cfCache) {
-      try {
-        const cachedRes = await cfCache.match(cacheKeyUrl);
-        if (cachedRes) {
-          return await cachedRes.json();
-        }
-      } catch (err) {
-        console.warn("[EdgeCache] Cloudflare cache match warning:", err);
-      }
-      return null;
-    }
-
-    // 2. Local In-Memory Fallback
+    // 1. Check Local In-Memory Isolate Tier (< 0.05ms)
     const localHit = inMemoryLocalFallback.get(cacheKeyUrl);
     if (localHit) {
       if (Date.now() < localHit.expiresAt) {
@@ -45,6 +30,26 @@ export class EdgeCache {
       }
       inMemoryLocalFallback.delete(cacheKeyUrl);
     }
+
+    // 2. Cloudflare Edge CDN Cache Match (< 2ms)
+    const cfCache = this.getCache();
+    if (cfCache) {
+      try {
+        const cachedRes = await cfCache.match(cacheKeyUrl);
+        if (cachedRes) {
+          const data = await cachedRes.json();
+          // Warm the local isolate cache for subsequent synchronous turns
+          inMemoryLocalFallback.set(cacheKeyUrl, {
+            expiresAt: Date.now() + 300 * 1000,
+            data,
+          });
+          return data;
+        }
+      } catch (err) {
+        console.warn("[EdgeCache] Cloudflare cache match warning:", err);
+      }
+    }
+
     return null;
   }
 
@@ -52,9 +57,14 @@ export class EdgeCache {
    * Store response in Cloudflare Edge CDN Cache with TTL
    */
   static async put(cacheKeyUrl: string, data: any, ttlSeconds: number = 3600): Promise<void> {
-    const cfCache = this.getCache();
+    // 1. Store in Local In-Memory Isolate Tier
+    inMemoryLocalFallback.set(cacheKeyUrl, {
+      expiresAt: Date.now() + ttlSeconds * 1000,
+      data,
+    });
 
-    // 1. Store in Cloudflare Edge CDN Cache
+    // 2. Store in Cloudflare Edge CDN Cache
+    const cfCache = this.getCache();
     if (cfCache) {
       try {
         const responseToCache = new Response(JSON.stringify(data), {
@@ -68,14 +78,7 @@ export class EdgeCache {
       } catch (err) {
         console.warn("[EdgeCache] Cloudflare cache put warning:", err);
       }
-      return;
     }
-
-    // 2. Local In-Memory Fallback
-    inMemoryLocalFallback.set(cacheKeyUrl, {
-      expiresAt: Date.now() + ttlSeconds * 1000,
-      data,
-    });
   }
 
   /**
