@@ -166,6 +166,17 @@ When `my_spotify_data.zip` is uploaded via the UI:
 
 ---
 
+## 4.1. Cloudflare Edge Caching & Performance Architecture
+
+To maintain strict 50ms CPU time limits within Cloudflare Worker limits while fetching massive historic datasets, the platform enforces a **Staggered & Batched Cache-First Strategy**:
+
+1. **Batched 10k Database Extraction:** `VaultServerCache.ts` fetches lifetime streams from Cloudflare D1 in capped chunks of 10,000 using cooperative microtask yielding (`setTimeout(0)`), guaranteeing the Edge V8 isolate's event loop is not blocked for longer than a few milliseconds per extraction cycle.
+2. **Short-lived Promise Deduplication:** In-flight queries to `D1Client` for the same user ID are deduplicated at runtime to prevent cache stampedes during concurrent charting endpoint fetches.
+3. **Sequential Staggered UI Loading:** The `VaultPage` client cascades API calls sequentially using micro-delays (e.g., 100ms offset for Top Artists, 120ms offset for Top Tracks) to distribute server load across isolate CPU cycles.
+4. **Client-Side Live Overlays:** To prevent Next.js SSR / NextAuth JWT decryption overhead on the backend, widgets such as the Now Playing Bar, Playlists, and Top Lists first attempt to directly fetch from `api.spotify.com` from the browser if a fresh OAuth access token is cached locally. Only on a 401 Unauthorized do they fall back to the `/api/spotify/...` Next.js proxy route to silently rotate the refresh token.
+
+---
+
 ## 5. REST API Endpoint Catalog
 
 All routes return standardized `RestResponse` JSON envelopes with semantic HTTP status codes.

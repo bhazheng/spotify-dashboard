@@ -80,6 +80,8 @@
 
 ### 4.3 Performance, Caching & Reliability SLA
 - **4-Tier Cache-First Strategy:** Multi-layered cache (*L1 Isolate Memory* -> *L2 Cloudflare Edge CDN* -> *L3 In-Memory Plays* -> *L4 Batched D1 Fallback*) delivers < 2ms edge responses.
+- **Unbounded Batched Edge Queries:** The platform prevents Cloudflare Worker CPU timeouts by chunking D1 extractions into batches of 10,000 items with explicit microtask queue yielding (`yieldToQueue`), keeping per-loop blocking under 5ms.
+- **Sequential API Loading & Splitting:** To avoid API cache stampedes and NextAuth JWT decryption overhead, UI components cascade in a delayed stagger (Summary -> 100ms -> Top Artists -> 120ms -> Top Tracks). Each chart maintains exactly 1 dedicated REST API. Client-side fetching attempts direct Spotify Web API requests first to bypass worker execution entirely.
 - **1 Dedicated REST API per Visual Metric:** Each chart visualization and top dataset (`/api/vault/top-artists`, `/api/vault/top-tracks`, `/api/vault/analytics/[chart]`) operates as an independent, cache-first REST API.
 - **Sequential Staggered Queue Execution:** Data fetching is orchestrated in a staged, non-blocking queue (*Summary KPI* -> *Top Artists* -> *Top Tracks* -> *Progressive Level 1-6 Charts*) to eliminate V8 CPU time limit exhaustion on Cloudflare Workers.
 - **Uncapped 10k Batching with Microtask Yielding:** Lifetime dataset ingestion processes 10,000-row chunks using cooperative event loop yields (`yieldToQueue()`) and zero-allocation numeric timestamps, staying strictly below the 50ms CPU limit.

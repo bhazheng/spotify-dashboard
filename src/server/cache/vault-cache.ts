@@ -10,6 +10,9 @@ interface CachedUserVault {
 // Global server memory cache instance (pure data objects, no pending cross-request promises)
 const globalUserVaultCache = new Map<string, CachedUserVault>();
 
+// Safe, short-lived promise deduplicator to prevent D1 cache stampedes
+const pendingQueries = new Map<string, Promise<PlayLog[]>>();
+
 // 15 Minutes Cache TTL (Cache is hot across all concurrent ML & analytics endpoints)
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
@@ -32,73 +35,85 @@ export class VaultServerCache {
       return existing.plays;
     }
 
-    try {
-      const rawPlays: PlayLog[] = [];
-      let offset = 0;
-      let hasMore = true;
-
-      // High-Speed Queued Batched Extraction: 10,000 items per request without total limit
-      while (hasMore) {
-        const res = await D1Client.query(`
-          SELECT
-            p.timestamp as ts,
-            p.ms_played,
-            t.name as master_metadata_track_name,
-            t.artist as master_metadata_album_artist_name,
-            t.album_name as master_metadata_album_album_name,
-            t.album_image_url,
-            p.reason_start,
-            p.reason_end,
-            p.platform,
-            p.track_uri as spotify_track_uri
-          FROM plays p
-          JOIN tracks t ON p.track_uri = t.id
-          WHERE p.user_id = ?
-          ORDER BY p.timestamp ASC
-          LIMIT ? OFFSET ?
-        `, [userId, BATCH_SIZE, offset]);
-
-        const rows: any[] = res.results || [];
-        const count = rows.length;
-
-        // Fast zero-allocation loop
-        for (let i = 0; i < count; i++) {
-          const row = rows[i];
-          rawPlays.push({
-            ts: row.ts,
-            ms_played: row.ms_played || 0,
-            master_metadata_track_name: row.master_metadata_track_name || "Unknown Track",
-            master_metadata_album_artist_name: row.master_metadata_album_artist_name || "Unknown Artist",
-            master_metadata_album_album_name: row.master_metadata_album_album_name || "Unknown Album",
-            album_image_url: row.album_image_url,
-            reason_start: row.reason_start || "",
-            reason_end: row.reason_end || "",
-            platform: row.platform || "",
-            spotify_track_uri: row.spotify_track_uri || "",
-          });
-        }
-
-        if (count < BATCH_SIZE) {
-          hasMore = false;
-        } else {
-          offset += BATCH_SIZE;
-          // Cooperative queue yield between 10k batches to reset V8 isolate CPU time slice
-          await yieldToQueue();
-        }
-      }
-
-      // Store in Server Memory Cache
-      globalUserVaultCache.set(userId, {
-        cachedAt: Date.now(),
-        totalPlays: rawPlays.length,
-        plays: rawPlays,
-      });
-
-      return rawPlays;
-    } catch (err) {
-      console.warn(`[VaultServerCache] Warning loading plays into cache for user ${userId}:`, err);
-      return [];
+    let promise = pendingQueries.get(userId);
+    if (promise) {
+      return promise;
     }
+
+    promise = (async () => {
+      try {
+        const rawPlays: PlayLog[] = [];
+        let offset = 0;
+        let hasMore = true;
+
+        // High-Speed Queued Batched Extraction: 10,000 items per request without total limit
+        while (hasMore) {
+          const res = await D1Client.query(`
+            SELECT
+              p.timestamp as ts,
+              p.ms_played,
+              t.name as master_metadata_track_name,
+              t.artist as master_metadata_album_artist_name,
+              t.album_name as master_metadata_album_album_name,
+              t.album_image_url,
+              p.reason_start,
+              p.reason_end,
+              p.platform,
+              p.track_uri as spotify_track_uri
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ?
+            ORDER BY p.timestamp ASC
+            LIMIT ? OFFSET ?
+          `, [userId, BATCH_SIZE, offset]);
+
+          const rows: any[] = res.results || [];
+          const count = rows.length;
+
+          // Fast zero-allocation loop
+          for (let i = 0; i < count; i++) {
+            const row = rows[i];
+            rawPlays.push({
+              ts: row.ts,
+              ms_played: row.ms_played || 0,
+              master_metadata_track_name: row.master_metadata_track_name || "Unknown Track",
+              master_metadata_album_artist_name: row.master_metadata_album_artist_name || "Unknown Artist",
+              master_metadata_album_album_name: row.master_metadata_album_album_name || "Unknown Album",
+              album_image_url: row.album_image_url,
+              reason_start: row.reason_start || "",
+              reason_end: row.reason_end || "",
+              platform: row.platform || "",
+              spotify_track_uri: row.spotify_track_uri || "",
+            });
+          }
+
+          if (count < BATCH_SIZE) {
+            hasMore = false;
+          } else {
+            offset += BATCH_SIZE;
+            // Cooperative queue yield between 10k batches to reset V8 isolate CPU time slice
+            await yieldToQueue();
+          }
+        }
+
+        // Store in Server Memory Cache
+        globalUserVaultCache.set(userId, {
+          cachedAt: Date.now(),
+          totalPlays: rawPlays.length,
+          plays: rawPlays,
+        });
+
+        return rawPlays;
+      } catch (err) {
+        console.warn(`[VaultServerCache] Warning loading plays into cache for user ${userId}:`, err);
+        return [];
+      } finally {
+        pendingQueries.delete(userId);
+      }
+    })();
+
+    pendingQueries.set(userId, promise);
+    return promise;
   }
 
   /**

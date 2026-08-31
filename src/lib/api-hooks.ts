@@ -19,6 +19,14 @@ export function useCurrentUser() {
     queryKey: ["current-user", isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
+      if (accessToken) {
+        try {
+          return await spotifyFetch<SpotifyApi.CurrentUsersProfileResponse>("/me", accessToken);
+        } catch {
+          // ignore
+        }
+      }
+
       try {
         const res = await fetch("/api/spotify/me", {
           headers: getAuthHeaders(accessToken),
@@ -31,13 +39,6 @@ export function useCurrentUser() {
         // ignore
       }
 
-      if (accessToken) {
-        try {
-          return await spotifyFetch<SpotifyApi.CurrentUsersProfileResponse>("/me", accessToken);
-        } catch {
-          // ignore
-        }
-      }
       return null;
     },
   });
@@ -133,6 +134,18 @@ export function useTopArtists(
     queryKey: ["top-artists", timeRange, limit, isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
+      if (accessToken) {
+        try {
+          const data = await spotifyFetch<{ items: SpotifyApi.ArtistObjectFull[] }>(
+            `/me/top/artists?time_range=${timeRange}&limit=${Math.min(limit, 50)}`,
+            accessToken
+          );
+          return data?.items || [];
+        } catch {
+          // ignore
+        }
+      }
+
       try {
         const res = await fetch(`/api/spotify/top-artists?time_range=${timeRange}&limit=${limit}`, {
           headers: getAuthHeaders(accessToken),
@@ -145,17 +158,6 @@ export function useTopArtists(
         // ignore
       }
 
-      if (accessToken) {
-        try {
-          const data = await spotifyFetch<{ items: SpotifyApi.ArtistObjectFull[] }>(
-            `/me/top/artists?time_range=${timeRange}&limit=${Math.min(limit, 50)}`,
-            accessToken
-          );
-          return data?.items || [];
-        } catch {
-          // ignore
-        }
-      }
       return [];
     },
   });
@@ -174,6 +176,18 @@ export function useTopTracks(
     queryKey: ["top-tracks", timeRange, limit, isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
+      if (accessToken) {
+        try {
+          const data = await spotifyFetch<{ items: SpotifyApi.TrackObjectFull[] }>(
+            `/me/top/tracks?time_range=${timeRange}&limit=${Math.min(limit, 50)}`,
+            accessToken
+          );
+          return data?.items || [];
+        } catch {
+          // ignore
+        }
+      }
+
       try {
         const res = await fetch(`/api/spotify/top-tracks?time_range=${timeRange}&limit=${limit}`, {
           headers: getAuthHeaders(accessToken),
@@ -186,17 +200,6 @@ export function useTopTracks(
         // ignore
       }
 
-      if (accessToken) {
-        try {
-          const data = await spotifyFetch<{ items: SpotifyApi.TrackObjectFull[] }>(
-            `/me/top/tracks?time_range=${timeRange}&limit=${Math.min(limit, 50)}`,
-            accessToken
-          );
-          return data?.items || [];
-        } catch {
-          // ignore
-        }
-      }
       return [];
     },
   });
@@ -212,6 +215,18 @@ export function useRecentlyPlayed() {
     queryKey: ["recently-played", isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
+      if (accessToken) {
+        try {
+          const data = await spotifyFetch<{ items: SpotifyApi.PlayHistoryObject[] }>(
+            "/me/player/recently-played?limit=50",
+            accessToken
+          );
+          return data?.items || [];
+        } catch {
+          // ignore
+        }
+      }
+
       try {
         const res = await fetch("/api/spotify/recently-played", {
           headers: getAuthHeaders(accessToken),
@@ -224,17 +239,6 @@ export function useRecentlyPlayed() {
         // ignore
       }
 
-      if (accessToken) {
-        try {
-          const data = await spotifyFetch<{ items: SpotifyApi.PlayHistoryObject[] }>(
-            "/me/player/recently-played?limit=50",
-            accessToken
-          );
-          return data?.items || [];
-        } catch {
-          // ignore
-        }
-      }
       return [];
     },
   });
@@ -250,7 +254,20 @@ export function usePlaylists() {
     queryKey: ["playlists", isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
-      // 1. Try internal proxy route
+      // 1. Direct Spotify API fetch first
+      if (accessToken) {
+        try {
+          const data = await spotifyFetch<{ items: SpotifyApi.PlaylistObjectSimplified[] }>(
+            "/me/playlists?limit=50",
+            accessToken
+          );
+          return data?.items || [];
+        } catch {
+          // ignore
+        }
+      }
+
+      // 2. Try internal proxy route
       try {
         const res = await fetch("/api/spotify/playlists", {
           headers: getAuthHeaders(accessToken),
@@ -263,18 +280,6 @@ export function usePlaylists() {
         // ignore
       }
 
-      // 2. Direct Spotify API fetch fallback
-      if (accessToken) {
-        try {
-          const data = await spotifyFetch<{ items: SpotifyApi.PlaylistObjectSimplified[] }>(
-            "/me/playlists?limit=50",
-            accessToken
-          );
-          return data?.items || [];
-        } catch {
-          // ignore
-        }
-      }
       return [];
     },
   });
