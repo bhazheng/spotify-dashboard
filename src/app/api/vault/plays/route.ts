@@ -59,7 +59,7 @@ export async function DELETE(req: NextRequest) {
     const { EdgeCache } = await import("@/server/cache/edge-cache");
 
     await D1Client.query("DELETE FROM plays WHERE user_id = ?", [userId]);
-    VaultServerCache.invalidateUser(userId);
+    VaultServerCache.invalidate(userId);
     EdgeCache.purgeUser(userId);
 
     return RestResponse.success({ success: true, message: `Play history cleared for user: ${userId}` });

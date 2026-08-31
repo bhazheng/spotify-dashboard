@@ -14,39 +14,8 @@ export class SpotifyError extends Error {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Global Concurrency Queue for Spotify OpenAPI compliance
-let activeRequests = 0;
-const MAX_CONCURRENT_REQUESTS = 3;
-const requestQueue: Array<() => void> = [];
+// Rate limit throttle timestamp (safe scalar value across requests)
 let globalBlockedUntil = 0;
-
-function acquireSlot(): Promise<void> {
-  return new Promise((resolve) => {
-    const tryRun = () => {
-      const now = Date.now();
-      if (now < globalBlockedUntil) {
-        const delay = globalBlockedUntil - now;
-        setTimeout(tryRun, delay);
-        return;
-      }
-      if (activeRequests < MAX_CONCURRENT_REQUESTS) {
-        activeRequests++;
-        resolve();
-      } else {
-        requestQueue.push(tryRun);
-      }
-    };
-    tryRun();
-  });
-}
-
-function releaseSlot() {
-  activeRequests = Math.max(0, activeRequests - 1);
-  if (requestQueue.length > 0) {
-    const next = requestQueue.shift();
-    if (next) next();
-  }
-}
 
 let appTokenCache: { token: string; expiresAt: number } | null = null;
 
@@ -77,6 +46,7 @@ export async function getClientCredentialsToken(): Promise<string | null> {
       body: new URLSearchParams({
         grant_type: "client_credentials",
       }),
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!res.ok) {
@@ -84,8 +54,8 @@ export async function getClientCredentialsToken(): Promise<string | null> {
       return null;
     }
 
-    const data = await res.json();
-    if (data.access_token) {
+    const data: any = await res.json();
+    if (data?.access_token) {
       appTokenCache = {
         token: data.access_token,
         expiresAt: now + (data.expires_in ?? 3600) * 1000 - 60000, // 1m margin
@@ -102,12 +72,13 @@ export async function getClientCredentialsToken(): Promise<string | null> {
 /**
  * Server/Client Spotify Web API client with rate-limiting, exponential backoff,
  * Retry-After header adherence, and OpenAPI error handling.
+ * Designed safely for serverless edge isolates (no cross-request promise queues).
  */
 export async function spotifyFetch<T>(
   endpoint: string,
   accessToken?: string | null,
   options: RequestInit = {},
-  maxRetries = 3
+  maxRetries = 2
 ): Promise<T> {
   let effectiveToken = accessToken;
 
@@ -132,10 +103,22 @@ export async function spotifyFetch<T>(
   let attempt = 0;
 
   while (attempt <= retriesLimit) {
-    await acquireSlot();
+    // Check if Spotify API globally throttled us
+    const now = Date.now();
+    if (now < globalBlockedUntil) {
+      const waitTime = Math.min(globalBlockedUntil - now, 3000);
+      if (waitTime > 0) {
+        await wait(waitTime);
+      }
+    }
+
     try {
+      // 8s timeout safeguard so no request ever hangs the edge isolate
+      const signal = options.signal || AbortSignal.timeout(8000);
+
       const res = await fetch(url, {
         ...options,
+        signal,
         headers: {
           Authorization: `Bearer ${effectiveToken}`,
           "Content-Type": "application/json",
@@ -148,7 +131,7 @@ export async function spotifyFetch<T>(
         const retryAfterHeader = res.headers.get("Retry-After");
         const retryAfterSec = retryAfterHeader
           ? Number(retryAfterHeader)
-          : Math.min(30, Math.pow(2, attempt + 1));
+          : Math.min(10, Math.pow(2, attempt + 1));
 
         globalBlockedUntil = Date.now() + retryAfterSec * 1000;
         console.warn(`[Spotify API] Rate limited (429). Throttling for ${retryAfterSec}s.`);
@@ -169,7 +152,7 @@ export async function spotifyFetch<T>(
       // Transient HTTP 5xx Server Errors
       if (!isMutation && res.status >= 500 && attempt < retriesLimit) {
         attempt++;
-        await wait(Math.pow(2, attempt) * 1000);
+        await wait(Math.pow(2, attempt) * 500);
         continue;
       }
 
@@ -199,23 +182,26 @@ export async function spotifyFetch<T>(
       }
 
       return null as unknown as T;
-    } catch (error) {
-      if (error instanceof SpotifyError) {
-        throw error;
+    } catch (err: any) {
+      if (err instanceof SpotifyError) {
+        throw err;
       }
+
+      // Handle fetch timeout or abort
+      if (err?.name === "TimeoutError" || err?.name === "AbortError") {
+        console.warn(`[Spotify API] Request timed out for ${url}`);
+        throw new SpotifyError("Spotify API request timed out", 504);
+      }
+
       if (!isMutation && attempt < retriesLimit) {
         attempt++;
-        await wait(Math.pow(2, attempt) * 1000);
-      } else {
-        throw new SpotifyError(
-          error instanceof Error ? error.message : "Network error occurred",
-          0
-        );
+        await wait(Math.pow(2, attempt) * 500);
+        continue;
       }
-    } finally {
-      releaseSlot();
+
+      throw err;
     }
   }
 
-  throw new SpotifyError("Max retries reached", 0);
+  throw new SpotifyError("Max retries reached for Spotify request", 500);
 }

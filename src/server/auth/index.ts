@@ -56,6 +56,7 @@ async function refreshAccessToken(token: any) {
         grant_type: "refresh_token",
         refresh_token: token.refreshToken,
       }),
+      signal: AbortSignal.timeout(6000),
     });
 
     const data = await response.json();
