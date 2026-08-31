@@ -91,7 +91,14 @@ export class AnomalyRediscoveryService {
     }
 
     const allMonths = Array.from(
-      new Set(plays.map((p) => p.ts.slice(0, 7)))
+      new Set(
+        plays.map((p) => {
+          if (typeof p.ts === "string" && p.ts.length >= 7) return p.ts.slice(0, 7);
+          const t = typeof p.ts === "number" ? p.ts : (Number(p.ts) || new Date(p.ts).getTime());
+          dScratch.setTime(t);
+          return `${dScratch.getUTCFullYear()}-${String(dScratch.getUTCMonth() + 1).padStart(2, "0")}`;
+        })
+      )
     ).sort();
 
     // Determine threshold cutoff for "Past" vs "Recent"

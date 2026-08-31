@@ -1,5 +1,5 @@
 export interface PlayLog {
-  ts: string;
+  ts: string | number;
   ms_played: number;
   master_metadata_album_artist_name: string;
   master_metadata_track_name: string;

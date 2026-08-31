@@ -686,19 +686,18 @@ export default {
           );
         });
 
-        // Execute batches in strict relational dependency order:
+        // Execute batches in strict relational dependency order with cooperative queue yielding:
         // 1. Artists (Parents) -> 2. Albums (Children of Artists) -> 3. Tracks (Children of Albums/Artists) -> 4. Plays (Children of Tracks)
         const batchLimit = 50;
+        const yieldTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
         const queueBatches = async (statements: any[]) => {
-          const batchTasks: Promise<any>[] = [];
           for (let i = 0; i < statements.length; i += batchLimit) {
             const sub = statements.slice(i, i + batchLimit);
             if (sub.length > 0) {
-              batchTasks.push(env.DB.batch(sub));
+              await env.DB.batch(sub);
+              await yieldTurn();
             }
-          }
-          if (batchTasks.length > 0) {
-            await Promise.all(batchTasks);
           }
         };
 
