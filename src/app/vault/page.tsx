@@ -155,6 +155,8 @@ export default function VaultPage() {
             const years = computeYears(data.firstPlayDate, data.lastPlayDate);
             const fullStats: VaultStats = {
               ...data,
+              topArtists: Array.isArray(data.topArtists) ? data.topArtists : [],
+              topTracks: Array.isArray(data.topTracks) ? data.topTracks : [],
               isDataInDatabase: true,
               storageTarget: "cloudflare-d1-r2",
             };
@@ -226,6 +228,8 @@ export default function VaultPage() {
             setStats(prev => ({
               ...prev!,
               ...data,
+              topArtists: Array.isArray(data.topArtists) ? data.topArtists : (prev?.topArtists || []),
+              topTracks: Array.isArray(data.topTracks) ? data.topTracks : (prev?.topTracks || []),
               isDataInDatabase: true,
             }));
           }
@@ -676,10 +680,10 @@ export default function VaultPage() {
                               </CardTitle>
                               <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                                 <span className="text-[10px] font-mono text-muted-foreground">
-                                  {showAllArtists ? `Showing ${Math.min(artistLimit, stats.topArtists.length)} of ${stats.topArtists.length}` : `Top 10 of ${stats.topArtists.length}`}
+                                  {showAllArtists ? `Showing ${Math.min(artistLimit, (stats?.topArtists || []).length)} of ${(stats?.topArtists || []).length}` : `Top 10 of ${(stats?.topArtists || []).length}`}
                                 </span>
 
-                                {stats.topArtists.length > 10 && (
+                                {(stats?.topArtists || []).length > 10 && (
                                   <Button
                                     size="sm"
                                     onClick={() => {
@@ -697,7 +701,7 @@ export default function VaultPage() {
                                         : "bg-white/5 border border-white/10 text-muted-foreground hover:text-foreground hover:bg-white/10"
                                     }`}
                                   >
-                                    {showAllArtists ? "Show Less" : `Show All (${stats.topArtists.length})`}
+                                    {showAllArtists ? "Show Less" : `Show All (${(stats?.topArtists || []).length})`}
                                   </Button>
                                 )}
                               </div>
@@ -709,7 +713,7 @@ export default function VaultPage() {
                                 if (!showAllArtists) return;
                                 const target = e.currentTarget;
                                 if (target.scrollHeight - target.scrollTop <= target.clientHeight + 80) {
-                                  setArtistLimit((prev) => Math.min(prev + 50, stats.topArtists.length));
+                                  setArtistLimit((prev) => Math.min(prev + 50, (stats?.topArtists || []).length));
                                 }
                               }}
                               className="flex flex-col h-[500px] overflow-y-auto pr-2 custom-scrollbar"
@@ -722,7 +726,7 @@ export default function VaultPage() {
                                 <span className="w-16 text-right shrink-0 hidden sm:inline-block">Hours</span>
                               </div>
                               {/* Artists List rendering */}
-                              {stats.topArtists
+                              {(stats?.topArtists || [])
                                 .slice(0, showAllArtists ? artistLimit : 10)
                                 .map((artist, idx) => (
                                   <ArtistRowItem 
@@ -733,7 +737,7 @@ export default function VaultPage() {
                                     onClick={() => setSelectedArtistForChart(artist.name)}
                                   />
                                 ))}
-                              {showAllArtists && artistLimit < stats.topArtists.length && (
+                              {showAllArtists && artistLimit < (stats?.topArtists || []).length && (
                                 <div className="py-3 text-center text-[10px] font-mono text-muted-foreground/60 animate-pulse">
                                   Scroll down to load more artists...
                                 </div>
@@ -763,10 +767,10 @@ export default function VaultPage() {
                               </CardTitle>
                               <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                                 <span className="text-[10px] font-mono text-muted-foreground">
-                                  {showAllTracks ? `Showing ${Math.min(trackLimit, stats.topTracks.length)} of ${stats.topTracks.length}` : `Top 10 of ${stats.topTracks.length}`}
+                                  {showAllTracks ? `Showing ${Math.min(trackLimit, (stats?.topTracks || []).length)} of ${(stats?.topTracks || []).length}` : `Top 10 of ${(stats?.topTracks || []).length}`}
                                 </span>
 
-                                {stats.topTracks.length > 10 && (
+                                {(stats?.topTracks || []).length > 10 && (
                                   <Button
                                     size="sm"
                                     onClick={() => {
@@ -784,7 +788,7 @@ export default function VaultPage() {
                                         : "bg-white/5 border border-white/10 text-muted-foreground hover:text-foreground hover:bg-white/10"
                                     }`}
                                   >
-                                    {showAllTracks ? "Show Less" : `Show All (${stats.topTracks.length})`}
+                                    {showAllTracks ? "Show Less" : `Show All (${(stats?.topTracks || []).length})`}
                                   </Button>
                                 )}
                               </div>
@@ -796,7 +800,7 @@ export default function VaultPage() {
                                 if (!showAllTracks) return;
                                 const target = e.currentTarget;
                                 if (target.scrollHeight - target.scrollTop <= target.clientHeight + 80) {
-                                  setTrackLimit((prev) => Math.min(prev + 50, stats.topTracks.length));
+                                  setTrackLimit((prev) => Math.min(prev + 50, (stats?.topTracks || []).length));
                                 }
                               }}
                               className="flex flex-col h-[500px] overflow-y-auto pr-2 custom-scrollbar"
@@ -809,7 +813,7 @@ export default function VaultPage() {
                                 <span className="w-16 text-right shrink-0 hidden sm:inline-block">Hours</span>
                               </div>
                               {/* Tracks List rendering */}
-                              {stats.topTracks
+                              {(stats?.topTracks || [])
                                 .slice(0, showAllTracks ? trackLimit : 10)
                                 .map((track, idx) => (
                                   <TrackRowItem
@@ -820,7 +824,7 @@ export default function VaultPage() {
                                     onClick={() => setSelectedTrackForChart({ name: track.name, artist: track.artist, uri: track.uri })}
                                   />
                                 ))}
-                              {showAllTracks && trackLimit < stats.topTracks.length && (
+                              {showAllTracks && trackLimit < (stats?.topTracks || []).length && (
                                 <div className="py-3 text-center text-[10px] font-mono text-muted-foreground/60 animate-pulse">
                                   Scroll down to load more tracks...
                                 </div>

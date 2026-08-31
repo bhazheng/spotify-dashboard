@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -57,7 +57,7 @@ export function GenreMigrationFlow({
                   </div>
 
                   <div className="space-y-1.5">
-                    {flow.topArtists.map((a) => (
+                    {(flow.topArtists || []).map((a) => (
                       <div key={a.name} className="flex justify-between text-[10px] font-mono">
                         <span className="text-foreground truncate max-w-[140px]">{a.name}</span>
                         <span className="text-muted-foreground font-bold">{a.share}%</span>

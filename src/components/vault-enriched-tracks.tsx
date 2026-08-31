@@ -17,7 +17,7 @@ export function VaultEnrichedTracks({ topTracks }: VaultEnrichedTracksProps) {
   const { playingTrackId, isPlaying, toggleTrack } = useAudioPreview();
 
   useEffect(() => {
-    if (!session?.accessToken || topTracks.length === 0) return;
+    if (!session?.accessToken || !topTracks || topTracks.length === 0) return;
 
     let isMounted = true;
 
@@ -27,7 +27,7 @@ export function VaultEnrichedTracks({ topTracks }: VaultEnrichedTracksProps) {
 
       try {
         // 1. Get Top 10 tracks that have a valid Spotify URI
-        const top10 = topTracks
+        const top10 = (topTracks || [])
           .filter(t => t.uri && t.uri.startsWith("spotify:track:"))
           .slice(0, 10);
 
