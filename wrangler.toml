@@ -7,6 +7,11 @@ compatibility_flags = ["nodejs_compat"]
 directory = ".open-next/assets"
 binding = "ASSETS"
 
+# Observability & Logging
+[observability.logs]
+enabled = true
+invocation_logs = true
+
 # D1 Database Bindings
 [[d1_databases]]
 binding = "DB"
