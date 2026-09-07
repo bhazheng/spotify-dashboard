@@ -43,7 +43,8 @@ export class PreprocessingService {
 
     for (let i = 0; i < rawRecords.length; i++) {
       const item = rawRecords[i];
-      if (!item || !item.ts) {
+      const rawTs = item.ts || item.endTime;
+      if (!item || !rawTs) {
         rejected++;
         continue;
       }
@@ -60,7 +61,7 @@ export class PreprocessingService {
       }
 
       // Convert timestamp safely
-      const timestamp = new Date(item.ts).getTime();
+      const timestamp = new Date(rawTs).getTime();
       if (isNaN(timestamp)) {
         rejected++;
         continue;

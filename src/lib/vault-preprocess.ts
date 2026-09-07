@@ -72,8 +72,9 @@ export function preprocessStreamingHistory(rawRecords: any[]): PreprocessingResu
     const item = rawRecords[i];
     totalRawRecords++;
 
-    // 1. Sanitize & validate required fields
-    if (!item || !item.ts) {
+    // 1. Sanitize & validate required fields (support both Extended 'ts' and Standard 'endTime')
+    const rawTs = item.ts || item.endTime;
+    if (!item || !rawTs) {
       filteredCount++;
       continue;
     }
@@ -90,7 +91,7 @@ export function preprocessStreamingHistory(rawRecords: any[]): PreprocessingResu
     }
 
     // 2. Parse & normalize timestamp
-    const dateObj = new Date(item.ts);
+    const dateObj = new Date(rawTs);
     const timestamp = dateObj.getTime();
     if (isNaN(timestamp)) {
       filteredCount++;

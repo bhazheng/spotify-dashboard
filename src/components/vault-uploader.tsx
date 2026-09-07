@@ -71,9 +71,12 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
 
       const historyFiles: any[] = [];
       zipContent.forEach((relativePath, zipEntry) => {
+        const lowerPath = relativePath.toLowerCase();
         const isStreamingAudio =
-          (relativePath.includes("Streaming_History_Audio_") || relativePath.includes("endsong_")) &&
-          relativePath.endsWith(".json");
+          (lowerPath.includes("streaming_history_audio_") ||
+            lowerPath.includes("endsong_") ||
+            lowerPath.includes("streaminghistory")) &&
+          lowerPath.endsWith(".json");
         if (isStreamingAudio && !zipEntry.dir) {
           historyFiles.push(zipEntry);
         }

@@ -598,7 +598,8 @@ vaultRouter.post("/api/vault/batch-ingest", async (c) => {
 
   for (let i = 0; i < rawRecords.length; i++) {
     const item = rawRecords[i];
-    if (!item || !item.ts) continue;
+    const rawTs = item?.ts || item?.endTime;
+    if (!item || !rawTs) continue;
 
     // Server-Side Sanitization & Validation
     const trackName = (item.master_metadata_track_name || item.trackName || "").trim();
@@ -608,7 +609,7 @@ vaultRouter.post("/api/vault/batch-ingest", async (c) => {
 
     if (!trackName || !artistName) continue;
 
-    const dateObj = new Date(item.ts);
+    const dateObj = new Date(rawTs);
     const timestamp = dateObj.getTime();
     if (isNaN(timestamp)) continue;
 
