@@ -49,6 +49,13 @@ function getBaseUrl(): string {
 
 export class D1Client {
   /**
+   * Helper to get native D1 database binding if available
+   */
+  static async getNativeDbInstance(): Promise<any> {
+    return getNativeDb();
+  }
+
+  /**
    * Helper to construct authorized REST headers
    */
   private static getHeaders(): HeadersInit {
