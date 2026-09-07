@@ -90,8 +90,18 @@ vaultRouter.get("/stats", edgeCacheMatch(1800), async (c) => {
         "Cache-Control": "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
       });
     } catch (d1Err) {
-      console.error("[/api/vault/stats] D1 Client error:", d1Err);
-      return c.json({ error: "Local D1 not initialized" }, 404);
+      console.warn("[/api/vault/stats] D1 uninitialized or empty table:", d1Err);
+      const emptyPayload = {
+        totalPlays: 0,
+        totalMsPlayed: 0,
+        firstPlayDate: "Unknown",
+        lastPlayDate: "Unknown",
+        userId,
+        isDataInDatabase: false,
+        storageTarget: "cloudflare-d1-r2",
+        source: "d1-secret-rest",
+      };
+      return c.json(emptyPayload, 200);
     }
   } catch (error) {
     console.error("[GET /api/vault/stats] Error:", error);

@@ -22,7 +22,7 @@ enabled = true
 [[d1_databases]]
 binding = "DB"
 database_name = "spotify-vault-db"
-database_id = "local-spotify-vault-db-id"
+database_id = "spotify-vault-db"
 
 # R2 Bucket Bindings
 [[r2_buckets]]

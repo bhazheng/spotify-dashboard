@@ -56,70 +56,87 @@ vaultRouter.all("/api/vault/model/:modelName", async (c) => {
 
 // 3. D1: User-Scoped Aggregated Stats & Time Range Query
 vaultRouter.get("/api/vault/stats", async (c) => {
-  const userId = c.get("userId");
-  const start = parseInt(c.req.query("start") || "0", 10);
-  const end = parseInt(c.req.query("end") || String(Date.now()), 10);
-  const sortBy = c.req.query("sortBy") || "ms";
-  const orderCol = sortBy === "plays" ? "plays" : "ms";
+  try {
+    const userId = c.get("userId");
+    const start = parseInt(c.req.query("start") || "0", 10);
+    const end = parseInt(c.req.query("end") || String(Date.now()), 10);
+    const sortBy = c.req.query("sortBy") || "ms";
+    const orderCol = sortBy === "plays" ? "plays" : "ms";
 
-  const [totalsRes, topArtistsRes, topTracksRes] = await c.env.DB.batch([
-    c.env.DB.prepare(`
-      SELECT 
-        COUNT(*) as totalPlays,
-        SUM(ms_played) as totalMsPlayed,
-        MIN(timestamp) as minDate,
-        MAX(timestamp) as maxDate
-      FROM plays 
-      WHERE user_id = ? AND timestamp BETWEEN ? AND ? AND ms_played >= 10000
-    `).bind(userId, start, end),
-    c.env.DB.prepare(`
-      SELECT 
-        t.artist as name,
-        COUNT(p.track_uri) as plays,
-        SUM(p.ms_played) as ms,
-        a.image_url as imageUrl
-      FROM plays p
-      JOIN tracks t ON p.track_uri = t.id
-      LEFT JOIN artists a ON t.artist = a.name
-      WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
-      GROUP BY t.artist
-      ORDER BY ${orderCol} DESC
-      LIMIT 50
-    `).bind(userId, start, end),
-    c.env.DB.prepare(`
-      SELECT 
-        t.name as name,
-        t.artist as artist,
-        t.id as uri,
-        t.album_image_url as albumImageUrl,
-        t.audio_preview_url as audioPreviewUrl,
-        COUNT(p.track_uri) as plays,
-        SUM(p.ms_played) as ms
-      FROM plays p
-      JOIN tracks t ON p.track_uri = t.id
-      WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
-      GROUP BY t.id
-      ORDER BY ${orderCol} DESC
-      LIMIT 50
-    `).bind(userId, start, end),
-  ]);
+    const [totalsRes, topArtistsRes, topTracksRes] = await c.env.DB.batch([
+      c.env.DB.prepare(`
+        SELECT 
+          COUNT(*) as totalPlays,
+          SUM(ms_played) as totalMsPlayed,
+          MIN(timestamp) as minDate,
+          MAX(timestamp) as maxDate
+        FROM plays 
+        WHERE user_id = ? AND timestamp BETWEEN ? AND ? AND ms_played >= 10000
+      `).bind(userId, start, end),
+      c.env.DB.prepare(`
+        SELECT 
+          t.artist as name,
+          COUNT(p.track_uri) as plays,
+          SUM(p.ms_played) as ms,
+          a.image_url as imageUrl
+        FROM plays p
+        JOIN tracks t ON p.track_uri = t.id
+        LEFT JOIN artists a ON t.artist = a.name
+        WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
+        GROUP BY t.artist
+        ORDER BY ${orderCol} DESC
+        LIMIT 50
+      `).bind(userId, start, end),
+      c.env.DB.prepare(`
+        SELECT 
+          t.name as name,
+          t.artist as artist,
+          t.id as uri,
+          t.album_image_url as albumImageUrl,
+          t.audio_preview_url as audioPreviewUrl,
+          COUNT(p.track_uri) as plays,
+          SUM(p.ms_played) as ms
+        FROM plays p
+        JOIN tracks t ON p.track_uri = t.id
+        WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
+        GROUP BY t.id
+        ORDER BY ${orderCol} DESC
+        LIMIT 50
+      `).bind(userId, start, end),
+    ]);
 
-  const totals: any = totalsRes.results?.[0] || {};
+    const totals: any = totalsRes.results?.[0] || {};
 
-  return jsonResponseWithCache(
-    c,
-    {
-      totalPlays: totals.totalPlays || 0,
-      totalMsPlayed: totals.totalMsPlayed || 0,
-      firstPlayDate: totals.minDate ? new Date(totals.minDate).toISOString() : "Unknown",
-      lastPlayDate: totals.maxDate ? new Date(totals.maxDate).toISOString() : "Unknown",
-      topArtists: topArtistsRes.results || [],
-      topTracks: topTracksRes.results || [],
-      userId,
-      storageTarget: "cloudflare-d1-r2",
-    },
-    1800
-  );
+    return jsonResponseWithCache(
+      c,
+      {
+        totalPlays: totals.totalPlays || 0,
+        totalMsPlayed: totals.totalMsPlayed || 0,
+        firstPlayDate: totals.minDate ? new Date(totals.minDate).toISOString() : "Unknown",
+        lastPlayDate: totals.maxDate ? new Date(totals.maxDate).toISOString() : "Unknown",
+        topArtists: topArtistsRes.results || [],
+        topTracks: topTracksRes.results || [],
+        userId,
+        storageTarget: "cloudflare-d1-r2",
+      },
+      1800
+    );
+  } catch (err: any) {
+    console.warn("[worker /api/vault/stats] table uninitialized or query error:", err?.message || err);
+    return c.json(
+      {
+        totalPlays: 0,
+        totalMsPlayed: 0,
+        firstPlayDate: "Unknown",
+        lastPlayDate: "Unknown",
+        topArtists: [],
+        topTracks: [],
+        userId: c.get("userId"),
+        storageTarget: "cloudflare-d1-r2",
+      },
+      200
+    );
+  }
 });
 
 // 4. D1: Dedicated Top Artists API
@@ -131,22 +148,27 @@ vaultRouter.get("/api/vault/top-artists", async (c) => {
   const limit = Math.min(100, parseInt(c.req.query("limit") || "50", 10));
   const orderCol = sortBy === "plays" ? "plays" : "ms";
 
-  const topArtistsRes = await c.env.DB.prepare(`
-    SELECT
-      t.artist as name,
-      COUNT(p.track_uri) as plays,
-      SUM(p.ms_played) as ms,
-      a.image_url as imageUrl
-    FROM plays p
-    JOIN tracks t ON p.track_uri = t.id
-    LEFT JOIN artists a ON t.artist = a.name
-    WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
-    GROUP BY t.artist
-    ORDER BY ${orderCol} DESC
-    LIMIT ?
-  `).bind(userId, start, end, limit).all();
+  try {
+    const topArtistsRes = await c.env.DB.prepare(`
+      SELECT
+        t.artist as name,
+        COUNT(p.track_uri) as plays,
+        SUM(p.ms_played) as ms,
+        a.image_url as imageUrl
+      FROM plays p
+      JOIN tracks t ON p.track_uri = t.id
+      LEFT JOIN artists a ON t.artist = a.name
+      WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 10000
+      GROUP BY t.artist
+      ORDER BY ${orderCol} DESC
+      LIMIT ?
+    `).bind(userId, start, end, limit).all();
 
-  return jsonResponseWithCache(c, topArtistsRes.results || [], 1800);
+    return jsonResponseWithCache(c, topArtistsRes.results || [], 1800);
+  } catch (err: any) {
+    console.warn("[worker /api/vault/top-artists] table uninitialized or query error:", err?.message || err);
+    return c.json([], 200);
+  }
 });
 
 // 5. D1: Dedicated Top Tracks API
@@ -158,24 +180,29 @@ vaultRouter.get("/api/vault/top-tracks", async (c) => {
   const limit = Math.min(100, parseInt(c.req.query("limit") || "50", 10));
   const orderCol = sortBy === "plays" ? "plays" : "ms";
 
-  const topTracksRes = await c.env.DB.prepare(`
-    SELECT
-      t.name as name,
-      t.artist as artist,
-      t.id as uri,
-      t.album_image_url as albumImageUrl,
-      t.audio_preview_url as audioPreviewUrl,
-      COUNT(p.track_uri) as plays,
-      SUM(p.ms_played) as ms
-    FROM plays p
-    JOIN tracks t ON p.track_uri = t.id
-    WHERE p.user_id = ? AND p.timestamp BETWEEN ? AND ? AND p.ms_played >= 10000
-    GROUP BY t.id
-    ORDER BY ${orderCol} DESC
-    LIMIT ?
-  `).bind(userId, start, end, limit).all();
+  try {
+    const topTracksRes = await c.env.DB.prepare(`
+      SELECT
+        t.name as name,
+        t.artist as artist,
+        t.id as uri,
+        t.album_image_url as albumImageUrl,
+        t.audio_preview_url as audioPreviewUrl,
+        COUNT(p.track_uri) as plays,
+        SUM(p.ms_played) as ms
+      FROM plays p
+      JOIN tracks t ON p.track_uri = t.id
+      WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 10000
+      GROUP BY t.id
+      ORDER BY ${orderCol} DESC
+      LIMIT ?
+    `).bind(userId, start, end, limit).all();
 
-  return jsonResponseWithCache(c, topTracksRes.results || [], 1800);
+    return jsonResponseWithCache(c, topTracksRes.results || [], 1800);
+  } catch (err: any) {
+    console.warn("[worker /api/vault/top-tracks] table uninitialized or query error:", err?.message || err);
+    return c.json([], 200);
+  }
 });
 
 // 6. D1: Raw Play History
