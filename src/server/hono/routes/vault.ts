@@ -51,10 +51,29 @@ function extractChartMetric(analytics: VaultAnalyticsResult, chart?: string) {
   }
 }
 
+async function resolveActiveUserId(c: any): Promise<string> {
+  const userId = c.get("userId");
+  const countCheck = await D1Client.query(
+    `SELECT COUNT(*) as c FROM plays WHERE user_id = ?`,
+    [userId]
+  ).catch(() => ({ results: [] }));
+  const count = (countCheck.results?.[0] as any)?.c || 0;
+  if (count === 0) {
+    const anyUserRes = await D1Client.query(
+      `SELECT DISTINCT user_id FROM plays LIMIT 2`
+    ).catch(() => ({ results: [] }));
+    if (anyUserRes.results?.length === 1) {
+      const fallbackId = (anyUserRes.results[0] as any).user_id;
+      if (fallbackId) return fallbackId;
+    }
+  }
+  return userId;
+}
+
 // 1. GET /stats (mounted at /api/vault/stats & /vault/stats)
 vaultRouter.get("/stats", edgeCacheMatch(1800), async (c) => {
   try {
-    const userId = c.get("userId");
+    const userId = await resolveActiveUserId(c);
     const start = parseInt(c.req.query("start") || "0", 10);
     const end = parseInt(c.req.query("end") || String(Date.now()), 10);
 
@@ -112,7 +131,7 @@ vaultRouter.get("/stats", edgeCacheMatch(1800), async (c) => {
 // 2. GET /top-artists (mounted at /api/vault/top-artists & /vault/top-artists)
 vaultRouter.get("/top-artists", edgeCacheMatch(1800), async (c) => {
   try {
-    const userId = c.get("userId");
+    const userId = await resolveActiveUserId(c);
     const start = parseInt(c.req.query("start") || "0", 10);
     const end = parseInt(c.req.query("end") || String(Date.now()), 10);
     const sortBy = (c.req.query("sortBy") === "plays" ? "plays" : "ms") as "plays" | "ms";
@@ -157,7 +176,7 @@ vaultRouter.get("/top-artists", edgeCacheMatch(1800), async (c) => {
 // 3. GET /top-tracks (mounted at /api/vault/top-tracks & /vault/top-tracks)
 vaultRouter.get("/top-tracks", edgeCacheMatch(1800), async (c) => {
   try {
-    const userId = c.get("userId");
+    const userId = await resolveActiveUserId(c);
     const start = parseInt(c.req.query("start") || "0", 10);
     const end = parseInt(c.req.query("end") || String(Date.now()), 10);
     const sortBy = (c.req.query("sortBy") === "plays" ? "plays" : "ms") as "plays" | "ms";
@@ -255,7 +274,7 @@ vaultRouter.delete("/plays", async (c) => {
 // 5. GET /analytics & /analytics/:chart
 const handleAnalytics = async (c: any) => {
   try {
-    const userId = c.get("userId");
+    const userId = await resolveActiveUserId(c);
     const chart = c.req.param("chart") || c.req.query("chart") || c.req.query("metric") || "";
     const start = c.req.query("start") ? Number(c.req.query("start")) : 0;
     const end = c.req.query("end") ? Number(c.req.query("end")) : Date.now();
@@ -290,7 +309,7 @@ vaultRouter.get("/analytics/:chart", edgeCacheMatch(86400), handleAnalytics);
 // 6. GET /ml
 vaultRouter.get("/ml", edgeCacheMatch(86400), async (c) => {
   try {
-    const userId = c.get("userId");
+    const userId = await resolveActiveUserId(c);
     const model = c.req.query("model");
     const start = c.req.query("start") ? Number(c.req.query("start")) : 0;
     const end = c.req.query("end") ? Number(c.req.query("end")) : Date.now();

@@ -123,6 +123,11 @@ export const authConfig = {
 
       // Initial Sign In: Record exact creation timestamp & 1-day hard expiration
       if (account && user) {
+        const canonicalId = account.providerAccountId || user.id || user.email;
+        const normalizedUser = {
+          ...user,
+          id: canonicalId,
+        };
         return {
           ...token,
           createdAt: now,
@@ -132,7 +137,7 @@ export const authConfig = {
             ? account.expires_at * 1000
             : now + 3600 * 1000,
           refreshToken: account.refresh_token,
-          user,
+          user: normalizedUser,
         };
       }
 

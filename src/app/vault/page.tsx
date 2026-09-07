@@ -172,6 +172,7 @@ export default function VaultPage() {
             setStats(fullStats);
             saveSession(fullStats);
             setLoading(false);
+            setDashboardStage(3);
 
             // 2. Step 2: Dedicated Top Artists REST API (Staggered Queue 100ms via Hono RPC)
             await new Promise((r) => setTimeout(r, 100));
