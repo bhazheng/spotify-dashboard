@@ -5,6 +5,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Activity, Loader2 } from "lucide-react";
 import { ApiErrorCard } from "@/components/ui/api-error-card";
+import { honoClient } from "@/lib/hono-client";
 
 interface ObsessionChartProps {
   artistName: string;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
+import { honoClient } from "@/lib/hono-client";
 
 // Module-level in-memory cache for ultra-fast instant UI rendering (< 1ms)
 const clientMLCache = new Map<string, any>();

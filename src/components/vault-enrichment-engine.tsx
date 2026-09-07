@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { getTracksForEnrichment, updateEnrichedTracks, getVaultDB } from "@/lib/vault-db";
+import { honoClient } from "@/lib/hono-client";
 
 /**
  * Pure Headless Background Enrichment Worker.
@@ -42,11 +43,7 @@ export function VaultEnrichmentEngine() {
           const trackIds = batch.map((t) => t.id);
 
           // 2. Call backend server-side enrichment endpoint with auto-refreshed token
-          const res = await fetch("/api/vault/enrich", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ trackIds }),
-          });
+          const res = await honoClient.api.vault.enrich.$post({ json: { trackIds } });
 
           if (res.status === 401 || res.status === 429) {
             // Auth expired or rate limited, stop background loop gracefully

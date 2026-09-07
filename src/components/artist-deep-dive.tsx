@@ -7,6 +7,7 @@ import { X, ExternalLink, Disc3, Clock, Trophy, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "next-auth/react";
 import { DateRangeFilter } from "@/shared/types";
+import { honoClient } from "@/lib/hono-client";
 
 interface ArtistDeepDiveProps {
   artistName: string | null;

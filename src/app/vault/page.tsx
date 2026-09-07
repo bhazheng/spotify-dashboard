@@ -18,6 +18,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { useSession, signIn } from "next-auth/react";
 import { useVaultMetric } from "@/lib/use-vault-analytics";
 import { useCurrentUser } from "@/lib/api-hooks";
+import { honoClient } from "@/lib/hono-client";
 import { ArtistRowItem } from "@/components/artist-row-item";
 import { TrackRowItem } from "@/components/track-row-item";
 
@@ -147,10 +148,17 @@ export default function VaultPage() {
         const start = 0;
         const end = Date.now();
 
-        // 1. Step 1: Summary KPI Stats (instant overview)
-        const res = await fetch(`/api/vault/stats?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}`);
+        // 1. Step 1: Summary KPI Stats (instant overview via Hono RPC)
+        const res = await honoClient.api.vault.stats.$get({
+          query: {
+            userId,
+            start: String(start),
+            end: String(end),
+            sortBy,
+          },
+        });
         if (res.ok) {
-          const data = await res.json();
+          const data: any = await res.json();
           if (data && data.totalPlays > 0 && isMounted) {
             const years = computeYears(data.firstPlayDate, data.lastPlayDate);
             const fullStats: VaultStats = {
@@ -165,27 +173,43 @@ export default function VaultPage() {
             saveSession(fullStats);
             setLoading(false);
 
-            // 2. Step 2: Dedicated Top Artists REST API (Staggered Queue 100ms)
-            await new Promise(r => setTimeout(r, 100));
+            // 2. Step 2: Dedicated Top Artists REST API (Staggered Queue 100ms via Hono RPC)
+            await new Promise((r) => setTimeout(r, 100));
             if (!isMounted) return;
 
-            const artistsRes = await fetch(`/api/vault/top-artists?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}&limit=50`);
+            const artistsRes = await honoClient.api.vault["top-artists"].$get({
+              query: {
+                userId,
+                start: String(start),
+                end: String(end),
+                sortBy,
+                limit: "50",
+              },
+            });
             if (artistsRes.ok && isMounted) {
-              const topArtists = await artistsRes.json();
+              const topArtists: any = await artistsRes.json();
               if (Array.isArray(topArtists)) {
-                setStats(prev => prev ? { ...prev, topArtists } : prev);
+                setStats((prev) => (prev ? { ...prev, topArtists } : prev));
               }
             }
 
-            // 3. Step 3: Dedicated Top Tracks REST API (Staggered Queue 120ms)
-            await new Promise(r => setTimeout(r, 120));
+            // 3. Step 3: Dedicated Top Tracks REST API (Staggered Queue 120ms via Hono RPC)
+            await new Promise((r) => setTimeout(r, 120));
             if (!isMounted) return;
 
-            const tracksRes = await fetch(`/api/vault/top-tracks?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}&limit=50`);
+            const tracksRes = await honoClient.api.vault["top-tracks"].$get({
+              query: {
+                userId,
+                start: String(start),
+                end: String(end),
+                sortBy,
+                limit: "50",
+              },
+            });
             if (tracksRes.ok && isMounted) {
-              const topTracks = await tracksRes.json();
+              const topTracks: any = await tracksRes.json();
               if (Array.isArray(topTracks)) {
-                setStats(prev => prev ? { ...prev, topTracks } : prev);
+                setStats((prev) => (prev ? { ...prev, topTracks } : prev));
               }
             }
             return;
@@ -221,9 +245,16 @@ export default function VaultPage() {
         const start = dateRange ? dateRange.start : 0;
         const end = dateRange ? dateRange.end : Date.now();
 
-        const res = await fetch(`/api/vault/stats?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}`);
+        const res = await honoClient.api.vault.stats.$get({
+          query: {
+            userId,
+            start: String(start),
+            end: String(end),
+            sortBy,
+          },
+        });
         if (res.ok) {
-          const data = await res.json();
+          const data: any = await res.json();
           if (isMounted) {
             setStats(prev => ({
               ...prev!,
@@ -235,25 +266,41 @@ export default function VaultPage() {
           }
         }
 
-        // Staggered fetch for Top Artists (100ms)
+        // Staggered fetch for Top Artists (100ms via Hono RPC)
         await new Promise(r => setTimeout(r, 100));
         if (!isMounted) return;
 
-        const artistsRes = await fetch(`/api/vault/top-artists?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}&limit=50`);
+        const artistsRes = await honoClient.api.vault["top-artists"].$get({
+          query: {
+            userId,
+            start: String(start),
+            end: String(end),
+            sortBy,
+            limit: "50",
+          },
+        });
         if (artistsRes.ok && isMounted) {
-          const topArtists = await artistsRes.json();
+          const topArtists: any = await artistsRes.json();
           if (Array.isArray(topArtists)) {
             setStats(prev => prev ? { ...prev, topArtists } : prev);
           }
         }
 
-        // Staggered fetch for Top Tracks (120ms)
+        // Staggered fetch for Top Tracks (120ms via Hono RPC)
         await new Promise(r => setTimeout(r, 120));
         if (!isMounted) return;
 
-        const tracksRes = await fetch(`/api/vault/top-tracks?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}&limit=50`);
+        const tracksRes = await honoClient.api.vault["top-tracks"].$get({
+          query: {
+            userId,
+            start: String(start),
+            end: String(end),
+            sortBy,
+            limit: "50",
+          },
+        });
         if (tracksRes.ok && isMounted) {
-          const topTracks = await tracksRes.json();
+          const topTracks: any = await tracksRes.json();
           if (Array.isArray(topTracks)) {
             setStats(prev => prev ? { ...prev, topTracks } : prev);
           }
@@ -298,9 +345,11 @@ export default function VaultPage() {
         localStorage.removeItem(VAULT_STORAGE_KEY);
       } catch {}
 
-      // 2. Wipe remote Cloudflare D1 database via d1-secret-rest
+      // 2. Wipe remote Cloudflare D1 database via Hono RPC
       try {
-        await fetch(`/api/vault/plays?userId=${encodeURIComponent(userId)}`, { method: "DELETE" });
+        await honoClient.api.vault.plays.$delete({
+          query: { userId: userId || undefined },
+        });
       } catch (err) {
         console.warn("Failed to delete D1 plays:", err);
       }

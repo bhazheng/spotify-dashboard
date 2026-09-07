@@ -21,6 +21,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { useSession } from "next-auth/react";
 import { DateRangeFilter } from "@/shared/types";
+import { honoClient } from "@/lib/hono-client";
 
 interface TrackDeepDiveProps {
   selectedTrack: { name: string; artist: string; uri?: string } | null;

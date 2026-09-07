@@ -3,9 +3,10 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { spotifyFetch } from "./spotify";
+import { honoClient } from "./hono-client";
 
 // Helper to construct authorized fetch headers
-function getAuthHeaders(accessToken?: string): HeadersInit {
+function getAuthHeaders(accessToken?: string): Record<string, string> {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
 }
 
@@ -28,7 +29,7 @@ export function useCurrentUser() {
       }
 
       try {
-        const res = await fetch("/api/spotify/me", {
+        const res = await honoClient.api.spotify.me.$get(undefined, {
           headers: getAuthHeaders(accessToken),
         });
         if (res.ok) {
@@ -56,7 +57,7 @@ export function usePlaybackState() {
     refetchInterval: 5000,
     queryFn: async () => {
       try {
-        const res = await fetch("/api/spotify/player", {
+        const res = await honoClient.api.spotify.player.$get(undefined, {
           headers: getAuthHeaders(accessToken),
         });
         if (res.ok) {
@@ -104,13 +105,11 @@ export function usePlaybackControls() {
       if (accessToken) {
         await spotifyFetch(endpoint, accessToken, { method }).catch(() => {});
       } else {
-        await fetch("/api/spotify/player", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ action }),
-        }).catch(() => {});
+        await honoClient.api.spotify.player
+          .$post({
+            json: { action },
+          })
+          .catch(() => {});
       }
     },
     onSuccess: () => {
@@ -147,9 +146,14 @@ export function useTopArtists(
       }
 
       try {
-        const res = await fetch(`/api/spotify/top-artists?time_range=${timeRange}&limit=${limit}`, {
-          headers: getAuthHeaders(accessToken),
-        });
+        const res = await honoClient.api.spotify["top-artists"].$get(
+          {
+            query: { time_range: timeRange, limit: String(limit) },
+          },
+          {
+            headers: getAuthHeaders(accessToken),
+          }
+        );
         if (res.ok) {
           const items = await res.json();
           if (Array.isArray(items) && items.length > 0) return items as SpotifyApi.ArtistObjectFull[];
@@ -189,9 +193,14 @@ export function useTopTracks(
       }
 
       try {
-        const res = await fetch(`/api/spotify/top-tracks?time_range=${timeRange}&limit=${limit}`, {
-          headers: getAuthHeaders(accessToken),
-        });
+        const res = await honoClient.api.spotify["top-tracks"].$get(
+          {
+            query: { time_range: timeRange, limit: String(limit) },
+          },
+          {
+            headers: getAuthHeaders(accessToken),
+          }
+        );
         if (res.ok) {
           const items = await res.json();
           if (Array.isArray(items) && items.length > 0) return items as SpotifyApi.TrackObjectFull[];
@@ -228,7 +237,7 @@ export function useRecentlyPlayed() {
       }
 
       try {
-        const res = await fetch("/api/spotify/recently-played", {
+        const res = await honoClient.api.spotify["recently-played"].$get(undefined, {
           headers: getAuthHeaders(accessToken),
         });
         if (res.ok) {
@@ -269,7 +278,7 @@ export function usePlaylists() {
 
       // 2. Try internal proxy route
       try {
-        const res = await fetch("/api/spotify/playlists", {
+        const res = await honoClient.api.spotify.playlists.$get(undefined, {
           headers: getAuthHeaders(accessToken),
         });
         if (res.ok) {
@@ -397,12 +406,17 @@ export function useLiveTelemetry(timeRange: "short_term" | "medium_term" | "long
     queryKey: ["live-telemetry", timeRange, isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
-      const res = await fetch(`/api/spotify/telemetry?time_range=${timeRange}`, {
-        headers: getAuthHeaders(accessToken),
-      });
+      const res = await honoClient.api.spotify.telemetry.$get(
+        {
+          query: { time_range: timeRange },
+        },
+        {
+          headers: getAuthHeaders(accessToken),
+        }
+      );
       if (!res.ok) {
         const errorJson = await res.json().catch(() => ({}));
-        const err = new Error(errorJson.message || `Server Telemetry Error: ${res.status}`);
+        const err = new Error((errorJson as any).message || `Server Telemetry Error: ${res.status}`);
         (err as any).statusCode = res.status;
         (err as any).details = errorJson;
         throw err;
@@ -422,12 +436,17 @@ export function useLiveGenres(timeRange: "short_term" | "medium_term" | "long_te
     queryKey: ["live-genres", timeRange, isLoggedIn, accessToken],
     enabled: isLoggedIn,
     queryFn: async () => {
-      const res = await fetch(`/api/spotify/genres?time_range=${timeRange}`, {
-        headers: getAuthHeaders(accessToken),
-      });
+      const res = await honoClient.api.spotify.genres.$get(
+        {
+          query: { time_range: timeRange },
+        },
+        {
+          headers: getAuthHeaders(accessToken),
+        }
+      );
       if (!res.ok) {
         const errorJson = await res.json().catch(() => ({}));
-        const err = new Error(errorJson.message || `Server Genres Error: ${res.status}`);
+        const err = new Error((errorJson as any).message || `Server Genres Error: ${res.status}`);
         (err as any).statusCode = res.status;
         (err as any).details = errorJson;
         throw err;

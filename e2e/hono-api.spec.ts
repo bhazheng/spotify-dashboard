@@ -100,5 +100,20 @@ test.describe("Hono.js Backend Universal Router", () => {
     const { honoClient } = await import("@/lib/hono-client");
     expect(honoClient).toBeDefined();
     expect(honoClient.api).toBeDefined();
+    expect(honoClient.api.vault).toBeDefined();
+    expect(honoClient.api.spotify).toBeDefined();
+
+    // Verify typecheck of RPC endpoints
+    const statsUrl = honoClient.api.vault.stats.$url();
+    expect(statsUrl.pathname).toBe("/api/vault/stats");
+
+    const meUrl = honoClient.api.spotify.me.$url();
+    expect(meUrl.pathname).toBe("/api/spotify/me");
+
+    // Test calling via RPC
+    const res = await honoClient.api.vault.stats.$get({
+      query: { userId: "test-user", start: "0", end: "1000", sortBy: "ms" },
+    });
+    expect(res.status).toBe(200);
   });
 });
