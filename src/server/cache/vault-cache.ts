@@ -46,24 +46,7 @@ export class VaultServerCache {
         let offset = 0;
         let hasMore = true;
 
-        let activeUserId = userId;
-        // Check if current userId has plays in D1; if not, check for single-user dataset
-        const countCheck = await D1Client.query(
-          `SELECT COUNT(*) as c FROM plays WHERE user_id = ?`,
-          [activeUserId]
-        ).catch(() => ({ results: [] }));
-        const currentCount = (countCheck.results?.[0] as any)?.c || 0;
-        if (currentCount === 0) {
-          const anyUserRes = await D1Client.query(
-            `SELECT DISTINCT user_id FROM plays LIMIT 2`
-          ).catch(() => ({ results: [] }));
-          if (anyUserRes.results?.length === 1) {
-            const fallbackId = (anyUserRes.results[0] as any).user_id;
-            if (fallbackId) activeUserId = fallbackId;
-          }
-        }
-
-        // High-Speed Queued Batched Extraction: 10,000 items per request without total limit
+        // High-Speed Queued Batched Extraction: 10,000 items per request without total limit (Strictly isolated by userId)
         while (hasMore) {
           const res = await D1Client.query(`
             SELECT
@@ -82,7 +65,7 @@ export class VaultServerCache {
             WHERE p.user_id = ?
             ORDER BY p.timestamp ASC
             LIMIT ? OFFSET ?
-          `, [activeUserId, BATCH_SIZE, offset]);
+          `, [userId, BATCH_SIZE, offset]);
 
           const rows: any[] = res.results || [];
           const count = rows.length;
