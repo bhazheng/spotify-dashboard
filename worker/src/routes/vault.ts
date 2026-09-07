@@ -209,7 +209,7 @@ vaultRouter.get("/api/vault/plays", async (c) => {
 });
 
 // 7. D1: Track Deep Dive
-vaultRouter.get("/api/vault/track", async (c) => {
+const handleTrackDive = async (c: any) => {
   const userId = c.get("userId");
   const id = c.req.query("id") || c.req.query("uri");
   const trackName = c.req.query("trackName") || "";
@@ -279,10 +279,15 @@ vaultRouter.get("/api/vault/track", async (c) => {
     },
     1800
   );
-});
+};
+
+vaultRouter.get("/api/vault/track", handleTrackDive);
+vaultRouter.get("/api/vault/track-dive", handleTrackDive);
+vaultRouter.get("/vault/track", handleTrackDive);
+vaultRouter.get("/vault/track-dive", handleTrackDive);
 
 // 8. D1: Album Deep Dive
-vaultRouter.get("/api/vault/album", async (c) => {
+const handleAlbumDive = async (c: any) => {
   const userId = c.get("userId");
   const id = c.req.query("id");
   const albumName = c.req.query("albumName") || "";
@@ -307,7 +312,7 @@ vaultRouter.get("/api/vault/album", async (c) => {
       WHERE p.user_id = ? AND (t.album_name = ? OR (LOWER(t.album_name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
       GROUP BY t.id
       ORDER BY plays DESC
-    `).bind(userId, albumName || canonicalAlbumId.split(":::")[0], albumName, artistName),
+    `).bind(userId, albumName, albumName, artistName),
     c.env.DB.prepare(`
       SELECT 
         strftime('%Y-%m', datetime(p.timestamp / 1000, 'unixepoch')) as ym,
@@ -318,7 +323,7 @@ vaultRouter.get("/api/vault/album", async (c) => {
       WHERE p.user_id = ? AND (t.album_name = ? OR (LOWER(t.album_name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
       GROUP BY ym
       ORDER BY ym ASC
-    `).bind(userId, albumName || canonicalAlbumId.split(":::")[0], albumName, artistName),
+    `).bind(userId, albumName, albumName, artistName),
     c.env.DB.prepare(`
       SELECT 
         COUNT(p.id) as totalPlays,
@@ -328,10 +333,10 @@ vaultRouter.get("/api/vault/album", async (c) => {
       FROM plays p
       JOIN tracks t ON p.track_uri = t.id
       WHERE p.user_id = ? AND (t.album_name = ? OR (LOWER(t.album_name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
-    `).bind(userId, albumName || canonicalAlbumId.split(":::")[0], albumName, artistName),
+    `).bind(userId, albumName, albumName, artistName),
   ]);
 
-  const albumInfo: any = albumInfoRes.results?.[0] || { name: albumName || canonicalAlbumId.split(":::")[0], artist: artistName };
+  const albumInfo: any = albumInfoRes.results?.[0] || { name: albumName, artist: artistName };
   const totals: any = totalsRes.results?.[0] || {};
 
   return jsonResponseWithCache(
@@ -355,7 +360,12 @@ vaultRouter.get("/api/vault/album", async (c) => {
     },
     1800
   );
-});
+};
+
+vaultRouter.get("/api/vault/album", handleAlbumDive);
+vaultRouter.get("/api/vault/album-dive", handleAlbumDive);
+vaultRouter.get("/vault/album", handleAlbumDive);
+vaultRouter.get("/vault/album-dive", handleAlbumDive);
 
 // 9. D1: Master Catalog Tracks
 vaultRouter.get("/api/vault/tracks", async (c) => {
@@ -531,7 +541,13 @@ const handleArtistDive = async (c: any) => {
 };
 
 vaultRouter.get("/api/vault/artist", handleArtistDive);
+vaultRouter.get("/api/vault/artist-dive", handleArtistDive);
 vaultRouter.get("/api/vault/artist/:name", handleArtistDive);
+vaultRouter.get("/api/vault/artist-dive/:name", handleArtistDive);
+vaultRouter.get("/vault/artist", handleArtistDive);
+vaultRouter.get("/vault/artist-dive", handleArtistDive);
+vaultRouter.get("/vault/artist/:name", handleArtistDive);
+vaultRouter.get("/vault/artist-dive/:name", handleArtistDive);
 
 // 13. D1: Batch Ingest
 vaultRouter.post("/api/vault/batch-ingest", async (c) => {

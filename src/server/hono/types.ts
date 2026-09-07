@@ -13,5 +13,6 @@ export type HonoEnv = {
   Variables: {
     userId: string;
     accessToken?: string;
+    session?: any;
   };
 };

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { HonoEnv } from "../types";
-import { auth, spotifyFetch, RestResponse, AnalyticsService } from "@/server";
+import { spotifyFetch, AnalyticsService } from "@/server";
 import {
   KMeansService,
   MarkovService,
@@ -17,22 +17,12 @@ import { EdgeCache } from "@/server/cache/edge-cache";
 import { VaultServerCache } from "@/server/cache/vault-cache";
 import { DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
 import { VaultAnalyticsResult } from "@/server/services/analytics-service";
+import { edgeCacheMatch, putEdgeCache } from "../middleware/cache";
 
 export const vaultRouter = new Hono<HonoEnv>();
 
-// Helper to resolve session and user ID
-async function resolveUser(c: any): Promise<string> {
-  const session = await auth().catch(() => null);
-  return (
-    c.req.query("userId") ||
-    c.req.header("X-User-Id") ||
-    (session?.user as any)?.id ||
-    session?.user?.email ||
-    "default-user"
-  );
-}
-
-function extractChartMetric(analytics: VaultAnalyticsResult, chart: string) {
+function extractChartMetric(analytics: VaultAnalyticsResult, chart?: string) {
+  if (!chart) return analytics;
   switch (chart.toLowerCase()) {
     case "velocity":
       return analytics.velocity;
@@ -61,20 +51,12 @@ function extractChartMetric(analytics: VaultAnalyticsResult, chart: string) {
   }
 }
 
-// 1. GET /api/vault/stats
-vaultRouter.get("/api/vault/stats", async (c) => {
+// 1. GET /stats (mounted at /api/vault/stats & /vault/stats)
+vaultRouter.get("/stats", edgeCacheMatch(1800), async (c) => {
   try {
-    const userId = await resolveUser(c);
+    const userId = c.get("userId");
     const start = parseInt(c.req.query("start") || "0", 10);
     const end = parseInt(c.req.query("end") || String(Date.now()), 10);
-
-    const cacheKeyUrl = `https://edge-cache.local/api/vault/stats?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}`;
-    const cachedResult = await EdgeCache.match(cacheKeyUrl);
-    if (cachedResult) {
-      return c.json(cachedResult, 200, {
-        "Cache-Control": "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
-      });
-    }
 
     try {
       const res = await D1Client.query(
@@ -102,7 +84,7 @@ vaultRouter.get("/api/vault/stats", async (c) => {
         source: "d1-secret-rest",
       };
 
-      await EdgeCache.put(cacheKeyUrl, payload, 1800);
+      await putEdgeCache(c, payload, 1800);
 
       return c.json(payload, 200, {
         "Cache-Control": "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
@@ -117,23 +99,15 @@ vaultRouter.get("/api/vault/stats", async (c) => {
   }
 });
 
-// 2. GET /api/vault/top-artists
-vaultRouter.get("/api/vault/top-artists", async (c) => {
+// 2. GET /top-artists (mounted at /api/vault/top-artists & /vault/top-artists)
+vaultRouter.get("/top-artists", edgeCacheMatch(1800), async (c) => {
   try {
-    const userId = await resolveUser(c);
+    const userId = c.get("userId");
     const start = parseInt(c.req.query("start") || "0", 10);
     const end = parseInt(c.req.query("end") || String(Date.now()), 10);
     const sortBy = (c.req.query("sortBy") === "plays" ? "plays" : "ms") as "plays" | "ms";
     const limit = Math.min(100, parseInt(c.req.query("limit") || "50", 10));
     const orderCol = sortBy === "plays" ? "plays" : "ms";
-
-    const cacheKeyUrl = `https://edge-cache.local/api/vault/top-artists?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}&limit=${limit}`;
-    const cachedResult = await EdgeCache.match(cacheKeyUrl);
-    if (cachedResult) {
-      return c.json(cachedResult, 200, {
-        "Cache-Control": "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
-      });
-    }
 
     try {
       const res = await D1Client.query(
@@ -155,7 +129,7 @@ vaultRouter.get("/api/vault/top-artists", async (c) => {
       );
 
       const topArtists = res.results || [];
-      await EdgeCache.put(cacheKeyUrl, topArtists, 1800);
+      await putEdgeCache(c, topArtists, 1800);
 
       return c.json(topArtists, 200, {
         "Cache-Control": "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
@@ -170,23 +144,15 @@ vaultRouter.get("/api/vault/top-artists", async (c) => {
   }
 });
 
-// 3. GET /api/vault/top-tracks
-vaultRouter.get("/api/vault/top-tracks", async (c) => {
+// 3. GET /top-tracks (mounted at /api/vault/top-tracks & /vault/top-tracks)
+vaultRouter.get("/top-tracks", edgeCacheMatch(1800), async (c) => {
   try {
-    const userId = await resolveUser(c);
+    const userId = c.get("userId");
     const start = parseInt(c.req.query("start") || "0", 10);
     const end = parseInt(c.req.query("end") || String(Date.now()), 10);
     const sortBy = (c.req.query("sortBy") === "plays" ? "plays" : "ms") as "plays" | "ms";
     const limit = Math.min(100, parseInt(c.req.query("limit") || "50", 10));
     const orderCol = sortBy === "plays" ? "plays" : "ms";
-
-    const cacheKeyUrl = `https://edge-cache.local/api/vault/top-tracks?userId=${encodeURIComponent(userId)}&start=${start}&end=${end}&sortBy=${sortBy}&limit=${limit}`;
-    const cachedResult = await EdgeCache.match(cacheKeyUrl);
-    if (cachedResult) {
-      return c.json(cachedResult, 200, {
-        "Cache-Control": "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
-      });
-    }
 
     try {
       const res = await D1Client.query(
@@ -210,7 +176,7 @@ vaultRouter.get("/api/vault/top-tracks", async (c) => {
       );
 
       const topTracks = res.results || [];
-      await EdgeCache.put(cacheKeyUrl, topTracks, 1800);
+      await putEdgeCache(c, topTracks, 1800);
 
       return c.json(topTracks, 200, {
         "Cache-Control": "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
@@ -225,10 +191,10 @@ vaultRouter.get("/api/vault/top-tracks", async (c) => {
   }
 });
 
-// 4. GET & DELETE /api/vault/plays
-vaultRouter.get("/api/vault/plays", async (c) => {
+// 4. GET & DELETE /plays
+vaultRouter.get("/plays", async (c) => {
   try {
-    const userId = await resolveUser(c);
+    const userId = c.get("userId");
     const start = parseInt(c.req.query("start") || "0", 10);
     const end = parseInt(c.req.query("end") || String(Date.now()), 10);
     const limit = Math.min(50000, parseInt(c.req.query("limit") || "20000", 10));
@@ -265,9 +231,9 @@ vaultRouter.get("/api/vault/plays", async (c) => {
   }
 });
 
-vaultRouter.delete("/api/vault/plays", async (c) => {
+vaultRouter.delete("/plays", async (c) => {
   try {
-    const userId = await resolveUser(c);
+    const userId = c.get("userId");
     await D1Client.query(`DELETE FROM plays WHERE user_id = ?`, [userId]);
     VaultServerCache.invalidate(userId);
     return c.json({ success: true, message: "Plays successfully cleared." });
@@ -276,24 +242,14 @@ vaultRouter.delete("/api/vault/plays", async (c) => {
   }
 });
 
-// 5. GET /api/vault/analytics & /api/vault/analytics/:chart
+// 5. GET /analytics & /analytics/:chart
 const handleAnalytics = async (c: any) => {
   try {
-    const userId = await resolveUser(c);
+    const userId = c.get("userId");
     const chart = c.req.param("chart") || c.req.query("chart") || c.req.query("metric") || "";
     const start = c.req.query("start") ? Number(c.req.query("start")) : 0;
     const end = c.req.query("end") ? Number(c.req.query("end")) : Date.now();
     const tzOffset = c.req.query("tzOffset") ? Number(c.req.query("tzOffset")) : 0;
-
-    const cacheKeyUrl = `https://edge-cache.local/api/vault/analytics?userId=${encodeURIComponent(userId)}&chart=${chart}&start=${start}&end=${end}&tzOffset=${tzOffset}`;
-    try {
-      const cachedResult = await EdgeCache.match(cacheKeyUrl);
-      if (cachedResult !== null && cachedResult !== undefined) {
-        return c.json(cachedResult, 200, {
-          "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
-        });
-      }
-    } catch {}
 
     const allPlays = await VaultServerCache.getPlaysForUser(userId).catch(() => []);
     if (!allPlays || allPlays.length === 0) {
@@ -305,11 +261,9 @@ const handleAnalytics = async (c: any) => {
     const dateRange: DateRangeFilter = start > 0 ? { start, end } : { start: 0, end: Date.now() };
 
     const fullAnalytics = AnalyticsService.computeVaultAnalytics(filteredPlays, dateRange, timezone);
-    const chartData = chart ? extractChartMetric(fullAnalytics, chart) : fullAnalytics;
+    const chartData = extractChartMetric(fullAnalytics, chart);
 
-    try {
-      await EdgeCache.put(cacheKeyUrl, chartData, 86400);
-    } catch {}
+    await putEdgeCache(c, chartData, 86400);
 
     return c.json(chartData, 200, {
       "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
@@ -320,13 +274,13 @@ const handleAnalytics = async (c: any) => {
   }
 };
 
-vaultRouter.get("/api/vault/analytics", handleAnalytics);
-vaultRouter.get("/api/vault/analytics/:chart", handleAnalytics);
+vaultRouter.get("/analytics", edgeCacheMatch(86400), handleAnalytics);
+vaultRouter.get("/analytics/:chart", edgeCacheMatch(86400), handleAnalytics);
 
-// 6. GET /api/vault/ml
-vaultRouter.get("/api/vault/ml", async (c) => {
+// 6. GET /ml
+vaultRouter.get("/ml", edgeCacheMatch(86400), async (c) => {
   try {
-    const userId = await resolveUser(c);
+    const userId = c.get("userId");
     const model = c.req.query("model");
     const start = c.req.query("start") ? Number(c.req.query("start")) : 0;
     const end = c.req.query("end") ? Number(c.req.query("end")) : Date.now();
@@ -336,16 +290,6 @@ vaultRouter.get("/api/vault/ml", async (c) => {
     if (!model) {
       return c.json({ error: "Missing required 'model' parameter." }, 400);
     }
-
-    const cacheKeyUrl = `https://edge-cache.local/api/vault/ml?userId=${encodeURIComponent(userId)}&model=${model}&start=${start}&end=${end}&params=${encodeURIComponent(paramsRaw || "")}`;
-    try {
-      const cachedResult = await EdgeCache.match(cacheKeyUrl);
-      if (cachedResult) {
-        return c.json(cachedResult, 200, {
-          "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
-        });
-      }
-    } catch {}
 
     const allPlays = await VaultServerCache.getPlaysForUser(userId).catch(() => []);
     if (!allPlays || allPlays.length === 0) {
@@ -390,9 +334,7 @@ vaultRouter.get("/api/vault/ml", async (c) => {
         return c.json({ error: `Unknown ML model: ${model}` }, 400);
     }
 
-    try {
-      await EdgeCache.put(cacheKeyUrl, result, 86400);
-    } catch {}
+    await putEdgeCache(c, result, 86400);
 
     return c.json(result, 200, {
       "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
@@ -403,10 +345,10 @@ vaultRouter.get("/api/vault/ml", async (c) => {
   }
 });
 
-// 7. GET /api/vault/track-dive
-vaultRouter.get("/api/vault/track-dive", async (c) => {
+// 7. GET /track & /track-dive
+const handleTrackDive = async (c: any) => {
   try {
-    const userId = await resolveUser(c);
+    const userId = c.get("userId");
     const id = c.req.query("id") || c.req.query("uri");
     const trackName = c.req.query("trackName");
     const artistName = c.req.query("artistName");
@@ -416,16 +358,6 @@ vaultRouter.get("/api/vault/track-dive", async (c) => {
     }
 
     const canonicalTrackId = id || `local:${(artistName || "").toLowerCase()}:${(trackName || "").toLowerCase()}`;
-    const cacheKeyUrl = `https://edge-cache.local/api/vault/track-dive?userId=${encodeURIComponent(userId)}&id=${encodeURIComponent(canonicalTrackId)}`;
-
-    try {
-      const cachedResult = await EdgeCache.match(cacheKeyUrl);
-      if (cachedResult) {
-        return c.json(cachedResult, 200, {
-          "Cache-Control": "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
-        });
-      }
-    } catch {}
 
     const batchRes = await D1Client.batch([
       {
@@ -498,9 +430,7 @@ vaultRouter.get("/api/vault/track-dive", async (c) => {
       })),
     };
 
-    try {
-      await EdgeCache.put(cacheKeyUrl, payload, 3600);
-    } catch {}
+    await putEdgeCache(c, payload, 3600);
 
     return c.json(payload, 200, {
       "Cache-Control": "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
@@ -509,12 +439,15 @@ vaultRouter.get("/api/vault/track-dive", async (c) => {
     console.warn("[GET /api/vault/track-dive] Error:", error);
     return c.json(null, 200);
   }
-});
+};
 
-// 8. GET /api/vault/album-dive
-vaultRouter.get("/api/vault/album-dive", async (c) => {
+vaultRouter.get("/track", edgeCacheMatch(3600), handleTrackDive);
+vaultRouter.get("/track-dive", edgeCacheMatch(3600), handleTrackDive);
+
+// 8. GET /album & /album-dive
+const handleAlbumDive = async (c: any) => {
   try {
-    const userId = await resolveUser(c);
+    const userId = c.get("userId");
     const id = c.req.query("id");
     const albumName = c.req.query("albumName");
     const artistName = c.req.query("artistName");
@@ -525,16 +458,6 @@ vaultRouter.get("/api/vault/album-dive", async (c) => {
 
     const canonicalAlbumId = id || `${albumName}:::${artistName}`;
     const targetAlbumName = albumName || canonicalAlbumId.split(":::")[0];
-    const cacheKeyUrl = `https://edge-cache.local/api/vault/album-dive?userId=${encodeURIComponent(userId)}&id=${encodeURIComponent(canonicalAlbumId)}`;
-
-    try {
-      const cachedResult = await EdgeCache.match(cacheKeyUrl);
-      if (cachedResult) {
-        return c.json(cachedResult, 200, {
-          "Cache-Control": "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
-        });
-      }
-    } catch {}
 
     const batchRes = await D1Client.batch([
       {
@@ -618,9 +541,7 @@ vaultRouter.get("/api/vault/album-dive", async (c) => {
       })),
     };
 
-    try {
-      await EdgeCache.put(cacheKeyUrl, payload, 3600);
-    } catch {}
+    await putEdgeCache(c, payload, 3600);
 
     return c.json(payload, 200, {
       "Cache-Control": "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
@@ -629,27 +550,20 @@ vaultRouter.get("/api/vault/album-dive", async (c) => {
     console.warn("[GET /api/vault/album-dive] Error:", error);
     return c.json(null, 200);
   }
-});
+};
 
-// 9. GET /api/vault/artist-dive
-vaultRouter.get("/api/vault/artist-dive", async (c) => {
+vaultRouter.get("/album", edgeCacheMatch(3600), handleAlbumDive);
+vaultRouter.get("/album-dive", edgeCacheMatch(3600), handleAlbumDive);
+
+// 9. GET /artist & /artist-dive
+const handleArtistDive = async (c: any) => {
   try {
-    const userId = await resolveUser(c);
-    const artistName = c.req.query("artistName");
+    const userId = c.get("userId");
+    const artistName = c.req.param("name") || c.req.query("artistName") || c.req.query("name");
 
     if (!artistName) {
       return c.json({ error: "Missing required query parameter: 'artistName'." }, 400);
     }
-
-    const cacheKeyUrl = `https://edge-cache.local/api/vault/artist-dive?userId=${encodeURIComponent(userId)}&artistName=${encodeURIComponent(artistName.toLowerCase())}`;
-    try {
-      const cachedResult = await EdgeCache.match(cacheKeyUrl);
-      if (cachedResult) {
-        return c.json(cachedResult, 200, {
-          "Cache-Control": "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
-        });
-      }
-    } catch {}
 
     const batchRes = await D1Client.batch([
       {
@@ -758,9 +672,7 @@ vaultRouter.get("/api/vault/artist-dive", async (c) => {
       })),
     };
 
-    try {
-      await EdgeCache.put(cacheKeyUrl, payload, 3600);
-    } catch {}
+    await putEdgeCache(c, payload, 3600);
 
     return c.json(payload, 200, {
       "Cache-Control": "public, s-maxage=3600, max-age=3600, stale-while-revalidate=86400",
@@ -769,10 +681,15 @@ vaultRouter.get("/api/vault/artist-dive", async (c) => {
     console.warn("[GET /api/vault/artist-dive] Error:", error);
     return c.json(null, 200);
   }
-});
+};
 
-// 10. GET & PUT /api/vault/tracks
-vaultRouter.get("/api/vault/tracks", async (c) => {
+vaultRouter.get("/artist", edgeCacheMatch(3600), handleArtistDive);
+vaultRouter.get("/artist-dive", edgeCacheMatch(3600), handleArtistDive);
+vaultRouter.get("/artist/:name", edgeCacheMatch(3600), handleArtistDive);
+vaultRouter.get("/artist-dive/:name", edgeCacheMatch(3600), handleArtistDive);
+
+// 10. GET & PUT /tracks
+vaultRouter.get("/tracks", async (c) => {
   try {
     const query = c.req.query("q") || "";
     const limit = parseInt(c.req.query("limit") || "50", 10);
@@ -792,7 +709,7 @@ vaultRouter.get("/api/vault/tracks", async (c) => {
   }
 });
 
-vaultRouter.get("/api/vault/tracks/:id", async (c) => {
+vaultRouter.get("/tracks/:id", async (c) => {
   try {
     const id = c.req.param("id");
     const track = await D1Client.table("tracks").get(id);
@@ -803,7 +720,7 @@ vaultRouter.get("/api/vault/tracks/:id", async (c) => {
   }
 });
 
-vaultRouter.put("/api/vault/tracks/:id", async (c) => {
+vaultRouter.put("/tracks/:id", async (c) => {
   try {
     const id = c.req.param("id");
     const body = await c.req.json().catch(() => ({}));
@@ -832,8 +749,8 @@ vaultRouter.put("/api/vault/tracks/:id", async (c) => {
   }
 });
 
-// 11. GET, POST, PUT /api/vault/albums
-vaultRouter.get("/api/vault/albums", async (c) => {
+// 11. GET, POST, PUT /albums
+vaultRouter.get("/albums", async (c) => {
   try {
     const query = c.req.query("q") || "";
     const limit = parseInt(c.req.query("limit") || "50", 10);
@@ -857,7 +774,7 @@ vaultRouter.get("/api/vault/albums", async (c) => {
   }
 });
 
-vaultRouter.post("/api/vault/albums", async (c) => {
+vaultRouter.post("/albums", async (c) => {
   try {
     const body = await c.req.json().catch(() => ({}));
     const { name, artist, imageUrl, releaseDate } = body;
@@ -881,7 +798,7 @@ vaultRouter.post("/api/vault/albums", async (c) => {
   }
 });
 
-vaultRouter.get("/api/vault/albums/:id", async (c) => {
+vaultRouter.get("/albums/:id", async (c) => {
   try {
     const id = c.req.param("id");
     const album = await D1Client.table("albums").get(id);
@@ -892,7 +809,7 @@ vaultRouter.get("/api/vault/albums/:id", async (c) => {
   }
 });
 
-vaultRouter.put("/api/vault/albums/:id", async (c) => {
+vaultRouter.put("/albums/:id", async (c) => {
   try {
     const id = c.req.param("id");
     const body = await c.req.json().catch(() => ({}));
@@ -911,8 +828,8 @@ vaultRouter.put("/api/vault/albums/:id", async (c) => {
   }
 });
 
-// 12. GET /api/vault/artists
-vaultRouter.get("/api/vault/artists", async (c) => {
+// 12. GET /artists
+vaultRouter.get("/artists", async (c) => {
   try {
     const limit = parseInt(c.req.query("limit") || "50", 10);
     const sortBy = c.req.query("sort_by") || "total_plays";
@@ -929,11 +846,11 @@ vaultRouter.get("/api/vault/artists", async (c) => {
   }
 });
 
-// 13. POST /api/vault/enrich
-vaultRouter.post("/api/vault/enrich", async (c) => {
+// 13. POST /enrich
+vaultRouter.post("/enrich", async (c) => {
   try {
-    const session = await auth();
-    if (!session?.accessToken) {
+    const accessToken = c.get("accessToken");
+    if (!accessToken) {
       return c.json({ error: "Unauthorized: Missing access token" }, 401);
     }
 
@@ -954,7 +871,7 @@ vaultRouter.post("/api/vault/enrich", async (c) => {
       return c.json({ tracks: [] });
     }
 
-    const data = await spotifyFetch<any>(`/tracks?ids=${cleanIds}`, session.accessToken);
+    const data = await spotifyFetch<any>(`/tracks?ids=${cleanIds}`, accessToken);
     return c.json(
       { tracks: data?.tracks || [] },
       200,
@@ -969,8 +886,8 @@ vaultRouter.post("/api/vault/enrich", async (c) => {
   }
 });
 
-// 14. GET /api/vault/health
-vaultRouter.get("/api/vault/health", async (c) => {
+// 14. GET /health
+vaultRouter.get("/health", async (c) => {
   let isD1Healthy = false;
   try {
     const res = await D1Client.query("SELECT 1 as alive;");
@@ -988,11 +905,11 @@ vaultRouter.get("/api/vault/health", async (c) => {
   });
 });
 
-// 15. ALL /api/vault/backup-zip
-vaultRouter.all("/api/vault/backup-zip", async (c) => {
+// 15. ALL /backup-zip
+vaultRouter.all("/backup-zip", async (c) => {
   const method = c.req.method;
   if (method !== "PUT" && method !== "POST") return c.text("Method Not Allowed", 405);
-  const userId = await resolveUser(c);
+  const userId = c.get("userId");
   const latestKey = `backups/${userId}/latest_spotify_vault.zip`;
   const archiveKey = `backups/${userId}/${Date.now()}_my_spotify_data.zip`;
   const body = await c.req.arrayBuffer();
@@ -1007,10 +924,10 @@ vaultRouter.all("/api/vault/backup-zip", async (c) => {
   return c.json({ success: true, key: latestKey, archiveKey, sizeBytes: body.byteLength, userId });
 });
 
-// 16. ALL /api/vault/model/:modelName
-vaultRouter.all("/api/vault/model/:modelName", async (c) => {
+// 16. ALL /model/:modelName
+vaultRouter.all("/model/:modelName", async (c) => {
   const method = c.req.method;
-  const userId = await resolveUser(c);
+  const userId = c.get("userId");
   const modelName = decodeURIComponent(c.req.param("modelName") || "unknown-model");
   const key = `models/${userId}/${modelName}.json`;
 
@@ -1042,9 +959,9 @@ vaultRouter.all("/api/vault/model/:modelName", async (c) => {
   return c.text("Method Not Allowed", 405);
 });
 
-// 17. POST /api/vault/batch-ingest
-vaultRouter.post("/api/vault/batch-ingest", async (c) => {
-  const userId = await resolveUser(c);
+// 17. POST /batch-ingest
+vaultRouter.post("/batch-ingest", async (c) => {
+  const userId = c.get("userId");
   const body = (await c.req.json().catch(() => ({}))) as any;
   const rawRecords = Array.isArray(body) ? body : body.records;
   const requestUserId = body.userId || userId;

@@ -1,22 +1,13 @@
 import { Hono } from "hono";
 import { HonoEnv } from "../types";
-import { auth, spotifyFetch, RestResponse } from "@/server";
+import { spotifyFetch } from "@/server";
 
 export const spotifyRouter = new Hono<HonoEnv>();
 
-async function getAccessToken(c: any): Promise<string | null> {
-  const session = await auth().catch(() => null);
-  return (
-    session?.accessToken ||
-    c.req.header("Authorization")?.replace(/^Bearer\s+/i, "") ||
-    null
-  );
-}
-
-// 1. GET /api/spotify/me
-spotifyRouter.get("/api/spotify/me", async (c) => {
+// 1. GET /me (mounted at /api/spotify/me & /spotify/me)
+spotifyRouter.get("/me", async (c) => {
   try {
-    const token = await getAccessToken(c);
+    const token = c.get("accessToken");
     if (!token) return c.json(null, 200);
 
     try {
@@ -30,10 +21,10 @@ spotifyRouter.get("/api/spotify/me", async (c) => {
   }
 });
 
-// 2. GET /api/spotify/playlists
-spotifyRouter.get("/api/spotify/playlists", async (c) => {
+// 2. GET /playlists
+spotifyRouter.get("/playlists", async (c) => {
   try {
-    const token = await getAccessToken(c);
+    const token = c.get("accessToken");
     if (!token) return c.json([], 200);
 
     try {
@@ -51,10 +42,10 @@ spotifyRouter.get("/api/spotify/playlists", async (c) => {
   }
 });
 
-// 3. GET /api/spotify/genres
-spotifyRouter.get("/api/spotify/genres", async (c) => {
+// 3. GET /genres
+spotifyRouter.get("/genres", async (c) => {
   try {
-    const token = await getAccessToken(c);
+    const token = c.get("accessToken");
     if (!token) {
       return c.json({ error: "Missing Spotify OAuth access token." }, 401);
     }
@@ -113,12 +104,12 @@ spotifyRouter.get("/api/spotify/genres", async (c) => {
   }
 });
 
-// 4. GET /api/spotify/telemetry
+// 4. GET /telemetry
 const MATRIX_COLORS = ["#fabd2f", "#8ec07c", "#fe8019", "#b8bb26", "#d3869b", "#83a598", "#fb4934", "#928374"];
 
-spotifyRouter.get("/api/spotify/telemetry", async (c) => {
+spotifyRouter.get("/telemetry", async (c) => {
   try {
-    const token = await getAccessToken(c);
+    const token = c.get("accessToken");
     if (!token) {
       return c.json({ error: "Authentication required." }, 401);
     }
@@ -232,10 +223,10 @@ spotifyRouter.get("/api/spotify/telemetry", async (c) => {
   }
 });
 
-// 5. GET /api/spotify/top-tracks
-spotifyRouter.get("/api/spotify/top-tracks", async (c) => {
+// 5. GET /top-tracks
+spotifyRouter.get("/top-tracks", async (c) => {
   try {
-    const token = await getAccessToken(c);
+    const token = c.get("accessToken");
     if (!token) return c.json([], 200);
 
     const timeRange = c.req.query("time_range") || "medium_term";
@@ -279,10 +270,10 @@ spotifyRouter.get("/api/spotify/top-tracks", async (c) => {
   }
 });
 
-// 6. GET /api/spotify/top-artists
-spotifyRouter.get("/api/spotify/top-artists", async (c) => {
+// 6. GET /top-artists
+spotifyRouter.get("/top-artists", async (c) => {
   try {
-    const token = await getAccessToken(c);
+    const token = c.get("accessToken");
     if (!token) return c.json([], 200);
 
     const timeRange = c.req.query("time_range") || "medium_term";
@@ -326,10 +317,10 @@ spotifyRouter.get("/api/spotify/top-artists", async (c) => {
   }
 });
 
-// 7. GET /api/spotify/recently-played
-spotifyRouter.get("/api/spotify/recently-played", async (c) => {
+// 7. GET /recently-played
+spotifyRouter.get("/recently-played", async (c) => {
   try {
-    const token = await getAccessToken(c);
+    const token = c.get("accessToken");
     if (!token) return c.json([], 200);
 
     try {
@@ -349,13 +340,13 @@ spotifyRouter.get("/api/spotify/recently-played", async (c) => {
   }
 });
 
-// 8. GET /api/spotify/track-preview
-spotifyRouter.get("/api/spotify/track-preview", async (c) => {
+// 8. GET /track-preview
+spotifyRouter.get("/track-preview", async (c) => {
   try {
     const rawId = c.req.query("id") || c.req.query("uri");
     const trackName = c.req.query("track");
     const artistName = c.req.query("artist");
-    const accessToken = await getAccessToken(c) || undefined;
+    const accessToken = c.get("accessToken");
 
     if (rawId) {
       const cleanId = rawId.replace("spotify:track:", "").trim();
@@ -416,12 +407,12 @@ spotifyRouter.get("/api/spotify/track-preview", async (c) => {
   }
 });
 
-// 9. GET /api/spotify/artist-image
-spotifyRouter.get("/api/spotify/artist-image", async (c) => {
+// 9. GET /artist-image
+spotifyRouter.get("/artist-image", async (c) => {
   try {
     const rawId = c.req.query("id") || c.req.query("uri");
     const artistName = c.req.query("artist") || c.req.query("name");
-    const accessToken = await getAccessToken(c) || undefined;
+    const accessToken = c.get("accessToken");
 
     if (rawId) {
       const cleanId = rawId.replace("spotify:artist:", "").trim();
@@ -476,13 +467,13 @@ spotifyRouter.get("/api/spotify/artist-image", async (c) => {
   }
 });
 
-// 10. GET /api/spotify/album-preview
-spotifyRouter.get("/api/spotify/album-preview", async (c) => {
+// 10. GET /album-preview
+spotifyRouter.get("/album-preview", async (c) => {
   try {
     const rawId = c.req.query("id") || c.req.query("uri");
     const albumName = c.req.query("album") || c.req.query("name");
     const artistName = c.req.query("artist");
-    const accessToken = await getAccessToken(c) || undefined;
+    const accessToken = c.get("accessToken");
 
     if (rawId) {
       const cleanId = rawId.replace("spotify:album:", "").trim();
@@ -541,10 +532,10 @@ spotifyRouter.get("/api/spotify/album-preview", async (c) => {
   }
 });
 
-// 11. GET & POST /api/spotify/player
-spotifyRouter.get("/api/spotify/player", async (c) => {
+// 11. GET & POST /player
+spotifyRouter.get("/player", async (c) => {
   try {
-    const token = await getAccessToken(c);
+    const token = c.get("accessToken");
     if (!token) {
       return c.json({ is_playing: false, item: null }, 200);
     }
@@ -562,9 +553,9 @@ spotifyRouter.get("/api/spotify/player", async (c) => {
   }
 });
 
-spotifyRouter.post("/api/spotify/player", async (c) => {
+spotifyRouter.post("/player", async (c) => {
   try {
-    const token = await getAccessToken(c);
+    const token = c.get("accessToken");
     if (!token) {
       return c.json({ success: false, message: "Authentication required" }, 200);
     }

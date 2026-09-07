@@ -1,15 +1,18 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { secureHeaders } from "hono/secure-headers";
 import { HonoEnv } from "./types";
+import { userMiddleware } from "./middleware/user";
 import { vaultRouter } from "./routes/vault";
 import { spotifyRouter } from "./routes/spotify";
 import { d1Router } from "./routes/d1";
 
 export const app = new Hono<HonoEnv>();
 
-// 1. Logger
+// 1. Logger & Security Headers
 app.use("*", logger());
+app.use("*", secureHeaders());
 
 // 2. Global CORS
 app.use(
@@ -28,19 +31,31 @@ app.use(
   })
 );
 
-// 3. Mount Sub-Routers
-app.get("/api/health", (c) => {
-  return c.json({
+// 3. User & Session Resolution Middleware
+app.use("*", userMiddleware);
+
+// 4. Health Check
+const healthHandler = (c: any) =>
+  c.json({
     status: "ok",
-    framework: "Hono.js",
+    framework: "Hono.js v4",
     edge: "Cloudflare Workers + OpenNext Active",
+    timestamp: new Date().toISOString(),
   });
-});
-app.route("/", vaultRouter);
-app.route("/", spotifyRouter);
+
+app.get("/api/health", healthHandler);
+app.get("/health", healthHandler);
+
+// 5. Mount Sub-Routers
+app.route("/api/vault", vaultRouter);
+app.route("/vault", vaultRouter);
+
+app.route("/api/spotify", spotifyRouter);
+app.route("/spotify", spotifyRouter);
+
 app.route("/", d1Router);
 
-// 4. Global Error Handling
+// 6. Global Error Handling
 app.onError((err, c) => {
   console.error("[Hono Backend Error]:", err);
   if (err.message?.includes("no such table")) {
@@ -55,9 +70,10 @@ app.onError((err, c) => {
   return c.json({ error: err.message || "Internal Server Error" }, 500);
 });
 
-// 5. Global 404
+// 7. Global 404
 app.notFound((c) => {
   return c.json({ error: "Endpoint Not Found", path: c.req.path }, 404);
 });
 
+export type AppType = typeof app;
 export default app;
