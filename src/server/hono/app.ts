@@ -10,7 +10,7 @@ import { d1Router } from "./routes/d1";
 
 export const app = new Hono<HonoEnv>();
 
-// 1. Logger & Security Headers
+// 1. Standard Middlewares: Logger & Security Headers
 app.use("*", logger());
 app.use("*", secureHeaders());
 
@@ -46,14 +46,13 @@ const healthHandler = (c: any) =>
 app.get("/api/health", healthHandler);
 app.get("/health", healthHandler);
 
-// 5. Mount Sub-Routers
-app.route("/api/vault", vaultRouter);
-app.route("/vault", vaultRouter);
-
-app.route("/api/spotify", spotifyRouter);
-app.route("/spotify", spotifyRouter);
-
-app.route("/", d1Router);
+// 5. Chained Sub-Routers for Complete RPC Type Inference (Context7 Best Practice)
+export const routes = app
+  .route("/api/vault", vaultRouter)
+  .route("/vault", vaultRouter)
+  .route("/api/spotify", spotifyRouter)
+  .route("/spotify", spotifyRouter)
+  .route("/", d1Router);
 
 // 6. Global Error Handling
 app.onError((err, c) => {
@@ -75,5 +74,5 @@ app.notFound((c) => {
   return c.json({ error: "Endpoint Not Found", path: c.req.path }, 404);
 });
 
-export type AppType = typeof app;
+export type AppType = typeof routes;
 export default app;

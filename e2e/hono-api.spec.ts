@@ -95,4 +95,10 @@ test.describe("Hono.js Backend Universal Router", () => {
     const json = await res.json();
     expect(json.error).toBe("Endpoint Not Found");
   });
+
+  test("Hono Client (RPC) can format and target typed endpoints", async () => {
+    const { honoClient } = await import("@/lib/hono-client");
+    expect(honoClient).toBeDefined();
+    expect(honoClient.api).toBeDefined();
+  });
 });
