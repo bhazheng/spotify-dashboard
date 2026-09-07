@@ -8,6 +8,9 @@
     "init:db": "wrangler d1 execute spotify-vault-db --local --file=./schema.sql",
     "deploy": "wrangler deploy"
   },
+  "dependencies": {
+    "hono": "^4.13.7"
+  },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20240909.0",
     "typescript": "^5.0.0",

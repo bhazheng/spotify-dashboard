@@ -70,21 +70,14 @@ export class VaultServerCache {
           const rows: any[] = res.results || [];
           const count = rows.length;
 
-          // Fast zero-allocation loop
+          // Fast in-place zero-allocation loop: avoid creating 250k new heap objects
           for (let i = 0; i < count; i++) {
             const row = rows[i];
-            rawPlays.push({
-              ts: row.ts,
-              ms_played: row.ms_played || 0,
-              master_metadata_track_name: row.master_metadata_track_name || "Unknown Track",
-              master_metadata_album_artist_name: row.master_metadata_album_artist_name || "Unknown Artist",
-              master_metadata_album_album_name: row.master_metadata_album_album_name || "Unknown Album",
-              album_image_url: row.album_image_url,
-              reason_start: row.reason_start || "",
-              reason_end: row.reason_end || "",
-              platform: row.platform || "",
-              spotify_track_uri: row.spotify_track_uri || "",
-            });
+            if (row.ms_played === undefined || row.ms_played === null) row.ms_played = 0;
+            if (!row.master_metadata_track_name) row.master_metadata_track_name = "Unknown Track";
+            if (!row.master_metadata_album_artist_name) row.master_metadata_album_artist_name = "Unknown Artist";
+            if (!row.master_metadata_album_album_name) row.master_metadata_album_album_name = "Unknown Album";
+            rawPlays.push(row);
           }
 
           if (count < BATCH_SIZE) {

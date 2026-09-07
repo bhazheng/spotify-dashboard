@@ -8,6 +8,9 @@ import { VaultAnalyticsResult } from "@/server/services/analytics-service";
 const chartAnalyticsCache = new Map<string, { cachedAt: number; data: any }>();
 const inFlightChartPromises = new Map<string, Promise<any>>();
 
+// Global sequential fetch queue to prevent concurrent CPU exhaustion on edge isolates
+let globalFetchQueue: Promise<void> = Promise.resolve();
+
 export type AnalyticsMetricType =
   | "all"
   | "velocity"
@@ -84,26 +87,35 @@ export function useVaultMetric<T>(
     const fetchChartMetric = async () => {
       setLoading(true);
       try {
-        // 2. Dedicated Single-Flight REST API fetch per chart
+        // 2. Dedicated Single-Flight REST API fetch per chart with sequential queuing
         if (!inFlightChartPromises.has(cacheKey)) {
           const endpoint = getEndpointForMetric(metric);
           const start = dateRange ? dateRange.start : 0;
           const end = dateRange ? dateRange.end : Date.now();
 
-          const promise = (async () => {
-            const res = await fetch(
-              `${endpoint}?start=${start}&end=${end}&tzOffset=${timezone.offsetMinutes}`
-            );
+          const promise = new Promise<any>((resolve, reject) => {
+            globalFetchQueue = globalFetchQueue
+              .then(async () => {
+                // Short 30ms yield to allow isolate microtasks to settle
+                await new Promise((r) => setTimeout(r, 30));
 
-            if (!res.ok) {
-              const errJson = await res.json().catch(() => ({}));
-              throw new Error(errJson.message || `Server chart error: ${res.status}`);
-            }
+                const res = await fetch(
+                  `${endpoint}?start=${start}&end=${end}&tzOffset=${timezone.offsetMinutes}`
+                );
 
-            const result = await res.json();
-            chartAnalyticsCache.set(cacheKey, { cachedAt: Date.now(), data: result });
-            return result;
-          })();
+                if (!res.ok) {
+                  const errJson = await res.json().catch(() => ({}));
+                  throw new Error(errJson.message || `Server chart error: ${res.status}`);
+                }
+
+                const result = await res.json();
+                chartAnalyticsCache.set(cacheKey, { cachedAt: Date.now(), data: result });
+                resolve(result);
+              })
+              .catch((err) => {
+                reject(err);
+              });
+          });
 
           inFlightChartPromises.set(cacheKey, promise);
         }

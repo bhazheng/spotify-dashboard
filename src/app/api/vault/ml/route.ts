@@ -57,36 +57,40 @@ export async function GET(req: NextRequest) {
     // 3. Filter cached plays in-memory (0ms latency, zero database I/O)
     const filteredPlays = VaultServerCache.filterPlaysByRange(allPlays, start, end);
 
+    // To prevent Cloudflare Worker isolate CPU limit exhaustion (>50ms) on massive histories (250k+ plays),
+    // calibrate training sample to the most recent 25,000 plays if necessary
+    const mlPlays = filteredPlays.length > 25000 ? filteredPlays.slice(filteredPlays.length - 25000) : filteredPlays;
+
     const dateRange: DateRangeFilter = start > 0 ? { start, end } : { start: 0, end: Date.now() };
     let result: any = null;
 
     switch (model) {
       case "kmeans":
-        result = KMeansService.runContextClustering(filteredPlays, dateRange, params?.k || 4);
+        result = KMeansService.runContextClustering(mlPlays, dateRange, params?.k || 4);
         break;
       case "markov":
-        result = MarkovService.buildTransitionMatrix(filteredPlays, dateRange, params?.seedTrack);
+        result = MarkovService.buildTransitionMatrix(mlPlays, dateRange, params?.seedTrack);
         break;
       case "skip":
-        result = SkipClassifierService.runSkipClassification(filteredPlays, dateRange);
+        result = SkipClassifierService.runSkipClassification(mlPlays, dateRange);
         break;
       case "taste":
-        result = TasteEvolutionService.runTasteEvolution(filteredPlays);
+        result = TasteEvolutionService.runTasteEvolution(mlPlays);
         break;
       case "obsession":
-        result = ObsessionLifecycleService.runObsessionLifecycle(filteredPlays, dateRange);
+        result = ObsessionLifecycleService.runObsessionLifecycle(mlPlays, dateRange);
         break;
       case "anomaly":
-        result = AnomalyRediscoveryService.runRediscovery(filteredPlays, dateRange);
+        result = AnomalyRediscoveryService.runRediscovery(mlPlays, dateRange);
         break;
       case "migration":
-        result = GenreMigrationService.runGenreMigration(filteredPlays);
+        result = GenreMigrationService.runGenreMigration(mlPlays);
         break;
       case "personality":
-        result = PersonalityProfilerService.runProfiling(filteredPlays, dateRange);
+        result = PersonalityProfilerService.runProfiling(mlPlays, dateRange);
         break;
       case "capsule":
-        result = SoundCapsuleService.runSoundCapsule(filteredPlays, dateRange, params?.targetPeriod);
+        result = SoundCapsuleService.runSoundCapsule(mlPlays, dateRange, params?.targetPeriod);
         break;
       default:
         return RestResponse.badRequest(`Unknown ML model: ${model}`);
