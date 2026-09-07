@@ -146,7 +146,7 @@ export default function VaultPage() {
     const checkExistingData = async () => {
       try {
         const start = 0;
-        const end = Date.now();
+        const end = 0;
 
         // 1. Step 1: Summary KPI Stats (instant overview via Hono RPC)
         const res = await honoClient.api.vault.stats.$get({
@@ -244,7 +244,7 @@ export default function VaultPage() {
       setIsQuerying(true);
       try {
         const start = dateRange ? dateRange.start : 0;
-        const end = dateRange ? dateRange.end : Date.now();
+        const end = dateRange ? dateRange.end : 0;
 
         const res = await honoClient.api.vault.stats.$get({
           query: {

@@ -55,22 +55,17 @@ function extractChartMetric(analytics: VaultAnalyticsResult, chart?: string) {
 vaultRouter.get("/stats", edgeCacheMatch(1800), async (c) => {
   try {
     const userId = c.get("userId");
-    const start = parseInt(c.req.query("start") || "0", 10);
-    const end = parseInt(c.req.query("end") || String(Date.now()), 10);
+    const rawStart = parseInt(c.req.query("start") || "0", 10);
+    const rawEnd = parseInt(c.req.query("end") || "0", 10);
+    const isAllTime = rawStart <= 0 && (!rawEnd || rawEnd <= 0 || rawEnd >= Date.now() - 86400000);
 
     try {
-      const res = await D1Client.query(
-        `
-        SELECT
-          COUNT(*) as totalPlays,
-          SUM(ms_played) as totalMsPlayed,
-          MIN(timestamp) as minDate,
-          MAX(timestamp) as maxDate
-        FROM plays
-        WHERE user_id = ? AND timestamp >= ? AND timestamp <= ? AND ms_played >= 10000
-      `,
-        [userId, start, end]
-      );
+      const sql = isAllTime
+        ? `SELECT COUNT(*) as totalPlays, SUM(ms_played) as totalMsPlayed, MIN(timestamp) as minDate, MAX(timestamp) as maxDate FROM plays WHERE user_id = ? AND ms_played >= 10000`
+        : `SELECT COUNT(*) as totalPlays, SUM(ms_played) as totalMsPlayed, MIN(timestamp) as minDate, MAX(timestamp) as maxDate FROM plays WHERE user_id = ? AND timestamp >= ? AND timestamp <= ? AND ms_played >= 10000`;
+      const params = isAllTime ? [userId] : [userId, rawStart, rawEnd];
+
+      const res = await D1Client.query(sql, params);
 
       const totals: any = res.results?.[0] || {};
       const payload = {
@@ -113,15 +108,15 @@ vaultRouter.get("/stats", edgeCacheMatch(1800), async (c) => {
 vaultRouter.get("/top-artists", edgeCacheMatch(1800), async (c) => {
   try {
     const userId = c.get("userId");
-    const start = parseInt(c.req.query("start") || "0", 10);
-    const end = parseInt(c.req.query("end") || String(Date.now()), 10);
+    const rawStart = parseInt(c.req.query("start") || "0", 10);
+    const rawEnd = parseInt(c.req.query("end") || "0", 10);
+    const isAllTime = rawStart <= 0 && (!rawEnd || rawEnd <= 0 || rawEnd >= Date.now() - 86400000);
     const sortBy = (c.req.query("sortBy") === "plays" ? "plays" : "ms") as "plays" | "ms";
     const limit = Math.min(100, parseInt(c.req.query("limit") || "50", 10));
     const orderCol = sortBy === "plays" ? "plays" : "ms";
 
     try {
-      const res = await D1Client.query(
-        `
+      const sql = `
         SELECT
           t.artist as name,
           COUNT(p.track_uri) as plays,
@@ -130,13 +125,13 @@ vaultRouter.get("/top-artists", edgeCacheMatch(1800), async (c) => {
         FROM plays p
         JOIN tracks t ON p.track_uri = t.id
         LEFT JOIN artists a ON t.artist = a.name
-        WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 10000
+        WHERE p.user_id = ? ${isAllTime ? "" : "AND p.timestamp >= ? AND p.timestamp <= ?"} AND p.ms_played >= 10000
         GROUP BY t.artist
         ORDER BY ${orderCol} DESC
         LIMIT ?
-      `,
-        [userId, start, end, limit]
-      );
+      `;
+      const params = isAllTime ? [userId, limit] : [userId, rawStart, rawEnd, limit];
+      const res = await D1Client.query(sql, params);
 
       const topArtists = res.results || [];
       await putEdgeCache(c, topArtists, 1800);
@@ -158,15 +153,15 @@ vaultRouter.get("/top-artists", edgeCacheMatch(1800), async (c) => {
 vaultRouter.get("/top-tracks", edgeCacheMatch(1800), async (c) => {
   try {
     const userId = c.get("userId");
-    const start = parseInt(c.req.query("start") || "0", 10);
-    const end = parseInt(c.req.query("end") || String(Date.now()), 10);
+    const rawStart = parseInt(c.req.query("start") || "0", 10);
+    const rawEnd = parseInt(c.req.query("end") || "0", 10);
+    const isAllTime = rawStart <= 0 && (!rawEnd || rawEnd <= 0 || rawEnd >= Date.now() - 86400000);
     const sortBy = (c.req.query("sortBy") === "plays" ? "plays" : "ms") as "plays" | "ms";
     const limit = Math.min(100, parseInt(c.req.query("limit") || "50", 10));
     const orderCol = sortBy === "plays" ? "plays" : "ms";
 
     try {
-      const res = await D1Client.query(
-        `
+      const sql = `
         SELECT
           t.name as name,
           t.artist as artist,
@@ -177,13 +172,13 @@ vaultRouter.get("/top-tracks", edgeCacheMatch(1800), async (c) => {
           SUM(p.ms_played) as ms
         FROM plays p
         JOIN tracks t ON p.track_uri = t.id
-        WHERE p.user_id = ? AND p.timestamp >= ? AND p.timestamp <= ? AND p.ms_played >= 10000
+        WHERE p.user_id = ? ${isAllTime ? "" : "AND p.timestamp >= ? AND p.timestamp <= ?"} AND p.ms_played >= 10000
         GROUP BY t.id
         ORDER BY ${orderCol} DESC
         LIMIT ?
-      `,
-        [userId, start, end, limit]
-      );
+      `;
+      const params = isAllTime ? [userId, limit] : [userId, rawStart, rawEnd, limit];
+      const res = await D1Client.query(sql, params);
 
       const topTracks = res.results || [];
       await putEdgeCache(c, topTracks, 1800);
@@ -257,8 +252,9 @@ const handleAnalytics = async (c: any) => {
   try {
     const userId = c.get("userId");
     const chart = c.req.param("chart") || c.req.query("chart") || c.req.query("metric") || "";
-    const start = c.req.query("start") ? Number(c.req.query("start")) : 0;
-    const end = c.req.query("end") ? Number(c.req.query("end")) : Date.now();
+    const rawStart = c.req.query("start") ? Number(c.req.query("start")) : 0;
+    const rawEnd = c.req.query("end") ? Number(c.req.query("end")) : 0;
+    const isAllTime = rawStart <= 0 && (!rawEnd || rawEnd <= 0 || rawEnd >= Date.now() - 86400000);
     const tzOffset = c.req.query("tzOffset") ? Number(c.req.query("tzOffset")) : 0;
 
     const allPlays = await VaultServerCache.getPlaysForUser(userId).catch(() => []);
@@ -266,9 +262,9 @@ const handleAnalytics = async (c: any) => {
       return c.json(null, 200, { "Cache-Control": "no-cache" });
     }
 
-    const filteredPlays = VaultServerCache.filterPlaysByRange(allPlays, start, end);
+    const filteredPlays = isAllTime ? allPlays : VaultServerCache.filterPlaysByRange(allPlays, rawStart, rawEnd);
     const timezone: ClientTimezoneInfo = { offsetMinutes: tzOffset, timeZone: "UTC" };
-    const dateRange: DateRangeFilter = start > 0 ? { start, end } : { start: 0, end: Date.now() };
+    const dateRange: DateRangeFilter | null = isAllTime ? null : { start: rawStart, end: rawEnd };
 
     const fullAnalytics = AnalyticsService.computeVaultAnalytics(filteredPlays, dateRange, timezone);
     const chartData = extractChartMetric(fullAnalytics, chart);
@@ -292,8 +288,9 @@ vaultRouter.get("/ml", edgeCacheMatch(86400), async (c) => {
   try {
     const userId = c.get("userId");
     const model = c.req.query("model");
-    const start = c.req.query("start") ? Number(c.req.query("start")) : 0;
-    const end = c.req.query("end") ? Number(c.req.query("end")) : Date.now();
+    const rawStart = c.req.query("start") ? Number(c.req.query("start")) : 0;
+    const rawEnd = c.req.query("end") ? Number(c.req.query("end")) : 0;
+    const isAllTime = rawStart <= 0 && (!rawEnd || rawEnd <= 0 || rawEnd >= Date.now() - 86400000);
     const paramsRaw = c.req.query("params");
     const params = paramsRaw ? JSON.parse(paramsRaw) : undefined;
 
@@ -306,10 +303,10 @@ vaultRouter.get("/ml", edgeCacheMatch(86400), async (c) => {
       return c.json(null, 200, { "Cache-Control": "no-cache" });
     }
 
-    const filteredPlays = VaultServerCache.filterPlaysByRange(allPlays, start, end);
+    const filteredPlays = isAllTime ? allPlays : VaultServerCache.filterPlaysByRange(allPlays, rawStart, rawEnd);
     const mlPlays = filteredPlays.length > 25000 ? filteredPlays.slice(filteredPlays.length - 25000) : filteredPlays;
 
-    const dateRange: DateRangeFilter = start > 0 ? { start, end } : { start: 0, end: Date.now() };
+    const dateRange: DateRangeFilter | null = isAllTime ? null : { start: rawStart, end: rawEnd };
     let result: any = null;
 
     switch (model) {

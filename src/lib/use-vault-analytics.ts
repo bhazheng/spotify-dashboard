@@ -91,17 +91,20 @@ export function useVaultMetric<T>(
         if (!inFlightChartPromises.has(cacheKey)) {
           const endpoint = getEndpointForMetric(metric);
           const start = dateRange ? dateRange.start : 0;
-          const end = dateRange ? dateRange.end : Date.now();
+          const end = dateRange ? dateRange.end : 0;
 
           const promise = new Promise<any>((resolve, reject) => {
             globalFetchQueue = globalFetchQueue
               .then(async () => {
-                // Short 30ms yield to allow isolate microtasks to settle
-                await new Promise((r) => setTimeout(r, 30));
+                // Short 10ms yield to allow isolate microtasks to settle
+                await new Promise((r) => setTimeout(r, 10));
 
-                const res = await fetch(
-                  `${endpoint}?start=${start}&end=${end}&tzOffset=${timezone.offsetMinutes}`
-                );
+                const queryParams = new URLSearchParams();
+                if (start > 0) queryParams.set("start", String(start));
+                if (end > 0) queryParams.set("end", String(end));
+                queryParams.set("tzOffset", String(timezone.offsetMinutes));
+
+                const res = await fetch(`${endpoint}?${queryParams.toString()}`);
 
                 if (!res.ok) {
                   const errJson = await res.json().catch(() => ({}));

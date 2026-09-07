@@ -533,6 +533,8 @@ spotifyRouter.get("/album-preview", async (c) => {
 });
 
 // 11. GET & POST /player
+let playerDebounceCache: { token: string; data: any; expiresAt: number } | null = null;
+
 spotifyRouter.get("/player", async (c) => {
   try {
     const token = c.get("accessToken");
@@ -540,10 +542,24 @@ spotifyRouter.get("/player", async (c) => {
       return c.json({ is_playing: false, item: null }, 200);
     }
 
+    const now = Date.now();
+    if (playerDebounceCache && playerDebounceCache.token === token && now < playerDebounceCache.expiresAt) {
+      return c.json(playerDebounceCache.data, 200, {
+        "Cache-Control": "private, max-age=2",
+        "X-Cache": "HIT-DEBOUNCE",
+      });
+    }
+
     try {
       const data = await spotifyFetch<SpotifyApi.CurrentPlaybackResponse>("/me/player", token);
-      return c.json(data || { is_playing: false, item: null }, 200, {
-        "Cache-Control": "private, no-cache",
+      const payload = data || { is_playing: false, item: null };
+      playerDebounceCache = {
+        token,
+        data: payload,
+        expiresAt: now + 2000,
+      };
+      return c.json(payload, 200, {
+        "Cache-Control": "private, max-age=2",
       });
     } catch {
       return c.json({ is_playing: false, item: null }, 200);

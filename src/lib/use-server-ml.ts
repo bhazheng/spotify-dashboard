@@ -60,12 +60,12 @@ export function useServerMLModel<T>(
         if (!inFlightMLRequests.has(cacheKey)) {
           const promise = (async () => {
             const start = dateRange ? dateRange.start : 0;
-            const end = dateRange ? dateRange.end : Date.now();
+            const end = dateRange ? dateRange.end : 0;
 
             const queryParams = new URLSearchParams({
               model: modelName,
-              start: String(start),
-              end: String(end),
+              ...(start > 0 && { start: String(start) }),
+              ...(end > 0 && { end: String(end) }),
               tzOffset: String(timezone.offsetMinutes),
               ...(params && { params: JSON.stringify(params) }),
             });

@@ -46,7 +46,8 @@ export class VaultServerCache {
         let offset = 0;
         let hasMore = true;
 
-        // High-Speed Queued Batched Extraction: 10,000 items per request without total limit (Strictly isolated by userId)
+        // High-Speed Queued Batched Extraction: 10,000 items per request via Keyset pagination on (user_id, timestamp)
+        let lastTimestamp = 0;
         while (hasMore) {
           const res = await D1Client.query(`
             SELECT
@@ -62,10 +63,10 @@ export class VaultServerCache {
               p.track_uri as spotify_track_uri
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ?
+            WHERE p.user_id = ? AND p.timestamp > ?
             ORDER BY p.timestamp ASC
-            LIMIT ? OFFSET ?
-          `, [userId, BATCH_SIZE, offset]);
+            LIMIT ?
+          `, [userId, lastTimestamp, BATCH_SIZE]);
 
           const rows: any[] = res.results || [];
           const count = rows.length;
@@ -83,7 +84,7 @@ export class VaultServerCache {
           if (count < BATCH_SIZE) {
             hasMore = false;
           } else {
-            offset += BATCH_SIZE;
+            lastTimestamp = rows[count - 1].ts;
             // Cooperative queue yield between 10k batches to reset V8 isolate CPU time slice
             await yieldToQueue();
           }
