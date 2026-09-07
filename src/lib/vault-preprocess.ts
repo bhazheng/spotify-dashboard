@@ -62,8 +62,8 @@ export function preprocessStreamingHistory(rawRecords: any[]): PreprocessingResu
   const tracksMap = new Map<string, PreprocessedCatalogTrack>();
   const artistsMap = new Map<string, { plays: number; ms: number }>();
   const albumsMap = new Map<string, { name: string; artist: string; plays: number; ms: number }>();
-  // Pre-ingestion unique event hash set to eliminate in-archive duplicates
-  const seenEventKeys = new Set<string>();
+  // Pre-ingestion unique event map by timestamp to eliminate in-archive duplicates and upgrade local: to spotify:
+  const seenTimestampMap = new Map<number, number>();
 
   let totalRawRecords = 0;
   let filteredCount = 0;
@@ -105,12 +105,32 @@ export function preprocessStreamingHistory(rawRecords: any[]): PreprocessingResu
     }
 
     // 4. Pre-Ingestion Duplicate Event Check (Check before storing)
-    const eventKey = `${trackId}_${timestamp}`;
-    if (seenEventKeys.has(eventKey)) {
+    const existingIndex = seenTimestampMap.get(timestamp);
+    if (existingIndex !== undefined) {
+      const existingPlay = validPlays[existingIndex];
+      const isCurrentSpotify = trackId.startsWith("spotify:track:");
+      const isExistingSpotify = existingPlay.spotify_track_uri.startsWith("spotify:track:");
+
+      // If current record has canonical Spotify URI and existing was fallback local:, upgrade it!
+      if (isCurrentSpotify && !isExistingSpotify) {
+        validPlays[existingIndex] = {
+          ...existingPlay,
+          spotify_track_uri: trackId,
+        };
+        tracksMap.delete(existingPlay.spotify_track_uri);
+        if (!tracksMap.has(trackId)) {
+          tracksMap.set(trackId, {
+            id: trackId,
+            name: trackName,
+            artist: artistName,
+            album_name: albumName,
+          });
+        }
+      }
       filteredCount++;
-      continue; // Skip exact duplicate playback in the input stream
+      continue; // Skip duplicate playback event in the input stream
     }
-    seenEventKeys.add(eventKey);
+    seenTimestampMap.set(timestamp, validPlays.length);
 
     const playRecord: PreprocessedPlayRecord = {
       ts: dateObj.toISOString(),

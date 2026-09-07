@@ -81,8 +81,8 @@ CREATE TABLE IF NOT EXISTS plays (
 );
 
 -- Consolidated Lean Covering Indexes (Cuts Disk Space by 50%+)
--- Index 1: Enforces Unique Event Constraint AND Serves (user_id, track_uri) queries
-CREATE UNIQUE INDEX IF NOT EXISTS idx_plays_unique_event ON plays(user_id, track_uri, timestamp);
+-- Index 1: Enforces Unique Event Constraint (No user can have two play events at the exact same millisecond)
+CREATE UNIQUE INDEX IF NOT EXISTS idx_plays_unique_event ON plays(user_id, timestamp);
 
 -- Index 2: Primary Analytics Covering Index (Serves user_id time range queries & aggregates)
 CREATE INDEX IF NOT EXISTS idx_plays_user_timestamp_ms ON plays(user_id, timestamp, ms_played);

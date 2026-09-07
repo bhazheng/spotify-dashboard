@@ -38,6 +38,7 @@ export class PreprocessingService {
     const tracksMap = new Map<string, { id: string; spotify_id: string | null; spotify_uri: string | null; name: string; artist: string; albumName: string }>();
     const artistsMap = new Map<string, { plays: number; ms: number }>();
     const albumsMap = new Map<string, { name: string; artist: string; plays: number; ms: number }>();
+    const seenTimestampMap = new Map<number, number>();
 
     let rejected = 0;
 
@@ -84,6 +85,37 @@ export class PreprocessingService {
       } else {
         canonicalId = `local:${artistName.toLowerCase()}:${trackName.toLowerCase()}`;
       }
+
+      // Pre-ingestion duplicate event check by timestamp
+      const existingIdx = seenTimestampMap.get(timestamp);
+      if (existingIdx !== undefined) {
+        const existing = cleanedPlays[existingIdx];
+        const isCurrentSpotify = Boolean(spotifyId);
+        const isExistingSpotify = Boolean(existing.spotifyId);
+
+        if (isCurrentSpotify && !isExistingSpotify) {
+          cleanedPlays[existingIdx] = {
+            ...existing,
+            trackId: canonicalId,
+            spotifyId,
+            spotifyUri,
+          };
+          tracksMap.delete(existing.trackId);
+          if (!tracksMap.has(canonicalId)) {
+            tracksMap.set(canonicalId, {
+              id: canonicalId,
+              spotify_id: spotifyId,
+              spotify_uri: spotifyUri,
+              name: trackName,
+              artist: artistName,
+              albumName,
+            });
+          }
+        }
+        rejected++;
+        continue;
+      }
+      seenTimestampMap.set(timestamp, cleanedPlays.length);
 
       cleanedPlays.push({
         timestamp,

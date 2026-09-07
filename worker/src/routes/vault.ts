@@ -644,8 +644,10 @@ vaultRouter.post("/api/vault/batch-ingest", async (c) => {
     // 2. User-Scoped Isolated: Plays
     playStatements.push(
       c.env.DB.prepare(`
-        INSERT OR IGNORE INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform)
+        INSERT INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform)
         VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, timestamp) DO UPDATE SET
+          track_uri = CASE WHEN excluded.track_uri LIKE 'spotify:%' THEN excluded.track_uri ELSE plays.track_uri END
       `).bind(
         requestUserId,
         trackId,

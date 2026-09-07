@@ -1049,7 +1049,10 @@ vaultRouter.post("/batch-ingest", async (c) => {
     });
 
     playStatements.push({
-      sql: `INSERT OR IGNORE INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      sql: `INSERT INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, timestamp) DO UPDATE SET
+              track_uri = CASE WHEN excluded.track_uri LIKE 'spotify:%' THEN excluded.track_uri ELSE plays.track_uri END`,
       params: [requestUserId, trackId, timestamp, msPlayed, String(item.reason_start || ""), String(item.reason_end || ""), String(item.platform || "")],
     });
   }
