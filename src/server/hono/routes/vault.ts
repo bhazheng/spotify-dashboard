@@ -1383,7 +1383,7 @@ vaultRouter.post("/batch-ingest", async (c) => {
     "plays",
     ["user_id", "track_uri", "timestamp", "ms_played", "reason_start", "reason_end", "platform"],
     playRows,
-    "ON CONFLICT(user_id, timestamp) DO UPDATE SET track_uri = CASE WHEN excluded.track_uri LIKE 'spotify:%' THEN excluded.track_uri ELSE plays.track_uri END"
+    "OR IGNORE"
   );
 
   const allStatements = [
