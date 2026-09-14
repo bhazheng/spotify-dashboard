@@ -28,3 +28,7 @@ database_id = "spotify-vault-db"
 [[r2_buckets]]
 binding = "BUCKET"
 bucket_name = "spotify-vault-storage"
+
+# Cloudflare Scheduled Cron Triggers (Living Vault Background Sync)
+[triggers]
+crons = ["*/30 * * * *"]

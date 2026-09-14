@@ -21,8 +21,6 @@ CREATE TABLE IF NOT EXISTS artists (
     needs_enrichment INTEGER DEFAULT 1
 );
 
-CREATE INDEX IF NOT EXISTS idx_artists_plays ON artists(total_plays DESC);
-
 -- 2. Global Shared Catalog: Albums (Child of Artists)
 CREATE TABLE IF NOT EXISTS albums (
     id TEXT PRIMARY KEY,                          -- 22-char Spotify Album ID or Canonical ID (${name}:::${artist})

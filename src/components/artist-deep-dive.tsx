@@ -30,7 +30,9 @@ export function ArtistDeepDive({ artistName, isDataInDatabase, dateRange, onClos
     const fetchArtistData = async () => {
       setIsLoading(true);
       try {
-        const res = await fetch(`/api/vault/artist-dive?artistName=${encodeURIComponent(artistName)}`);
+        const res = await honoClient.api.vault["artist-dive"].$get({
+          query: { artistName },
+        });
 
         let currentData: any = null;
         if (res.ok) {

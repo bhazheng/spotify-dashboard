@@ -73,6 +73,24 @@ export interface HonoApiSchema {
           opt?: { headers?: Record<string, string> }
         ) => Promise<Response>;
       };
+      "catalog-sync": {
+        $post: (
+          args?: {
+            json?: {
+              artists?: Array<{ name: string }>;
+              albums?: Array<{ id: string; name: string; artist: string }>;
+              tracks?: Array<{ id: string; spotify_id?: string; spotify_uri?: string; name: string; artist: string; album_name?: string; duration_ms?: number }>;
+            };
+          },
+          opt?: { headers?: Record<string, string> }
+        ) => Promise<Response>;
+      };
+      "sync-recent": {
+        $post: (
+          args?: unknown,
+          opt?: { headers?: Record<string, string> }
+        ) => Promise<Response>;
+      };
       health: {
         $get: (args?: any, opt?: { headers?: Record<string, string> }) => Promise<Response>;
       };
@@ -89,7 +107,11 @@ export interface HonoApiSchema {
         ) => Promise<Response>;
       };
       playlists: {
-        $get: (args?: any, opt?: { headers?: Record<string, string> }) => Promise<Response>;
+        $get: (args?: unknown, opt?: { headers?: Record<string, string> }) => Promise<Response>;
+        $post: (
+          args?: { json?: { name: string; description?: string; trackUris?: string[]; isPublic?: boolean } },
+          opt?: { headers?: Record<string, string> }
+        ) => Promise<Response>;
       };
       genres: {
         $get: (

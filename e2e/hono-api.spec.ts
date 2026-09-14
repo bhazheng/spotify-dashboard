@@ -95,6 +95,15 @@ test.describe("Hono.js Backend Universal Router", () => {
     const json = await res.json();
     expect(json.error).toBe("Endpoint Not Found");
   });
+  test("GET /api/vault/analytics/:chart returns data for all 9 metrics", async () => {
+    const metrics = ["velocity", "calendar", "duration", "sessions", "discovery", "golden-hour", "behavior", "albums", "genres"];
+    for (const m of metrics) {
+      const res = await app.fetch(new Request(`http://localhost/api/vault/analytics/${m}?userId=test-user&start=0&end=0`));
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data).not.toBeNull();
+    }
+  });
 
   test("Hono Client (RPC) can format and target typed endpoints", async () => {
     const { honoClient } = await import("@/lib/hono-client");

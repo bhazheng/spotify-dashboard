@@ -25,124 +25,41 @@ export function ProgressiveVaultAnalytics({
   accessToken,
   onSelectAlbum,
 }: ProgressiveVaultAnalyticsProps) {
-  // Staged progression: 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6
-  const [renderedStage, setRenderedStage] = useState<number>(0);
-
-  useEffect(() => {
-    // Reset to stage 1 immediately on dateRange change, then progressively reveal stages
-    setRenderedStage(1);
-
-    const timer1 = setTimeout(() => setRenderedStage(2), 180);
-    const timer2 = setTimeout(() => setRenderedStage(3), 380);
-    const timer3 = setTimeout(() => setRenderedStage(4), 580);
-    const timer4 = setTimeout(() => setRenderedStage(5), 780);
-    const timer5 = setTimeout(() => setRenderedStage(6), 980);
-
-    return () => {
-      clearTimeout(timer1);
-      clearTimeout(timer2);
-      clearTimeout(timer3);
-      clearTimeout(timer4);
-      clearTimeout(timer5);
-    };
-  }, [dateRange]);
-
   return (
     <div className="space-y-6 pt-2">
-      {/* Stage 1: Top Albums Vinyl Gallery */}
-      {renderedStage >= 1 && (
-        <motion.div
-          key="stage-1"
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-        >
-          <TopAlbumsGallery
-            dateRange={dateRange}
-            accessToken={accessToken}
-            onSelectAlbum={onSelectAlbum}
-          />
-        </motion.div>
-      )}
+      {/* 1: Top Albums Vinyl Gallery */}
+      <TopAlbumsGallery
+        dateRange={dateRange}
+        accessToken={accessToken}
+        onSelectAlbum={onSelectAlbum}
+      />
 
-      {/* Stage 2: Top Genres & Sound Spectrum (Vault Edition) */}
-      {renderedStage >= 2 && (
-        <motion.div
-          key="stage-2"
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-        >
-          <VaultTopGenresSpectrum dateRange={dateRange} />
-        </motion.div>
-      )}
+      {/* 2: Top Genres & Sound Spectrum (Vault Edition) */}
+      <VaultTopGenresSpectrum dateRange={dateRange} />
 
-      {/* Stage 3: Monthly Velocity & Peak Barometer */}
-      {renderedStage >= 3 && (
-        <motion.div
-          key="stage-3"
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-        >
-          <MonthlyVelocityBarometer dateRange={dateRange} />
-        </motion.div>
-      )}
+      {/* 3: Monthly Velocity & Peak Barometer */}
+      <MonthlyVelocityBarometer dateRange={dateRange} />
 
-      {/* Stage 4: 365-Day Daily Activity Matrix */}
-      {renderedStage >= 4 && (
-        <motion.div
-          key="stage-4"
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-        >
-          <CalendarStreakHeatmap dateRange={dateRange} />
-        </motion.div>
-      )}
+      {/* 4: 365-Day Daily Activity Matrix */}
+      <CalendarStreakHeatmap dateRange={dateRange} />
 
-      {/* Stage 5: Discovery vs Comfort Zone Timeline */}
-      {renderedStage >= 5 && (
-        <motion.div
-          key="stage-5"
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-        >
-          <DiscoveryVsComfortZone dateRange={dateRange} />
-        </motion.div>
-      )}
+      {/* 5: Discovery vs Comfort Zone Timeline */}
+      <DiscoveryVsComfortZone dateRange={dateRange} />
 
-      {/* Stage 6: Deep Statistical Metrics Grid */}
-      {renderedStage >= 6 && (
-        <motion.div
-          key="stage-6"
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-          className="grid grid-cols-1 lg:grid-cols-2 gap-6"
-        >
-          {/* Track Duration Histogram */}
-          <TrackDurationSpectrum dateRange={dateRange} />
+      {/* 6: Deep Statistical Metrics Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Track Duration Histogram */}
+        <TrackDurationSpectrum dateRange={dateRange} />
 
-          {/* Listening Session & Marathon Analyzer */}
-          <ListeningSessionAnalyzer dateRange={dateRange} />
+        {/* Listening Session & Marathon Analyzer */}
+        <ListeningSessionAnalyzer dateRange={dateRange} />
 
-          {/* 24-Hour Polar Clock / Golden Hour */}
-          <CircularGoldenHourClock dateRange={dateRange} />
+        {/* 24-Hour Polar Clock / Golden Hour */}
+        <CircularGoldenHourClock dateRange={dateRange} />
 
-          {/* Listening Behavior & Platform Breakdown */}
-          <ListeningBehaviorBreakdown dateRange={dateRange} />
-        </motion.div>
-      )}
-
-      {/* Progressive Processing Indicator when not all stages are finished */}
-      {renderedStage > 0 && renderedStage < 6 && (
-        <div className="flex items-center justify-center gap-2 py-3 text-muted-foreground text-[10px] font-mono animate-pulse">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-          <span>Processing remaining visual telemetry stages ({renderedStage}/6)...</span>
-        </div>
-      )}
+        {/* Listening Behavior & Platform Breakdown */}
+        <ListeningBehaviorBreakdown dateRange={dateRange} />
+      </div>
     </div>
   );
 }

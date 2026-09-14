@@ -31,6 +31,12 @@ export default function DashboardPage() {
   const isLoadingSession = status === "loading";
   const { data: currentUserProfile } = useCurrentUser();
 
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hostname === "localhost") {
+      window.location.replace(window.location.href.replace("//localhost", "//127.0.0.1"));
+    }
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#282828] text-foreground flex flex-col font-sans selection:bg-primary/25 selection:text-foreground relative overflow-x-hidden terminal-grid-bg">
       {/* Ambient Lighting Orbs */}
@@ -194,7 +200,13 @@ export default function DashboardPage() {
                     <Button
                       size="lg"
                       disabled={isLoadingSession}
-                      onClick={() => signIn("spotify")}
+                      onClick={() => {
+                        if (typeof window !== "undefined" && window.location.hostname === "localhost") {
+                          window.location.href = "http://127.0.0.1:3000";
+                          return;
+                        }
+                        signIn("spotify");
+                      }}
                       className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs font-bold px-8 py-5 rounded-xl shadow-lg transition-transform active:scale-95 h-12"
                     >
                       <LogIn className="h-4 w-4 mr-2" />

@@ -1,6 +1,5 @@
 import { MiddlewareHandler } from "hono";
 import { HonoEnv } from "../types";
-import { auth } from "@/server/auth";
 
 export const userMiddleware: MiddlewareHandler<HonoEnv> = async (c, next) => {
   const queryUserId = c.req.query("userId");
@@ -9,17 +8,24 @@ export const userMiddleware: MiddlewareHandler<HonoEnv> = async (c, next) => {
 
   let userId = headerUserId || queryUserId;
   let accessToken = headerAuth;
-  let session: any = null;
+  let session: unknown = null;
 
   // Only call NextAuth JWT decrypt if user identity is not already provided in request headers/query
   if (!userId || !accessToken) {
     try {
-      session = await auth();
-      if (session) {
-        userId = userId || (session.user as any)?.id || session.user?.email;
-        accessToken = accessToken || session.accessToken;
+      const authModule = await import("@/server/auth");
+      if (typeof authModule.auth === "function") {
+        const resolvedSession = await authModule.auth();
+        if (resolvedSession) {
+          session = resolvedSession;
+          const userObj = resolvedSession.user as Record<string, unknown> | undefined;
+          userId = userId || (userObj?.id as string) || resolvedSession.user?.email || undefined;
+          accessToken = accessToken || resolvedSession.accessToken;
+        }
       }
-    } catch {}
+    } catch {
+      // Graceful fallback when NextAuth is uninitialized or in headless worker
+    }
   }
 
   userId = userId || "default-user";

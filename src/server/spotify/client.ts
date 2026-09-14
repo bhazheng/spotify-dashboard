@@ -155,6 +155,23 @@ export async function spotifyFetch<T>(
         await wait(Math.pow(2, attempt) * 500);
         continue;
       }
+      // Transparent Client Credentials fallback on 401 for public catalog lookups
+      if (res.status === 401) {
+        const isPublicEndpoint =
+          endpoint.includes("/tracks/") ||
+          endpoint.includes("/artists/") ||
+          endpoint.includes("/albums/") ||
+          endpoint.includes("/search");
+
+        if (isPublicEndpoint && attempt < retriesLimit) {
+          const appToken = await getClientCredentialsToken();
+          if (appToken && appToken !== effectiveToken) {
+            effectiveToken = appToken;
+            attempt++;
+            continue;
+          }
+        }
+      }
 
       // OpenAPI Error status codes
       if (!res.ok) {
@@ -169,7 +186,6 @@ export async function spotifyFetch<T>(
         }
         throw new SpotifyError(errorMessage, res.status);
       }
-
       // 204 No Content (Standard for next, previous, play, pause, etc.)
       if (res.status === 204 || res.headers.get("content-length") === "0") {
         return null as unknown as T;

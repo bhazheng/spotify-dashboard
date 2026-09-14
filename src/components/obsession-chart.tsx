@@ -26,7 +26,9 @@ export function ObsessionChart({ artistName, isDataInDatabase }: ObsessionChartP
       setIsLoading(true);
       setErrorDetails(null);
       try {
-        const res = await fetch(`/api/vault/artist-dive?artistName=${encodeURIComponent(artistName)}`);
+        const res = await honoClient.api.vault["artist-dive"].$get({
+          query: { artistName },
+        });
 
         if (!res.ok) {
           const errJson = await res.json().catch(() => ({}));

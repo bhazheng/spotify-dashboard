@@ -101,9 +101,13 @@ export class EdgeCache {
    */
   static purgeUser(userId: string) {
     for (const key of inMemoryLocalFallback.keys()) {
-      if (key.includes(userId)) {
+      if (key.includes(userId) || key.includes("default-user") || key.includes("anon")) {
         inMemoryLocalFallback.delete(key);
       }
     }
+  }
+
+  static purgeAll() {
+    inMemoryLocalFallback.clear();
   }
 }

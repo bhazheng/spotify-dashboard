@@ -8,4 +8,3 @@ export * from "./genre-migration";
 export * from "./musical-archetype-profiler";
 export * from "./sound-capsule-generator";
 export * from "./ml-selector";
-export * from "./background-trainer";

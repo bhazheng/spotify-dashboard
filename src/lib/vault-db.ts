@@ -442,9 +442,6 @@ export async function getVaultInitialData() {
 }
 
 export * from './vault-db-queries';
-export * from './vault-db-artist-dive';
-export * from './vault-db-album-dive';
-export * from './vault-db-track-dive';
 
 export async function clearVaultDB() {
   const db = await getVaultDB();

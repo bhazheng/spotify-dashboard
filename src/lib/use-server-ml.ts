@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
 import { honoClient } from "@/lib/hono-client";
 
@@ -31,12 +32,16 @@ export function useServerMLModel<T>(
   dateRange?: DateRangeFilter | null,
   params?: any
 ) {
+  const { data: session } = useSession();
+  const userObj = session?.user as Record<string, unknown> | undefined;
+  const userId = (userObj?.id as string) || session?.user?.email || undefined;
+
   const timezone: ClientTimezoneInfo = {
     offsetMinutes: typeof window !== "undefined" ? new Date().getTimezoneOffset() : 0,
     timeZone: typeof window !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC",
   };
 
-  const cacheKey = `${modelName}_${dateRange ? `${dateRange.start}-${dateRange.end}` : "all"}_tz${timezone.offsetMinutes}_${JSON.stringify(params || {})}`;
+  const cacheKey = `${userId || "anon"}_${modelName}_${dateRange ? `${dateRange.start}-${dateRange.end}` : "all"}_tz${timezone.offsetMinutes}_${JSON.stringify(params || {})}`;
   const [data, setData] = useState<T | null>(() => clientMLCache.get(cacheKey) || null);
   const [loading, setLoading] = useState<boolean>(!clientMLCache.has(cacheKey));
   const [error, setError] = useState<string | null>(null);
@@ -62,23 +67,22 @@ export function useServerMLModel<T>(
             const start = dateRange ? dateRange.start : 0;
             const end = dateRange ? dateRange.end : 0;
 
-            const queryParams = new URLSearchParams({
-              model: modelName,
-              ...(start > 0 && { start: String(start) }),
-              ...(end > 0 && { end: String(end) }),
-              tzOffset: String(timezone.offsetMinutes),
-              ...(params && { params: JSON.stringify(params) }),
+            const res = await honoClient.api.vault.ml.$get({
+              query: {
+                userId: userId || undefined,
+                model: modelName,
+                ...(start > 0 ? { start: String(start) } : {}),
+                ...(end > 0 ? { end: String(end) } : {}),
+                ...(params ? { params: JSON.stringify(params) } : {}),
+              },
             });
 
-            // 100% Server-Side Execution via Dedicated REST API GET Request
-            const res = await fetch(`/api/vault/ml?${queryParams.toString()}`);
-
             if (!res.ok) {
-              const errJson = await res.json().catch(() => ({}));
+              const errJson = (await res.json().catch(() => ({}))) as { message?: string };
               throw new Error(errJson.message || `Server ML error: ${res.status}`);
             }
 
-            const result: T = await res.json();
+            const result = (await res.json()) as T;
             clientMLCache.set(cacheKey, result);
             return result;
           })();

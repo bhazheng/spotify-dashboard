@@ -48,14 +48,13 @@ export function AlbumDeepDive({ selectedAlbum, isDataInDatabase, dateRange, onCl
     const fetchAlbumData = async () => {
       setIsLoading(true);
       try {
-        const queryParams = new URLSearchParams({
-          albumName: selectedAlbum.name,
-          artistName: selectedAlbum.artist,
-          ...(selectedAlbum.id && { id: selectedAlbum.id }),
+        const res = await honoClient.api.vault["album-dive"].$get({
+          query: {
+            albumName: selectedAlbum.name,
+            artistName: selectedAlbum.artist,
+            id: selectedAlbum.id || undefined,
+          },
         });
-
-        const res = await fetch(`/api/vault/album-dive?${queryParams.toString()}`);
-
         if (res.ok) {
           const result = await res.json();
           if (isMounted) {

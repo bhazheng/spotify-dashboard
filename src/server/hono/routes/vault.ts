@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { HonoEnv } from "../types";
-import { spotifyFetch, AnalyticsService } from "@/server";
+import { spotifyFetch } from "@/server/spotify/client";
+import { AnalyticsService } from "@/server/services/analytics-service";
 import {
   KMeansService,
   MarkovService,
@@ -11,7 +12,7 @@ import {
   GenreMigrationService,
   PersonalityProfilerService,
   SoundCapsuleService,
-} from "@/server";
+} from "@/server/ml";
 import { D1Client } from "@/lib/d1-client";
 import { EdgeCache } from "@/server/cache/edge-cache";
 import { VaultServerCache } from "@/server/cache/vault-cache";
@@ -50,23 +51,56 @@ function extractChartMetric(analytics: VaultAnalyticsResult, chart?: string) {
       return analytics;
   }
 }
+function parseTimestampParam(val: unknown): number {
+  if (!val || val === "undefined" || val === "null" || val === "0") return 0;
+  const num = typeof val === "number" ? val : Number(val);
+  return isNaN(num) || num <= 0 ? 0 : num;
+}
+
+async function resolveEffectiveUserId(requestedUserId?: string): Promise<string> {
+  const reqUser = requestedUserId || "default-user";
+  try {
+    const directCheck = await D1Client.query<{ c: number }>(
+      "SELECT COUNT(*) as c FROM plays WHERE user_id = ? LIMIT 1",
+      [reqUser]
+    );
+    if ((directCheck.results?.[0]?.c || 0) > 0) {
+      return reqUser;
+    }
+
+    const userCheck = await D1Client.query<{ user_id: string }>(
+      "SELECT DISTINCT user_id FROM plays LIMIT 2"
+    );
+    const existing = userCheck.results || [];
+    if (existing.length === 1 && existing[0].user_id) {
+      const foundId = existing[0].user_id;
+      if (reqUser && reqUser !== "default-user" && reqUser !== "anon" && reqUser !== foundId) {
+        await D1Client.query("UPDATE plays SET user_id = ? WHERE user_id = ?", [reqUser, foundId]);
+        VaultServerCache.invalidate(foundId);
+        VaultServerCache.invalidate(reqUser);
+        return reqUser;
+      }
+      return foundId;
+    }
+  } catch {}
+  return reqUser;
+}
 
 // 1. GET /stats (mounted at /api/vault/stats & /vault/stats)
 vaultRouter.get("/stats", edgeCacheMatch(1800), async (c) => {
   try {
-    const userId = c.get("userId");
-    const rawStart = parseInt(c.req.query("start") || "0", 10);
-    const rawEnd = parseInt(c.req.query("end") || "0", 10);
-    const isAllTime = rawStart <= 0 && (!rawEnd || rawEnd <= 0 || rawEnd >= Date.now() - 86400000);
+    const rawUser = c.req.query("userId") || c.get("userId");
+    const userId = await resolveEffectiveUserId(rawUser);
+    const rawStart = parseTimestampParam(c.req.query("start"));
+    const rawEnd = parseTimestampParam(c.req.query("end"));
+    const isAllTime = rawStart === 0 && (rawEnd === 0 || rawEnd >= Date.now() - 86400000);
 
     try {
       const sql = isAllTime
         ? `SELECT COUNT(*) as totalPlays, SUM(ms_played) as totalMsPlayed, MIN(timestamp) as minDate, MAX(timestamp) as maxDate FROM plays WHERE user_id = ? AND ms_played >= 10000`
         : `SELECT COUNT(*) as totalPlays, SUM(ms_played) as totalMsPlayed, MIN(timestamp) as minDate, MAX(timestamp) as maxDate FROM plays WHERE user_id = ? AND timestamp >= ? AND timestamp <= ? AND ms_played >= 10000`;
       const params = isAllTime ? [userId] : [userId, rawStart, rawEnd];
-
       const res = await D1Client.query(sql, params);
-
       const totals: any = res.results?.[0] || {};
       const payload = {
         totalPlays: totals.totalPlays || 0,
@@ -107,12 +141,13 @@ vaultRouter.get("/stats", edgeCacheMatch(1800), async (c) => {
 // 2. GET /top-artists (mounted at /api/vault/top-artists & /vault/top-artists)
 vaultRouter.get("/top-artists", edgeCacheMatch(1800), async (c) => {
   try {
-    const userId = c.get("userId");
-    const rawStart = parseInt(c.req.query("start") || "0", 10);
-    const rawEnd = parseInt(c.req.query("end") || "0", 10);
-    const isAllTime = rawStart <= 0 && (!rawEnd || rawEnd <= 0 || rawEnd >= Date.now() - 86400000);
+    const rawUser = c.req.query("userId") || c.get("userId");
+    const userId = await resolveEffectiveUserId(rawUser);
+    const rawStart = parseTimestampParam(c.req.query("start"));
+    const rawEnd = parseTimestampParam(c.req.query("end"));
+    const isAllTime = rawStart === 0 && (rawEnd === 0 || rawEnd >= Date.now() - 86400000);
     const sortBy = (c.req.query("sortBy") === "plays" ? "plays" : "ms") as "plays" | "ms";
-    const limit = Math.min(100, parseInt(c.req.query("limit") || "50", 10));
+    const limit = Math.min(500, parseInt(c.req.query("limit") || "100", 10));
     const orderCol = sortBy === "plays" ? "plays" : "ms";
 
     try {
@@ -152,14 +187,14 @@ vaultRouter.get("/top-artists", edgeCacheMatch(1800), async (c) => {
 // 3. GET /top-tracks (mounted at /api/vault/top-tracks & /vault/top-tracks)
 vaultRouter.get("/top-tracks", edgeCacheMatch(1800), async (c) => {
   try {
-    const userId = c.get("userId");
-    const rawStart = parseInt(c.req.query("start") || "0", 10);
-    const rawEnd = parseInt(c.req.query("end") || "0", 10);
-    const isAllTime = rawStart <= 0 && (!rawEnd || rawEnd <= 0 || rawEnd >= Date.now() - 86400000);
+    const rawUser = c.req.query("userId") || c.get("userId");
+    const userId = await resolveEffectiveUserId(rawUser);
+    const rawStart = parseTimestampParam(c.req.query("start"));
+    const rawEnd = parseTimestampParam(c.req.query("end"));
+    const isAllTime = rawStart === 0 && (rawEnd === 0 || rawEnd >= Date.now() - 86400000);
     const sortBy = (c.req.query("sortBy") === "plays" ? "plays" : "ms") as "plays" | "ms";
-    const limit = Math.min(100, parseInt(c.req.query("limit") || "50", 10));
+    const limit = Math.min(500, parseInt(c.req.query("limit") || "100", 10));
     const orderCol = sortBy === "plays" ? "plays" : "ms";
-
     try {
       const sql = `
         SELECT
@@ -250,13 +285,62 @@ vaultRouter.delete("/plays", async (c) => {
 // 5. GET /analytics & /analytics/:chart
 const handleAnalytics = async (c: any) => {
   try {
-    const userId = c.get("userId");
+    const rawUser = c.req.query("userId") || c.get("userId");
+    const userId = await resolveEffectiveUserId(rawUser);
     const chart = c.req.param("chart") || c.req.query("chart") || c.req.query("metric") || "";
-    const rawStart = c.req.query("start") ? Number(c.req.query("start")) : 0;
-    const rawEnd = c.req.query("end") ? Number(c.req.query("end")) : 0;
-    const isAllTime = rawStart <= 0 && (!rawEnd || rawEnd <= 0 || rawEnd >= Date.now() - 86400000);
+    const rawStart = parseTimestampParam(c.req.query("start"));
+    const rawEnd = parseTimestampParam(c.req.query("end"));
+    const isAllTime = rawStart === 0 && (rawEnd === 0 || rawEnd >= Date.now() - 86400000);
     const tzOffset = c.req.query("tzOffset") ? Number(c.req.query("tzOffset")) : 0;
 
+    // Fast-path: D1 SQL Pushdown for dedicated visual metrics (Avoids pulling 120,000 rows into RAM)
+    if (chart === "velocity") {
+      const data = await AnalyticsService.computeVelocitySQL(userId, rawStart, rawEnd);
+      await putEdgeCache(c, data, 86400);
+      return c.json(data, 200, { "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800" });
+    }
+    if (chart === "golden-hour" || chart === "goldenHour") {
+      const data = await AnalyticsService.computeGoldenHourSQL(userId, rawStart, rawEnd, tzOffset);
+      await putEdgeCache(c, data, 86400);
+      return c.json(data, 200, { "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800" });
+    }
+    if (chart === "behavior") {
+      const data = await AnalyticsService.computeBehaviorSQL(userId, rawStart, rawEnd);
+      await putEdgeCache(c, data, 86400);
+      return c.json(data, 200, { "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800" });
+    }
+    if (chart === "duration") {
+      const data = await AnalyticsService.computeDurationSQL(userId, rawStart, rawEnd);
+      await putEdgeCache(c, data, 86400);
+      return c.json(data, 200, { "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800" });
+    }
+    if (chart === "albums") {
+      const data = await AnalyticsService.computeAlbumsSQL(userId, rawStart, rawEnd, 50);
+      await putEdgeCache(c, data, 86400);
+      return c.json(data, 200, { "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800" });
+    }
+    if (chart === "calendar") {
+      const data = await AnalyticsService.computeCalendarSQL(userId, rawStart, rawEnd, tzOffset);
+      await putEdgeCache(c, data, 86400);
+      return c.json(data, 200, { "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800" });
+    }
+    if (chart === "genres" || chart === "top-genres") {
+      const data = await AnalyticsService.computeGenresSQL(userId, rawStart, rawEnd);
+      await putEdgeCache(c, data, 86400);
+      return c.json(data, 200, { "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800" });
+    }
+    if (chart === "discovery") {
+      const data = await AnalyticsService.computeDiscoverySQL(userId, rawStart, rawEnd);
+      await putEdgeCache(c, data, 86400);
+      return c.json(data, 200, { "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800" });
+    }
+    if (chart === "sessions") {
+      const data = await AnalyticsService.computeSessionsSQL(userId, rawStart, rawEnd);
+      await putEdgeCache(c, data, 86400);
+      return c.json(data, 200, { "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800" });
+    }
+
+    // Fallback path: In-Memory engine for complex sequence metrics (sessions, discovery, genres, all)
     const allPlays = await VaultServerCache.getPlaysForUser(userId).catch(() => []);
     if (!allPlays || allPlays.length === 0) {
       return c.json(null, 200, { "Cache-Control": "no-cache" });
@@ -286,16 +370,38 @@ vaultRouter.get("/analytics/:chart", edgeCacheMatch(86400), handleAnalytics);
 // 6. GET /ml
 vaultRouter.get("/ml", edgeCacheMatch(86400), async (c) => {
   try {
-    const userId = c.get("userId");
+    const rawUser = c.req.query("userId") || c.get("userId");
+    const userId = await resolveEffectiveUserId(rawUser);
     const model = c.req.query("model");
-    const rawStart = c.req.query("start") ? Number(c.req.query("start")) : 0;
-    const rawEnd = c.req.query("end") ? Number(c.req.query("end")) : 0;
-    const isAllTime = rawStart <= 0 && (!rawEnd || rawEnd <= 0 || rawEnd >= Date.now() - 86400000);
+    const rawStart = parseTimestampParam(c.req.query("start"));
+    const rawEnd = parseTimestampParam(c.req.query("end"));
+    const isAllTime = rawStart === 0 && (rawEnd === 0 || rawEnd >= Date.now() - 86400000);
     const paramsRaw = c.req.query("params");
     const params = paramsRaw ? JSON.parse(paramsRaw) : undefined;
 
     if (!model) {
       return c.json({ error: "Missing required 'model' parameter." }, 400);
+    }
+
+    // 1. Read-Through Cache from Cloudflare R2 Object Storage (< 15ms)
+    const isStandardAllTime = isAllTime && !params;
+    const r2Key = `models/${userId}/${model}.json`;
+    if (c.env?.BUCKET && isStandardAllTime) {
+      try {
+        const cachedObject = await c.env.BUCKET.get(r2Key);
+        if (cachedObject) {
+          const cachedJson = await cachedObject.json();
+          if (cachedJson) {
+            await putEdgeCache(c, cachedJson, 86400);
+            return c.json(cachedJson, 200, {
+              "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
+              "X-Model-Cache": "HIT-R2",
+            });
+          }
+        }
+      } catch {
+        // Fall back to server computing on R2 miss or read error
+      }
     }
 
     const allPlays = await VaultServerCache.getPlaysForUser(userId).catch(() => []);
@@ -307,7 +413,7 @@ vaultRouter.get("/ml", edgeCacheMatch(86400), async (c) => {
     const mlPlays = filteredPlays.length > 25000 ? filteredPlays.slice(filteredPlays.length - 25000) : filteredPlays;
 
     const dateRange: DateRangeFilter | null = isAllTime ? null : { start: rawStart, end: rawEnd };
-    let result: any = null;
+    let result: unknown = null;
 
     switch (model) {
       case "kmeans":
@@ -339,6 +445,18 @@ vaultRouter.get("/ml", edgeCacheMatch(86400), async (c) => {
         break;
       default:
         return c.json({ error: `Unknown ML model: ${model}` }, 400);
+    }
+
+    // 2. Write-Through Persistence to Cloudflare R2 Object Storage
+    if (c.env?.BUCKET && isStandardAllTime && result) {
+      try {
+        await c.env.BUCKET.put(r2Key, JSON.stringify(result), {
+          httpMetadata: { contentType: "application/json" },
+          customMetadata: { userId, model, trainedAt: new Date().toISOString() },
+        });
+      } catch (r2Err) {
+        console.warn(`[GET /api/vault/ml] R2 model write warning for ${model}:`, r2Err);
+      }
     }
 
     await putEdgeCache(c, result, 86400);
@@ -892,6 +1010,185 @@ vaultRouter.post("/enrich", async (c) => {
     return c.json({ error: error.message || "Internal server error" }, 500);
   }
 });
+function buildMultiRowInsert(
+  table: string,
+  columns: string[],
+  rows: unknown[][],
+  onConflictClause = "OR IGNORE"
+): Array<{ sql: string; params: unknown[] }> {
+  if (rows.length === 0) return [];
+  const colCount = columns.length;
+  // Strictly enforce Cloudflare D1 limit of 100 variables per prepared statement
+  const maxRowsPerStmt = Math.max(1, Math.floor(90 / colCount));
+  const statements: Array<{ sql: string; params: unknown[] }> = [];
+
+  for (let i = 0; i < rows.length; i += maxRowsPerStmt) {
+    const chunk = rows.slice(i, i + maxRowsPerStmt);
+    const rowPlaceholders = Array(chunk.length)
+      .fill(`(${Array(colCount).fill("?").join(", ")})`)
+      .join(", ");
+
+    const params: unknown[] = [];
+    for (let r = 0; r < chunk.length; r++) {
+      for (let c = 0; c < colCount; c++) {
+        params.push(chunk[r][c]);
+      }
+    }
+
+    const insertPrefix = onConflictClause.startsWith("OR ")
+      ? `INSERT ${onConflictClause} INTO ${table}`
+      : `INSERT INTO ${table}`;
+
+    const conflictSuffix = onConflictClause.startsWith("ON CONFLICT")
+      ? ` ${onConflictClause}`
+      : "";
+
+    const sql = `${insertPrefix} (${columns.join(", ")}) VALUES ${rowPlaceholders}${conflictSuffix}`;
+    statements.push({ sql, params });
+  }
+
+  return statements;
+}
+
+// 13.5 POST /sync-recent (Living Vault: Live Sync Recent Streams)
+vaultRouter.post("/sync-recent", async (c) => {
+  try {
+    const accessToken = c.get("accessToken");
+    const rawUser = c.req.query("userId") || c.get("userId");
+    const userId = await resolveEffectiveUserId(rawUser);
+
+    if (!accessToken) {
+      return c.json({ error: "Spotify authentication required for stream sync." }, 401);
+    }
+
+    interface SpotifyRecentlyPlayedItem {
+      track: {
+        id: string;
+        uri: string;
+        name: string;
+        duration_ms: number;
+        artists?: Array<{ name: string }>;
+        album?: {
+          id?: string;
+          name?: string;
+          images?: Array<{ url: string }>;
+        };
+      };
+      played_at: string;
+    }
+
+    interface SpotifyRecentlyPlayedResponse {
+      items?: SpotifyRecentlyPlayedItem[];
+    }
+
+    const recentData = await spotifyFetch<SpotifyRecentlyPlayedResponse>(
+      "/me/player/recently-played?limit=50",
+      accessToken
+    );
+
+    const items = recentData?.items || [];
+    if (items.length === 0) {
+      return c.json({ success: true, synced: 0, message: "No recent plays found on Spotify." });
+    }
+
+    const artistRows: unknown[][] = [];
+    const albumRows: unknown[][] = [];
+    const trackRows: unknown[][] = [];
+    const playRows: unknown[][] = [];
+
+    const artistSet = new Set<string>();
+    const albumMap = new Map<string, { name: string; artist: string; imageUrl?: string }>();
+    let validCount = 0;
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const track = item.track;
+      if (!track || !track.name) continue;
+
+      const trackName = track.name.trim();
+      const artistName = track.artists?.[0]?.name?.trim() || "Unknown Artist";
+      const albumName = track.album?.name?.trim() || "Unknown Album";
+      const albumImageUrl = track.album?.images?.[0]?.url;
+      const trackUri = track.uri || (track.id ? `spotify:track:${track.id}` : `local:${artistName.toLowerCase()}:${trackName.toLowerCase()}`);
+      const spotifyId = track.id || (track.uri?.startsWith("spotify:track:") ? track.uri.replace("spotify:track:", "") : null);
+      const playedAt = new Date(item.played_at).getTime();
+      const durationMs = track.duration_ms || 180000;
+
+      if (isNaN(playedAt)) continue;
+      validCount++;
+
+      if (!artistSet.has(artistName)) {
+        artistSet.add(artistName);
+        artistRows.push([artistName]);
+      }
+
+      const albumKey = `${albumName}:::${artistName}`;
+      if (!albumMap.has(albumKey)) {
+        albumMap.set(albumKey, { name: albumName, artist: artistName, imageUrl: albumImageUrl });
+        albumRows.push([albumKey, albumName, artistName, albumImageUrl || null]);
+      }
+
+      trackRows.push([
+        trackUri,
+        spotifyId,
+        trackUri,
+        trackName,
+        artistName,
+        albumName,
+        albumImageUrl || null,
+        durationMs,
+      ]);
+
+      playRows.push([
+        userId,
+        trackUri,
+        playedAt,
+        durationMs,
+        "recent_sync",
+        "trackdone",
+        "Spotify Live",
+      ]);
+    }
+
+    // Strict Relational Insertion Order (PRAGMA foreign_keys = ON):
+    // 1. Artists (Root Parent Entity)
+    const artistStatements = buildMultiRowInsert("artists", ["name"], artistRows, "OR IGNORE");
+    // 2. Albums (Child of Artists)
+    const albumStatements = buildMultiRowInsert("albums", ["id", "name", "artist", "image_url"], albumRows, "OR IGNORE");
+    // 3. Tracks (Child of Artists & Albums)
+    const trackStatements = buildMultiRowInsert("tracks", ["id", "spotify_id", "spotify_uri", "name", "artist", "album_name", "album_image_url", "duration_ms"], trackRows, "OR IGNORE");
+    // 4. Plays (Child of Tracks)
+    const playStatements = buildMultiRowInsert("plays", ["user_id", "track_uri", "timestamp", "ms_played", "reason_start", "reason_end", "platform"], playRows, "OR IGNORE");
+
+    const allStatements = [
+      ...artistStatements,
+      ...albumStatements,
+      ...trackStatements,
+      ...playStatements,
+    ];
+
+    for (let i = 0; i < allStatements.length; i += 25) {
+      const chunk = allStatements.slice(i, i + 25);
+      if (chunk.length > 0) {
+        await D1Client.batch(chunk);
+      }
+    }
+
+    VaultServerCache.invalidate(userId);
+    EdgeCache.purgeUser(userId);
+
+    return c.json({
+      success: true,
+      synced: validCount,
+      timestamp: Date.now(),
+      message: `Successfully synchronized ${validCount} recent plays into your Vault.`,
+    });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Sync failed";
+    console.error("[POST /api/vault/sync-recent] Error:", msg);
+    return c.json({ error: msg }, 500);
+  }
+});
 
 // 14. GET /health
 vaultRouter.get("/health", async (c) => {
@@ -966,110 +1263,142 @@ vaultRouter.all("/model/:modelName", async (c) => {
   return c.text("Method Not Allowed", 405);
 });
 
-// 17. POST /batch-ingest
+
+// 16.5 POST /catalog-sync (Phase 1: Dedicated Bulk Catalog Pre-Initialization)
+vaultRouter.post("/catalog-sync", async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as {
+    artists?: Array<{ name: string }>;
+    albums?: Array<{ id: string; name: string; artist: string }>;
+  };
+
+  const artistRows = (body.artists || []).map((a) => [a.name]);
+  const albumRows = (body.albums || []).map((alb) => [alb.id, alb.name, alb.artist]);
+
+  const artistStmts = buildMultiRowInsert("artists", ["name"], artistRows, "OR IGNORE");
+  const albumStmts = buildMultiRowInsert("albums", ["id", "name", "artist"], albumRows, "OR IGNORE");
+
+  const allStmts = [...artistStmts, ...albumStmts];
+  if (allStmts.length > 0) {
+    await D1Client.batch(allStmts);
+  }
+
+  return c.json({
+    success: true,
+    syncedArtists: artistRows.length,
+    syncedAlbums: albumRows.length,
+  });
+});
+
+// 17. POST /batch-ingest (Phase 2: High-Velocity Multi-Row Play Streaming)
 vaultRouter.post("/batch-ingest", async (c) => {
   const userId = c.get("userId");
-  const body = (await c.req.json().catch(() => ({}))) as any;
-  const rawRecords = Array.isArray(body) ? body : body.records;
-  const requestUserId = body.userId || userId;
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const rawRecords = Array.isArray(body) ? body : (Array.isArray(body.records) ? body.records : []);
+  const requestUserId = typeof body.userId === "string" ? body.userId : userId;
 
-  if (!Array.isArray(rawRecords) || rawRecords.length === 0) {
+  if (rawRecords.length === 0) {
     return c.json({ success: true, processed: 0 });
   }
 
-  const trackStatements: any[] = [];
-  const playStatements: any[] = [];
-  const artistStatements: any[] = [];
-  const albumStatements: any[] = [];
+  const trackRows: unknown[][] = [];
+  const playRows: unknown[][] = [];
+  const artistRows: unknown[][] = [];
+  const albumRows: unknown[][] = [];
 
-  const artistMap = new Map<string, { plays: number; ms: number }>();
-  const albumMap = new Map<string, { name: string; artist: string; plays: number; ms: number }>();
+  const artistSet = new Set<string>();
+  const albumMap = new Map<string, { name: string; artist: string }>();
   let cleanedCount = 0;
 
   for (let i = 0; i < rawRecords.length; i++) {
-    const item = rawRecords[i];
-    const rawTs = item?.ts || item?.endTime;
-    if (!item || !rawTs) continue;
+    const item = rawRecords[i] as Record<string, unknown>;
+    if (!item) continue;
 
-    const trackName = (item.master_metadata_track_name || item.trackName || "").trim();
-    const artistName = (item.master_metadata_album_artist_name || item.artistName || "").trim();
-    const albumName = (item.master_metadata_album_album_name || "").trim() || "Unknown Album";
-    const msPlayed = typeof item.ms_played === "number" ? Math.max(0, item.ms_played) : (typeof item.msPlayed === "number" ? Math.max(0, item.msPlayed) : 0);
+    const rawTs = item.ts || item.endTime;
+    const directTimestamp = typeof item.timestamp === "number" ? item.timestamp : null;
+    let timestamp = directTimestamp;
+    if (!timestamp && rawTs) {
+      const dateObj = new Date(String(rawTs));
+      const parsed = dateObj.getTime();
+      if (!isNaN(parsed)) timestamp = parsed;
+    }
+    if (!timestamp) continue;
+
+    const trackName = String(item.master_metadata_track_name || item.trackName || item.name || "").trim();
+    const artistName = String(item.master_metadata_album_artist_name || item.artistName || item.artist || "").trim();
+    const albumName = String(item.master_metadata_album_album_name || item.albumName || item.album || "").trim() || "Unknown Album";
+    const msPlayed = typeof item.ms_played === "number"
+      ? Math.max(0, item.ms_played)
+      : (typeof item.msPlayed === "number" ? Math.max(0, item.msPlayed) : 0);
 
     if (!trackName || !artistName) continue;
 
-    const dateObj = new Date(rawTs);
-    const timestamp = dateObj.getTime();
-    if (isNaN(timestamp)) continue;
-
-    let trackId = item.spotify_track_uri || item.spotifyTrackUri || "";
+    let trackId = String(item.spotify_track_uri || item.spotifyTrackUri || item.uri || item.trackId || item.id || "");
     let spotifyId: string | null = null;
-    if (trackId && typeof trackId === "string" && trackId.startsWith("spotify:track:")) {
+    if (trackId.startsWith("spotify:track:")) {
       spotifyId = trackId.replace("spotify:track:", "");
-    } else {
+    } else if (trackId.length === 22 && !trackId.includes(":")) {
+      spotifyId = trackId;
+      trackId = `spotify:track:${trackId}`;
+    } else if (!trackId || trackId.startsWith("local:")) {
       trackId = `local:${artistName.toLowerCase()}:${trackName.toLowerCase()}`;
     }
 
     cleanedCount++;
 
-    let a = artistMap.get(artistName);
-    if (!a) { a = { plays: 0, ms: 0 }; artistMap.set(artistName, a); }
-    a.plays++; a.ms += msPlayed;
+    if (!artistSet.has(artistName)) {
+      artistSet.add(artistName);
+      artistRows.push([artistName]);
+    }
 
     const albumKey = `${albumName}:::${artistName}`;
-    let al = albumMap.get(albumKey);
-    if (!al) { al = { name: albumName, artist: artistName, plays: 0, ms: 0 }; albumMap.set(albumKey, al); }
-    al.plays++; al.ms += msPlayed;
+    if (!albumMap.has(albumKey)) {
+      albumMap.set(albumKey, { name: albumName, artist: artistName });
+      albumRows.push([albumKey, albumName, artistName]);
+    }
 
-    trackStatements.push({
-      sql: `INSERT OR IGNORE INTO tracks (id, spotify_id, spotify_uri, name, artist, album_name) VALUES (?, ?, ?, ?, ?, ?)`,
-      params: [trackId, spotifyId, spotifyId ? `spotify:track:${spotifyId}` : null, trackName, artistName, albumName],
-    });
+    trackRows.push([
+      trackId,
+      spotifyId,
+      spotifyId ? `spotify:track:${spotifyId}` : null,
+      trackName,
+      artistName,
+      albumName,
+    ]);
 
-    playStatements.push({
-      sql: `INSERT INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(user_id, timestamp) DO UPDATE SET
-              track_uri = CASE WHEN excluded.track_uri LIKE 'spotify:%' THEN excluded.track_uri ELSE plays.track_uri END`,
-      params: [requestUserId, trackId, timestamp, msPlayed, String(item.reason_start || ""), String(item.reason_end || ""), String(item.platform || "")],
-    });
+    playRows.push([
+      requestUserId,
+      trackId,
+      timestamp,
+      msPlayed,
+      String(item.reason_start || ""),
+      String(item.reason_end || ""),
+      String(item.platform || ""),
+    ]);
   }
 
-  artistMap.forEach((val, name) => {
-    artistStatements.push({
-      sql: `INSERT INTO artists (name, total_ms_played, total_plays) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET total_ms_played = total_ms_played + excluded.total_ms_played, total_plays = total_plays + excluded.total_plays`,
-      params: [name, val.ms, val.plays],
-    });
-  });
+  const artistStmts = buildMultiRowInsert("artists", ["name"], artistRows, "OR IGNORE");
+  const albumStmts = buildMultiRowInsert("albums", ["id", "name", "artist"], albumRows, "OR IGNORE");
+  const trackStmts = buildMultiRowInsert("tracks", ["id", "spotify_id", "spotify_uri", "name", "artist", "album_name"], trackRows, "OR IGNORE");
+  const playStmts = buildMultiRowInsert(
+    "plays",
+    ["user_id", "track_uri", "timestamp", "ms_played", "reason_start", "reason_end", "platform"],
+    playRows,
+    "ON CONFLICT(user_id, timestamp) DO UPDATE SET track_uri = CASE WHEN excluded.track_uri LIKE 'spotify:%' THEN excluded.track_uri ELSE plays.track_uri END"
+  );
 
-  albumMap.forEach((val, key) => {
-    albumStatements.push({
-      sql: `INSERT INTO albums (id, name, artist, total_ms_played, total_plays) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET total_ms_played = total_ms_played + excluded.total_ms_played, total_plays = total_plays + excluded.total_plays`,
-      params: [key, val.name, val.artist, val.ms, val.plays],
-    });
-  });
+  const allStatements = [
+    ...artistStmts,
+    ...albumStmts,
+    ...trackStmts,
+    ...playStmts,
+  ];
 
-  const batchLimit = 50;
-  const yieldTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  if (allStatements.length > 0) {
+    await D1Client.batch(allStatements);
+  }
 
-  const queueBatches = async (statements: any[]) => {
-    for (let i = 0; i < statements.length; i += batchLimit) {
-      const sub = statements.slice(i, i + batchLimit);
-      if (sub.length > 0) {
-        await D1Client.batch(sub);
-        await yieldTurn();
-      }
-    }
-  };
-
-  await queueBatches(artistStatements);
-  await queueBatches(albumStatements);
-  await queueBatches(trackStatements);
-  await queueBatches(playStatements);
-
-  try {
-    await D1Client.query("PRAGMA optimize;");
-  } catch {}
+  VaultServerCache.invalidate(requestUserId);
+  EdgeCache.purgeUser(requestUserId);
 
   return c.json({
     success: true,

@@ -1,15 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { DateRangeFilter, ClientTimezoneInfo } from "@/shared/types";
 import { VaultAnalyticsResult } from "@/server/services/analytics-service";
-
+import { honoClient } from "./hono-client";
 // Module-level per-chart in-memory cache for instant zero-latency UI rendering (< 1ms)
-const chartAnalyticsCache = new Map<string, { cachedAt: number; data: any }>();
-const inFlightChartPromises = new Map<string, Promise<any>>();
-
-// Global sequential fetch queue to prevent concurrent CPU exhaustion on edge isolates
-let globalFetchQueue: Promise<void> = Promise.resolve();
+const chartAnalyticsCache = new Map<string, { cachedAt: number; data: unknown }>();
+const inFlightChartPromises = new Map<string, Promise<unknown>>();
 
 export type AnalyticsMetricType =
   | "all"
@@ -56,14 +54,17 @@ export function useVaultMetric<T>(
   metric: AnalyticsMetricType = "all",
   dateRange?: DateRangeFilter | null
 ) {
+  const { data: session } = useSession();
+  const userObj = session?.user as Record<string, unknown> | undefined;
+  const userId = (userObj?.id as string) || session?.user?.email || undefined;
+
   const timezone: ClientTimezoneInfo = {
     offsetMinutes: typeof window !== "undefined" ? new Date().getTimezoneOffset() : 0,
     timeZone: typeof window !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC",
   };
 
   const rangeKey = dateRange ? `${dateRange.start}-${dateRange.end}` : "all";
-  const cacheKey = `${metric}_${rangeKey}_tz${timezone.offsetMinutes}`;
-
+  const cacheKey = `${userId || "anon"}_${metric}_${rangeKey}_tz${timezone.offsetMinutes}`;
   const [data, setData] = useState<T | null>(() => {
     const cached = chartAnalyticsCache.get(cacheKey);
     return cached ? (cached.data as T) : null;
@@ -89,36 +90,29 @@ export function useVaultMetric<T>(
       try {
         // 2. Dedicated Single-Flight REST API fetch per chart with sequential queuing
         if (!inFlightChartPromises.has(cacheKey)) {
-          const endpoint = getEndpointForMetric(metric);
           const start = dateRange ? dateRange.start : 0;
           const end = dateRange ? dateRange.end : 0;
 
-          const promise = new Promise<any>((resolve, reject) => {
-            globalFetchQueue = globalFetchQueue
-              .then(async () => {
-                // Short 10ms yield to allow isolate microtasks to settle
-                await new Promise((r) => setTimeout(r, 10));
+          const promise = (async () => {
+            const res = await honoClient.api.vault.analytics.$get({
+              query: {
+                userId: userId || undefined,
+                chart: metric,
+                ...(start > 0 ? { start: String(start) } : {}),
+                ...(end > 0 ? { end: String(end) } : {}),
+                tzOffset: String(timezone.offsetMinutes),
+              },
+            });
 
-                const queryParams = new URLSearchParams();
-                if (start > 0) queryParams.set("start", String(start));
-                if (end > 0) queryParams.set("end", String(end));
-                queryParams.set("tzOffset", String(timezone.offsetMinutes));
+            if (!res.ok) {
+              const errJson = (await res.json().catch(() => ({}))) as { message?: string };
+              throw new Error(errJson.message || `Server chart error: ${res.status}`);
+            }
 
-                const res = await fetch(`${endpoint}?${queryParams.toString()}`);
-
-                if (!res.ok) {
-                  const errJson = await res.json().catch(() => ({}));
-                  throw new Error(errJson.message || `Server chart error: ${res.status}`);
-                }
-
-                const result = await res.json();
-                chartAnalyticsCache.set(cacheKey, { cachedAt: Date.now(), data: result });
-                resolve(result);
-              })
-              .catch((err) => {
-                reject(err);
-              });
-          });
+            const result = await res.json();
+            chartAnalyticsCache.set(cacheKey, { cachedAt: Date.now(), data: result });
+            return result;
+          })();
 
           inFlightChartPromises.set(cacheKey, promise);
         }

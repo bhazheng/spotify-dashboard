@@ -8,8 +8,6 @@ const nextConfig: NextConfig = {
       "lucide-react",
       "recharts",
       "date-fns",
-      "motion",
-      "@tensorflow/tfjs",
       "simple-statistics",
       "clsx",
       "tailwind-merge",

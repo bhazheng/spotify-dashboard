@@ -1,5 +1,19 @@
-import NextAuth from "next-auth";
+import NextAuth, { customFetch } from "next-auth";
 import Spotify from "next-auth/providers/spotify";
+
+const spotifyTokenProxy: typeof fetch = async (input, init) => {
+  if (init?.body) {
+    if (init.body instanceof URLSearchParams) {
+      const redirectUri = init.body.get("redirect_uri");
+      if (redirectUri && redirectUri.includes("localhost:3000")) {
+        init.body.set("redirect_uri", redirectUri.replace("localhost:3000", "127.0.0.1:3000"));
+      }
+    } else if (typeof init.body === "string" && init.body.includes("localhost:3000")) {
+      init.body = init.body.replace(/localhost:3000/g, "127.0.0.1:3000");
+    }
+  }
+  return fetch(input, init);
+};
 
 const scopes = [
   "user-read-email",
@@ -88,9 +102,54 @@ export const authConfig = {
   secret,
   trustHost: true,
   basePath: "/api/auth",
-  redirectProxyUrl: process.env.NODE_ENV === "production"
-    ? "https://spotify-dashboard.bhazheng.workers.dev/api/auth"
-    : "http://127.0.0.1:3000/api/auth",
+  cookies: {
+    sessionToken: {
+      name: process.env.NODE_ENV === "production" ? "__Secure-authjs.session-token" : "authjs.session-token",
+      options: {
+        httpOnly: true,
+        sameSite: "lax" as const,
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      },
+    },
+    callbackUrl: {
+      name: process.env.NODE_ENV === "production" ? "__Secure-authjs.callback-url" : "authjs.callback-url",
+      options: {
+        sameSite: "lax" as const,
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      },
+    },
+    csrfToken: {
+      name: process.env.NODE_ENV === "production" ? "__Host-authjs.csrf-token" : "authjs.csrf-token",
+      options: {
+        httpOnly: true,
+        sameSite: "lax" as const,
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      },
+    },
+    state: {
+      name: process.env.NODE_ENV === "production" ? "__Secure-authjs.state" : "authjs.state",
+      options: {
+        httpOnly: true,
+        sameSite: "lax" as const,
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 900,
+      },
+    },
+    pkceCodeVerifier: {
+      name: process.env.NODE_ENV === "production" ? "__Secure-authjs.pkce.code_verifier" : "authjs.pkce.code_verifier",
+      options: {
+        httpOnly: true,
+        sameSite: "lax" as const,
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 900,
+      },
+    },
+  },
   providers: [
     Spotify({
       clientId: clientId || process.env.SPOTIFY_CLIENT_ID || process.env.AUTH_SPOTIFY_ID || "",
@@ -105,22 +164,25 @@ export const authConfig = {
       client: {
         token_endpoint_auth_method: "client_secret_post",
       },
+      [customFetch]: spotifyTokenProxy,
     }),
   ],
   callbacks: {
     async redirect({ url, baseUrl }: { url: string; baseUrl: string }) {
-      if (url.startsWith("/")) return `${baseUrl}${url}`;
+      const canonicalBase = baseUrl.replace("localhost", "127.0.0.1");
+      if (url.startsWith("/")) return `${canonicalBase}${url}`;
       try {
         const parsed = new URL(url);
-        if (parsed.origin === baseUrl || parsed.hostname === "127.0.0.1") {
-          return url;
+        if (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") {
+          parsed.hostname = "127.0.0.1";
+          return parsed.toString();
         }
       } catch {}
-      return baseUrl;
+      return canonicalBase;
     },
+
     async jwt({ token, account, user }: any) {
       const now = Date.now();
-
       // Initial Sign In: Record exact creation timestamp & 1-day hard expiration
       if (account && user) {
         const canonicalId = account.providerAccountId || user.id || user.email;

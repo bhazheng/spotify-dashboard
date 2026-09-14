@@ -5,14 +5,13 @@ import dynamic from "next/dynamic";
 import { Navbar } from "@/components/navbar";
 import { VaultUploader, VaultStats } from "@/components/vault-uploader";
 
-const VaultBackgroundMLTrainer = dynamic(() => import("@/components/ml").then(m => m.VaultBackgroundMLTrainer), { ssr: false });
 const VaultEnrichmentEngine = dynamic(() => import("@/components/vault-enrichment-engine").then(m => m.VaultEnrichmentEngine), { ssr: false });
 
 import { getVaultInitialData } from "@/lib/vault-db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Clock, CalendarDays, Disc3, User, Loader2, Calendar, Trash2, LogIn, ShieldCheck, Database } from "lucide-react";
+import { Trophy, Clock, CalendarDays, Disc3, User, Loader2, Calendar, Trash2, LogIn, ShieldCheck, Database, RefreshCw } from "lucide-react";
 import { format, parseISO, isValid } from "date-fns";
 import { motion, AnimatePresence } from "motion/react";
 import { useSession, signIn } from "next-auth/react";
@@ -49,6 +48,11 @@ export default function VaultPage() {
     return years.length > 0 ? years : [new Date().getFullYear()];
   };
 
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hostname === "localhost") {
+      window.location.replace(window.location.href.replace("//localhost", "//127.0.0.1"));
+    }
+  }, []);
   // Layer 1: Instant Synchronous Cache Hydration from Local Storage (< 0.1ms)
   const [stats, setStats] = useState<VaultStats | null>(() => {
     if (typeof window !== "undefined" && userId) {
@@ -91,7 +95,6 @@ export default function VaultPage() {
               setAvailableYears(computeYears(parsed.firstPlayDate, parsed.lastPlayDate));
             }
             setLoading(false);
-            setDashboardStage(3);
           }
         }
       } catch {}
@@ -106,11 +109,41 @@ export default function VaultPage() {
   const [showAllTracks, setShowAllTracks] = useState(false);
   const [artistLimit, setArtistLimit] = useState(10);
   const [trackLimit, setTrackLimit] = useState(10);
-  const [dashboardStage, setDashboardStage] = useState<number>(stats ? 3 : 0);
   const [selectedArtistForChart, setSelectedArtistForChart] = useState<string | null>(null);
   const [selectedTrackForChart, setSelectedTrackForChart] = useState<{ name: string; artist: string; uri?: string } | null>(null);
   const [selectedAlbumForChart, setSelectedAlbumForChart] = useState<{ name: string; artist: string; id?: string } | null>(null);
 
+  const [isSyncingRecent, setIsSyncingRecent] = useState(false);
+  const [syncStatusText, setSyncStatusText] = useState<string | null>(null);
+
+  const handleSyncRecent = async () => {
+    setIsSyncingRecent(true);
+    setSyncStatusText(null);
+    try {
+      const res = await honoClient.api.vault["sync-recent"].$post();
+      if (res.ok) {
+        const data = (await res.json()) as { synced?: number; message?: string };
+        setSyncStatusText(data.message || `Synchronized ${data.synced || 0} plays.`);
+
+        // Re-read latest summary stats
+        const refreshedRes = await honoClient.api.vault.stats.$get({
+          query: { userId: userId || undefined, sortBy },
+        });
+        if (refreshedRes.ok) {
+          const s = (await refreshedRes.json()) as VaultStats;
+          if (s && s.totalPlays > 0) {
+            setStats((prev) => (prev ? { ...prev, ...s } : s));
+            saveSession(s);
+          }
+        }
+      }
+    } catch (err) {
+      console.error("[Vault] Error syncing recent plays:", err);
+    } finally {
+      setIsSyncingRecent(false);
+      setTimeout(() => setSyncStatusText(null), 5000);
+    }
+  };
   // Save session to localStorage whenever stats changes
   const saveSession = (newStats: VaultStats | null) => {
     if (typeof window !== "undefined") {
@@ -123,17 +156,6 @@ export default function VaultPage() {
     }
   };
 
-  // Cascading Staggered Stage Transition
-  useEffect(() => {
-    setDashboardStage(1);
-    const t1 = setTimeout(() => setDashboardStage(2), 140);
-    const t2 = setTimeout(() => setDashboardStage(3), 300);
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
-  }, [dateRange, sortBy, stats?.isDataInDatabase]);
 
   // Layer 2: Background D1 Sync & Revalidation on F5 Mount
   useEffect(() => {
@@ -172,7 +194,6 @@ export default function VaultPage() {
             setStats(fullStats);
             saveSession(fullStats);
             setLoading(false);
-            setDashboardStage(3);
 
             // 2. Step 2: Dedicated Top Artists REST API (Staggered Queue 100ms via Hono RPC)
             await new Promise((r) => setTimeout(r, 100));
@@ -184,7 +205,7 @@ export default function VaultPage() {
                 start: String(start),
                 end: String(end),
                 sortBy,
-                limit: "50",
+                limit: "250",
               },
             });
             if (artistsRes.ok && isMounted) {
@@ -204,7 +225,7 @@ export default function VaultPage() {
                 start: String(start),
                 end: String(end),
                 sortBy,
-                limit: "50",
+                limit: "250",
               },
             });
             if (tracksRes.ok && isMounted) {
@@ -264,6 +285,10 @@ export default function VaultPage() {
               topTracks: Array.isArray(data.topTracks) ? data.topTracks : (prev?.topTracks || []),
               isDataInDatabase: true,
             }));
+            if (!dateRange && data.firstPlayDate && data.lastPlayDate) {
+              const years = computeYears(data.firstPlayDate, data.lastPlayDate);
+              setAvailableYears(years);
+            }
           }
         }
 
@@ -277,7 +302,7 @@ export default function VaultPage() {
             start: String(start),
             end: String(end),
             sortBy,
-            limit: "50",
+            limit: "250",
           },
         });
         if (artistsRes.ok && isMounted) {
@@ -297,7 +322,7 @@ export default function VaultPage() {
             start: String(start),
             end: String(end),
             sortBy,
-            limit: "50",
+            limit: "250",
           },
         });
         if (tracksRes.ok && isMounted) {
@@ -379,10 +404,7 @@ export default function VaultPage() {
 
       {/* Background Engines */}
       {isLoggedIn && stats?.isDataInDatabase && (
-        <>
-          <VaultBackgroundMLTrainer isDataInDatabase={stats.isDataInDatabase} />
-          <VaultEnrichmentEngine />
-        </>
+        <VaultEnrichmentEngine />
       )}
 
       {/* Modal Deep Dives */}
@@ -470,7 +492,13 @@ export default function VaultPage() {
                   <Button
                     size="lg"
                     disabled={isLoadingSession}
-                    onClick={() => signIn("spotify")}
+                    onClick={() => {
+                      if (typeof window !== "undefined" && window.location.hostname === "localhost") {
+                        window.location.href = "http://127.0.0.1:3000/vault";
+                        return;
+                      }
+                      signIn("spotify");
+                    }}
                     className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 font-mono text-xs font-bold px-8 py-5 rounded-xl shadow-lg transition-transform active:scale-95 h-12"
                   >
                     <LogIn className="h-4 w-4 mr-2" />
@@ -507,14 +535,33 @@ export default function VaultPage() {
           </div>
           
           {stats && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="border-destructive/40 bg-destructive/5 hover:bg-destructive/10 text-destructive font-mono text-[10px] sm:text-xs shrink-0 h-8 sm:h-9"
-              onClick={handleClearData}
-            >
-              <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Clear Database
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {syncStatusText && (
+                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-1 rounded-md animate-in fade-in">
+                  {syncStatusText}
+                </span>
+              )}
+
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isSyncingRecent}
+                className="border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary font-mono text-[10px] sm:text-xs shrink-0 h-8 sm:h-9"
+                onClick={handleSyncRecent}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isSyncingRecent ? "animate-spin" : ""}`} />
+                {isSyncingRecent ? "Syncing..." : "Sync Recent Streams"}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-destructive/40 bg-destructive/5 hover:bg-destructive/10 text-destructive font-mono text-[10px] sm:text-xs shrink-0 h-8 sm:h-9"
+                onClick={handleClearData}
+              >
+                <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Clear Database
+              </Button>
+            </div>
           )}
         </div>
 
@@ -713,14 +760,6 @@ export default function VaultPage() {
                 {/* Data Tables (Progressive Cascading Level 1 & 2) */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
                   {/* Top Artists */}
-                  <AnimatePresence mode="wait">
-                    {dashboardStage >= 1 && (
-                      <motion.div
-                        key="artists-table"
-                        initial={{ opacity: 0, y: 15 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.35, ease: "easeOut" }}
-                      >
                         <Card className="liquid-glass border-none h-full relative overflow-hidden p-3 sm:px-3.5 sm:py-3 md:px-4 md:py-3 rounded-2xl shadow-lg">
                           <CardHeader className="p-0 pb-2.5 border-b border-white/5 relative z-10">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -795,19 +834,6 @@ export default function VaultPage() {
                             </div>
                           </CardContent>
                         </Card>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  {/* Top Tracks */}
-                  <AnimatePresence mode="wait">
-                    {dashboardStage >= 2 && (
-                      <motion.div
-                        key="tracks-table"
-                        initial={{ opacity: 0, y: 15 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.35, ease: "easeOut" }}
-                      >
                         <Card className="liquid-glass border-none h-full relative overflow-hidden p-3 sm:px-3.5 sm:py-3 md:px-4 md:py-3 rounded-2xl shadow-lg">
                           <CardHeader className="p-0 pb-2.5 border-b border-white/5 relative z-10">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -882,38 +908,25 @@ export default function VaultPage() {
                             </div>
                           </CardContent>
                         </Card>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                      </div>
 
-                {/* Level 3: 8 Statistical Visual Analytics Modules */}
-                <AnimatePresence mode="wait">
-                  {dashboardStage >= 3 && (
-                    <motion.div
-                      key="analytics-dashboard"
-                      initial={{ opacity: 0, y: 15 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.35, ease: "easeOut" }}
-                      className="space-y-8"
-                    >
-                      <ProgressiveVaultAnalytics
-                        dateRange={dateRange}
-                        accessToken={session?.accessToken}
-                        onSelectAlbum={setSelectedAlbumForChart}
-                      />
-                      <MLSelector
-                        isDataInDatabase={true}
-                        dateRange={dateRange}
-                        onSelectTrack={setSelectedTrackForChart}
-                        onSelectArtist={setSelectedArtistForChart}
-                        onSelectAlbum={setSelectedAlbumForChart}
-                      />
+                      {/* Level 3: 8 Statistical Visual Analytics Modules */}
+                      <div className="space-y-8">
+                        <ProgressiveVaultAnalytics
+                          dateRange={dateRange}
+                          accessToken={session?.accessToken}
+                          onSelectAlbum={setSelectedAlbumForChart}
+                        />
+                        <MLSelector
+                          isDataInDatabase={true}
+                          dateRange={dateRange}
+                          onSelectTrack={setSelectedTrackForChart}
+                          onSelectArtist={setSelectedArtistForChart}
+                          onSelectAlbum={setSelectedAlbumForChart}
+                        />
+                      </div>
                     </motion.div>
                   )}
-                </AnimatePresence>
-              </motion.div>
-            )}
           </AnimatePresence>
         )}
           </>

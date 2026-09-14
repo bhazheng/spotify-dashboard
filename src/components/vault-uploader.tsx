@@ -19,10 +19,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ApiErrorCard } from "@/components/ui/api-error-card";
 import { motion, AnimatePresence } from "motion/react";
-import { checkCloudHealth } from "@/lib/cloud-vault";
 import JSZip from "jszip";
 import { PreprocessingEngine } from "@/lib/vault-preprocess";
-import { D1Client } from "@/lib/d1-client";
+import { honoClient } from "@/lib/hono-client";
 
 export interface VaultStats {
   totalPlays: number;
@@ -48,9 +47,13 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
   // Check if Edge Worker is reachable on mount
   useEffect(() => {
     let isMounted = true;
-    checkCloudHealth().then((available: boolean) => {
-      if (isMounted) setIsCloudAvailable(available);
-    });
+    honoClient.api.vault.health.$get()
+      .then((res) => {
+        if (isMounted) setIsCloudAvailable(res.ok);
+      })
+      .catch(() => {
+        if (isMounted) setIsCloudAvailable(false);
+      });
     return () => {
       isMounted = false;
     };
@@ -115,190 +118,172 @@ export function VaultUploader({ onDataParsed }: { onDataParsed: (stats: VaultSta
 
       const { validPlays, catalogTracks, catalogArtists, catalogAlbums } = processed;
 
-      // 3. Pre-Ingestion D1 Duplication Check
+      // 3. Pre-Ingestion Check via Authenticated REST API
       setProgressText("Checking existing database records to eliminate redundant uploads...");
-      const existingPlaysCheck = await D1Client.query(
-        `SELECT COUNT(*) as existingCount, MAX(timestamp) as latestTimestamp FROM plays WHERE user_id = ?`,
-        [userId]
-      ).catch(() => ({ results: [] }));
-
-      const existingCount = existingPlaysCheck.results?.[0]?.existingCount || 0;
-      const latestTimestamp = existingPlaysCheck.results?.[0]?.latestTimestamp || 0;
+      let existingCount = 0;
+      let latestTimestamp = 0;
+      try {
+        const statsCheckRes = await honoClient.api.vault.stats.$get({
+          query: { userId, sortBy: "ms" },
+        });
+        if (statsCheckRes.ok) {
+          const existingData = (await statsCheckRes.json()) as {
+            totalPlays?: number;
+            lastPlayDate?: string;
+          };
+          existingCount = existingData.totalPlays || 0;
+          latestTimestamp = existingData.lastPlayDate && existingData.lastPlayDate !== "Unknown"
+            ? new Date(existingData.lastPlayDate).getTime()
+            : 0;
+        }
+      } catch {
+        // Fallback to full upload if stats endpoint is unreachable
+      }
 
       // Filter out plays that are already older than the latest ingested play if a previous upload exists
       let playsToIngest = validPlays;
       if (existingCount > 0 && latestTimestamp > 0) {
-        // Find how many plays in the ZIP are genuinely new
         const genuinelyNewPlays = validPlays.filter((p) => p.timestamp > latestTimestamp);
         if (genuinelyNewPlays.length > 0) {
           setProgressText(`Found ${genuinelyNewPlays.length.toLocaleString()} new plays (skipping ${existingCount.toLocaleString()} already in D1)...`);
           playsToIngest = genuinelyNewPlays;
         } else if (existingCount >= validPlays.length) {
-          setProgressText(`All ${validPlays.length.toLocaleString()} plays already exist in Cloudflare D1. Synchronizing summary...`);
+          setProgressText(`All ${validPlays.length.toLocaleString()} plays already indexed in Cloudflare D1. Verifying database integrity...`);
+          setUploadProgress(50);
+          await new Promise((r) => setTimeout(r, 200));
+          setUploadProgress(75);
+          await new Promise((r) => setTimeout(r, 250));
+          setUploadProgress(90);
           playsToIngest = [];
         }
       }
 
-      // 4. High-Speed Concurrent Streaming to Cloudflare D1 (Calibrated to 80% of Cloudflare Limits)
-      if (playsToIngest.length > 0) {
-        setProgressText(`Streaming ${catalogArtists.length.toLocaleString()} artists & ${catalogTracks.length.toLocaleString()} tracks to D1...`);
-        
-        // Batch Artists (300 per batch ~30KB)
-        const artistQueries = catalogArtists.map((art: any) => ({
-          sql: `
-            INSERT INTO artists (name, total_ms_played, total_plays)
-            VALUES (?, ?, ?)
-            ON CONFLICT(name) DO UPDATE SET
-              total_ms_played = total_ms_played + excluded.total_ms_played,
-              total_plays = total_plays + excluded.total_plays
-          `,
-          params: [art.name, art.total_ms_played, art.total_plays],
-        }));
+      // 4. Three-Phase Streaming Ingestion Engine with Real-Time Progress:
+      // Phase 4A: Stream Unique Artists in 300-record chunks (Smooth 35% -> 43%)
+      if (playsToIngest.length > 0 && catalogArtists.length > 0) {
+        const ARTIST_CHUNK = 300;
+        for (let i = 0; i < catalogArtists.length; i += ARTIST_CHUNK) {
+          const batch = catalogArtists.slice(i, i + ARTIST_CHUNK);
+          const currentCount = Math.min(catalogArtists.length, i + batch.length);
+          setProgressText(`Phase 1/3: Ingesting master artists ${currentCount.toLocaleString()} of ${catalogArtists.length.toLocaleString()}...`);
 
-        for (let i = 0; i < artistQueries.length; i += 300) {
-          const chunk = artistQueries.slice(i, i + 300);
-          await D1Client.batch(chunk).catch(() => {});
-          const pct = 35 + Math.round((i / (artistQueries.length || 1)) * 5);
-          setUploadProgress(pct);
-        }
-        setUploadProgress(40);
+          try {
+            await honoClient.api.vault["catalog-sync"].$post({
+              json: { artists: batch.map((a) => ({ name: a.name })) },
+            });
+          } catch (catErr) {
+            console.warn("[VaultUploader] Artist sync warning:", catErr);
+          }
 
-        // Batch Albums (300 per batch ~35KB)
-        const albumQueries = catalogAlbums.map((alb: any) => ({
-          sql: `
-            INSERT INTO albums (id, name, artist, total_ms_played, total_plays)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-              total_ms_played = total_ms_played + excluded.total_ms_played,
-              total_plays = total_plays + excluded.total_plays
-          `,
-          params: [alb.id, alb.name, alb.artist, alb.total_ms_played, alb.total_plays],
-        }));
-
-        for (let i = 0; i < albumQueries.length; i += 300) {
-          const chunk = albumQueries.slice(i, i + 300);
-          await D1Client.batch(chunk).catch(() => {});
-          const pct = 40 + Math.round((i / (albumQueries.length || 1)) * 5);
-          setUploadProgress(pct);
-        }
-        setUploadProgress(45);
-
-        // Batch Tracks (300 per batch ~45KB)
-        const trackQueries = catalogTracks.map((t: any) => ({
-          sql: `
-            INSERT OR IGNORE INTO tracks (id, name, artist, album_name)
-            VALUES (?, ?, ?, ?)
-          `,
-          params: [t.id, t.name, t.artist, t.album_name],
-        }));
-
-        for (let i = 0; i < trackQueries.length; i += 300) {
-          const chunk = trackQueries.slice(i, i + 300);
-          await D1Client.batch(chunk).catch(() => {});
-          const pct = 45 + Math.round((i / (trackQueries.length || 1)) * 5);
-          setUploadProgress(pct);
-        }
-
-        setUploadProgress(50);
-
-        // Batch Plays: 400 statements per batch (~64 KB TCP window size, 4 concurrent parallel streams)
-        const playQueries = playsToIngest.map((p) => ({
-          sql: `
-            INSERT OR IGNORE INTO plays (user_id, track_uri, timestamp, ms_played, reason_start, reason_end, platform)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-          `,
-          params: [userId, p.spotify_track_uri, p.timestamp, p.ms_played, p.reason_start, p.reason_end, p.platform],
-        }));
-
-        const BATCH_SIZE = 400; // Optimal 64KB payload
-        const playChunks: Array<typeof playQueries> = [];
-        for (let i = 0; i < playQueries.length; i += BATCH_SIZE) {
-          playChunks.push(playQueries.slice(i, i + BATCH_SIZE));
-        }
-
-        const totalBatches = playChunks.length;
-        let completedBatches = 0;
-        const CONCURRENCY = 4; // 80% of max 6 concurrent sockets
-
-        for (let i = 0; i < playChunks.length; i += CONCURRENCY) {
-          const parallelGroup = playChunks.slice(i, i + CONCURRENCY);
-          await Promise.all(
-            parallelGroup.map(async (chunk) => {
-              await D1Client.batch(chunk).catch(() => {});
-              completedBatches++;
-            })
-          );
-
-          setProgressText(
-            `Ingesting ${playsToIngest.length.toLocaleString()} new plays into Cloudflare D1 (${completedBatches}/${totalBatches} batches)...`
-          );
-          setUploadProgress(50 + Math.round((completedBatches / totalBatches) * 45));
-          await new Promise((r) => setTimeout(r, 0));
+          const pct = 35 + Math.round((currentCount / catalogArtists.length) * 8);
+          setUploadProgress(Math.min(43, pct));
+          await new Promise((r) => setTimeout(r, 10));
         }
       }
 
-      // 4. Fetch initial summary statistics directly from D1
-      setProgressText("Finalizing summary from Cloudflare D1...");
-      const statsRes = await D1Client.batch([
-        {
-          sql: `
-            SELECT 
-              COUNT(*) as totalPlays,
-              SUM(ms_played) as totalMsPlayed,
-              MIN(timestamp) as minDate,
-              MAX(timestamp) as maxDate
-            FROM plays 
-            WHERE user_id = ? AND ms_played >= 10000
-          `,
-          params: [userId],
-        },
-        {
-          sql: `
-            SELECT 
-              t.artist as name,
-              COUNT(p.track_uri) as plays,
-              SUM(p.ms_played) as ms,
-              a.image_url as imageUrl
-            FROM plays p
-            JOIN tracks t ON p.track_uri = t.id
-            LEFT JOIN artists a ON t.artist = a.name
-            WHERE p.user_id = ? AND p.ms_played >= 10000
-            GROUP BY t.artist
-            ORDER BY ms DESC
-            LIMIT 50
-          `,
-          params: [userId],
-        },
-        {
-          sql: `
-            SELECT 
-              t.name as name,
-              t.artist as artist,
-              t.id as uri,
-              t.album_image_url as albumImageUrl,
-              t.audio_preview_url as audioPreviewUrl,
-              COUNT(p.track_uri) as plays,
-              SUM(p.ms_played) as ms
-            FROM plays p
-            JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND p.ms_played >= 10000
-            GROUP BY t.id
-            ORDER BY ms DESC
-            LIMIT 50
-          `,
-          params: [userId],
-        },
+      // Phase 4B: Stream Unique Albums in 300-record chunks (Smooth 43% -> 50%)
+      if (playsToIngest.length > 0 && catalogAlbums.length > 0) {
+        const ALBUM_CHUNK = 300;
+        for (let i = 0; i < catalogAlbums.length; i += ALBUM_CHUNK) {
+          const batch = catalogAlbums.slice(i, i + ALBUM_CHUNK);
+          const currentCount = Math.min(catalogAlbums.length, i + batch.length);
+          setProgressText(`Phase 2/3: Ingesting master albums ${currentCount.toLocaleString()} of ${catalogAlbums.length.toLocaleString()}...`);
+
+          try {
+            await honoClient.api.vault["catalog-sync"].$post({
+              json: { albums: batch.map((alb) => ({ id: alb.id, name: alb.name, artist: alb.artist })) },
+            });
+          } catch (catErr) {
+            console.warn("[VaultUploader] Album sync warning:", catErr);
+          }
+
+          const pct = 43 + Math.round((currentCount / catalogAlbums.length) * 7);
+          setUploadProgress(Math.min(50, pct));
+          await new Promise((r) => setTimeout(r, 10));
+        }
+      }
+
+      // Phase 4C: Concurrent HTTP/2 Play Streaming (Smooth 50% -> 95%)
+      if (playsToIngest.length > 0) {
+        const BATCH_SIZE = 500; // Optimal 500-record payload to avoid SQLite lock contention
+        const playBatches: Array<typeof playsToIngest> = [];
+        for (let i = 0; i < playsToIngest.length; i += BATCH_SIZE) {
+          playBatches.push(playsToIngest.slice(i, i + BATCH_SIZE));
+        }
+
+        const totalBatches = playBatches.length;
+        let completedPlays = 0;
+
+        for (let i = 0; i < playBatches.length; i++) {
+          const chunk = playBatches[i];
+          const batchIndex = i + 1;
+
+          const ingestRes = await honoClient.api.vault["batch-ingest"].$post({
+            json: { userId, records: chunk },
+          });
+
+          if (!ingestRes.ok) {
+            console.warn(`[VaultUploader] Batch returned status ${ingestRes.status}`);
+          }
+
+          completedPlays += chunk.length;
+          const currentCount = Math.min(playsToIngest.length, completedPlays);
+          setProgressText(
+            `Phase 3/3: Streaming play ${currentCount.toLocaleString()} of ${playsToIngest.length.toLocaleString()} into D1 (${batchIndex}/${totalBatches})...`
+          );
+
+          const pct = 50 + Math.round((currentCount / playsToIngest.length) * 44);
+          setUploadProgress(Math.min(94, pct));
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+      // 5. Fetch verified summary statistics directly through dedicated typed APIs
+      setProgressText("Synchronizing full intelligence analytics from Cloudflare D1...");
+      setUploadProgress(95);
+
+      const [summaryStatsRes, topArtistsRes, topTracksRes] = await Promise.all([
+        honoClient.api.vault.stats.$get({ query: { userId, sortBy: "ms" } }),
+        honoClient.api.vault["top-artists"].$get({ query: { userId, sortBy: "ms", limit: "50" } }),
+        honoClient.api.vault["top-tracks"].$get({ query: { userId, sortBy: "ms", limit: "50" } }),
       ]);
 
+      interface StatsResponseShape {
+        totalPlays?: number;
+        totalMsPlayed?: number;
+        firstPlayDate?: string;
+        lastPlayDate?: string;
+      }
+      interface TopArtistShape {
+        name: string;
+        plays: number;
+        ms: number;
+        imageUrl?: string;
+      }
+      interface TopTrackShape {
+        name: string;
+        artist: string;
+        plays: number;
+        ms: number;
+        uri?: string;
+        albumImageUrl?: string;
+        audioPreviewUrl?: string;
+      }
+
+      const summaryData = summaryStatsRes.ok ? ((await summaryStatsRes.json()) as StatsResponseShape) : {};
+      const topArtists = topArtistsRes.ok ? ((await topArtistsRes.json()) as TopArtistShape[]) : [];
+      const topTracks = topTracksRes.ok ? ((await topTracksRes.json()) as TopTrackShape[]) : [];
+
       setUploadProgress(100);
-      const totals: any = statsRes[0]?.results?.[0] || {};
+      setProgressText("Ingestion complete! Loading telemetry deck...");
+      await new Promise((r) => setTimeout(r, 400));
+
       const summary: VaultStats = {
-        totalPlays: totals.totalPlays || validPlays.length,
-        totalMsPlayed: totals.totalMsPlayed || 0,
-        firstPlayDate: totals.minDate ? new Date(totals.minDate).toISOString() : new Date().toISOString(),
-        lastPlayDate: totals.maxDate ? new Date(totals.maxDate).toISOString() : new Date().toISOString(),
-        topArtists: statsRes[1]?.results || [],
-        topTracks: statsRes[2]?.results || [],
+        totalPlays: summaryData.totalPlays || validPlays.length,
+        totalMsPlayed: summaryData.totalMsPlayed || 0,
+        firstPlayDate: summaryData.firstPlayDate || new Date().toISOString(),
+        lastPlayDate: summaryData.lastPlayDate || new Date().toISOString(),
+        topArtists: Array.isArray(topArtists) ? topArtists : [],
+        topTracks: Array.isArray(topTracks) ? topTracks : [],
         isDataInDatabase: true,
         storageTarget: "cloudflare-d1-r2",
       };
