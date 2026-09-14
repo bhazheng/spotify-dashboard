@@ -32,6 +32,7 @@ export const edgeCacheMatch = (ttlSec = 1800): MiddlewareHandler<HonoEnv> => {
 };
 
 export async function putEdgeCache(c: Context<HonoEnv>, data: any, ttlSec = 1800): Promise<void> {
+  if (data === null || data === undefined) return;
   try {
     const cacheKey = getCanonicalCacheKey(c);
     await EdgeCache.put(cacheKey, data, ttlSec);

@@ -25,7 +25,7 @@ export class EdgeCache {
     // 1. Check Local In-Memory Isolate Tier (< 0.05ms)
     const localHit = inMemoryLocalFallback.get(cacheKeyUrl);
     if (localHit) {
-      if (Date.now() < localHit.expiresAt) {
+      if (Date.now() < localHit.expiresAt && localHit.data !== null && localHit.data !== undefined) {
         return localHit.data;
       }
       inMemoryLocalFallback.delete(cacheKeyUrl);
@@ -38,12 +38,13 @@ export class EdgeCache {
         const cachedRes = await cfCache.match(cacheKeyUrl);
         if (cachedRes) {
           const data = await cachedRes.json();
-          // Warm the local isolate cache for subsequent synchronous turns
-          inMemoryLocalFallback.set(cacheKeyUrl, {
-            expiresAt: Date.now() + 300 * 1000,
-            data,
-          });
-          return data;
+          if (data !== null && data !== undefined) {
+            inMemoryLocalFallback.set(cacheKeyUrl, {
+              expiresAt: Date.now() + 300 * 1000,
+              data,
+            });
+            return data;
+          }
         }
       } catch (err) {
         console.warn("[EdgeCache] Cloudflare cache match warning:", err);
@@ -57,6 +58,7 @@ export class EdgeCache {
    * Store response in Cloudflare Edge CDN Cache with TTL
    */
   static async put(cacheKeyUrl: string, data: any, ttlSeconds: number = 3600): Promise<void> {
+    if (data === null || data === undefined) return;
     // 1. Store in Local In-Memory Isolate Tier
     inMemoryLocalFallback.set(cacheKeyUrl, {
       expiresAt: Date.now() + ttlSeconds * 1000,

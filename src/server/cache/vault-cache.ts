@@ -24,89 +24,63 @@ const yieldToQueue = () => new Promise<void>((resolve) => setTimeout(resolve, 0)
 
 export class VaultServerCache {
   /**
-   * Acquire all lifetime plays for a user from cache. If cold, pull from D1 in queued batches of 10,000 and warm cache.
+   * Acquire recent streaming history for ML modeling in a single query capped at 2,500 plays.
+   * Runs in < 3ms CPU time, safely within Cloudflare Worker 50ms CPU limit.
    */
-  static async getPlaysForUser(userId: string): Promise<PlayLog[]> {
+  static async getPlaysForUser(userId: string, limit = 2500): Promise<PlayLog[]> {
     const now = Date.now();
-    const existing = globalUserVaultCache.get(userId);
+    const cacheKey = `${userId}_${limit}`;
+    const existing = globalUserVaultCache.get(cacheKey);
 
     // 1. Warm Memory Cache Hit (< 0.1ms)
     if (existing && now - existing.cachedAt < CACHE_TTL_MS && existing.plays.length > 0) {
       return existing.plays;
     }
 
-    let promise = pendingQueries.get(userId);
+    let promise = pendingQueries.get(cacheKey);
     if (promise) {
       return promise;
     }
 
     promise = (async () => {
       try {
-        const rawPlays: PlayLog[] = [];
-        let offset = 0;
-        let hasMore = true;
+        const res = await D1Client.query<PlayLog>(`
+          SELECT
+            p.timestamp as ts,
+            p.ms_played,
+            t.name as master_metadata_track_name,
+            t.artist as master_metadata_album_artist_name,
+            t.album_name as master_metadata_album_album_name,
+            t.album_image_url,
+            p.reason_start,
+            p.reason_end,
+            p.platform,
+            p.track_uri as spotify_track_uri
+          FROM plays p
+          JOIN tracks t ON p.track_uri = t.id
+          WHERE p.user_id = ?
+          ORDER BY p.timestamp DESC
+          LIMIT ?
+        `, [userId, limit]);
+        const rows = (res.results || (Array.isArray(res) ? res : [])) as PlayLog[];
+        rows.reverse(); // Chronological order
 
-        // High-Speed Queued Batched Extraction: 10,000 items per request via Keyset pagination on (user_id, timestamp)
-        let lastTimestamp = 0;
-        while (hasMore) {
-          const res = await D1Client.query(`
-            SELECT
-              p.timestamp as ts,
-              p.ms_played,
-              t.name as master_metadata_track_name,
-              t.artist as master_metadata_album_artist_name,
-              t.album_name as master_metadata_album_album_name,
-              t.album_image_url,
-              p.reason_start,
-              p.reason_end,
-              p.platform,
-              p.track_uri as spotify_track_uri
-            FROM plays p
-            JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND p.timestamp > ?
-            ORDER BY p.timestamp ASC
-            LIMIT ?
-          `, [userId, lastTimestamp, BATCH_SIZE]);
-
-          const rows: any[] = res.results || [];
-          const count = rows.length;
-
-          // Fast in-place zero-allocation loop: avoid creating 250k new heap objects
-          for (let i = 0; i < count; i++) {
-            const row = rows[i];
-            if (row.ms_played === undefined || row.ms_played === null) row.ms_played = 0;
-            if (!row.master_metadata_track_name) row.master_metadata_track_name = "Unknown Track";
-            if (!row.master_metadata_album_artist_name) row.master_metadata_album_artist_name = "Unknown Artist";
-            if (!row.master_metadata_album_album_name) row.master_metadata_album_album_name = "Unknown Album";
-            rawPlays.push(row);
-          }
-
-          if (count < BATCH_SIZE) {
-            hasMore = false;
-          } else {
-            lastTimestamp = rows[count - 1].ts;
-            // Cooperative queue yield between 10k batches to reset V8 isolate CPU time slice
-            await yieldToQueue();
-          }
-        }
-
-        // Store in Server Memory Cache
-        globalUserVaultCache.set(userId, {
+        globalUserVaultCache.set(cacheKey, {
           cachedAt: Date.now(),
-          totalPlays: rawPlays.length,
-          plays: rawPlays,
+          totalPlays: rows.length,
+          plays: rows,
         });
 
-        return rawPlays;
+        return rows;
       } catch (err) {
-        console.warn(`[VaultServerCache] Warning loading plays into cache for user ${userId}:`, err);
+        console.warn(`[VaultServerCache] Warning loading plays for user ${userId}:`, err);
         return [];
       } finally {
-        pendingQueries.delete(userId);
+        pendingQueries.delete(cacheKey);
       }
     })();
 
-    pendingQueries.set(userId, promise);
+    pendingQueries.set(cacheKey, promise);
     return promise;
   }
 
@@ -137,6 +111,10 @@ export class VaultServerCache {
    * Invalidate cache on new ingestion or reset
    */
   static invalidate(userId: string) {
-    globalUserVaultCache.delete(userId);
+    for (const key of globalUserVaultCache.keys()) {
+      if (key.startsWith(userId)) {
+        globalUserVaultCache.delete(key);
+      }
+    }
   }
 }

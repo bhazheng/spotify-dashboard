@@ -368,11 +368,12 @@ vaultRouter.get("/analytics", edgeCacheMatch(86400), handleAnalytics);
 vaultRouter.get("/analytics/:chart", edgeCacheMatch(86400), handleAnalytics);
 
 // 6. GET /ml
-vaultRouter.get("/ml", edgeCacheMatch(86400), async (c) => {
+vaultRouter.get("/ml", async (c) => {
+  let model = "";
   try {
     const rawUser = c.req.query("userId") || c.get("userId");
     const userId = await resolveEffectiveUserId(rawUser);
-    const model = c.req.query("model");
+    model = c.req.query("model") || "";
     const rawStart = parseTimestampParam(c.req.query("start"));
     const rawEnd = parseTimestampParam(c.req.query("end"));
     const isAllTime = rawStart === 0 && (rawEnd === 0 || rawEnd >= Date.now() - 86400000);
@@ -403,7 +404,6 @@ vaultRouter.get("/ml", edgeCacheMatch(86400), async (c) => {
         // Fall back to server computing on R2 miss or read error
       }
     }
-
     const allPlays = await VaultServerCache.getPlaysForUser(userId).catch(() => []);
     if (!allPlays || allPlays.length === 0) {
       return c.json(null, 200, { "Cache-Control": "no-cache" });
@@ -464,9 +464,9 @@ vaultRouter.get("/ml", edgeCacheMatch(86400), async (c) => {
     return c.json(result, 200, {
       "Cache-Control": "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
     });
-  } catch (error) {
-    console.warn("[GET /api/vault/ml] Error:", error);
-    return c.json(null, 200);
+  } catch (error: any) {
+    console.error(`[GET /api/vault/ml:${model}] Error:`, error?.message || error);
+    return c.json({ error: error?.message || String(error), model }, 500);
   }
 });
 
