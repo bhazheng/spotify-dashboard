@@ -49,12 +49,15 @@ export function TrackDeepDive({ selectedTrack, isDataInDatabase, dateRange, onCl
     const fetchTrackData = async () => {
       setIsLoading(true);
       try {
+        const userObj = session?.user as Record<string, unknown> | undefined;
+        const userId = (userObj?.id as string) || session?.user?.email || undefined;
         const res = await honoClient.api.vault["track-dive"].$get({
           query: {
             trackName: selectedTrack.name,
             artistName: selectedTrack.artist,
             uri: selectedTrack.uri,
             id: selectedTrack.uri,
+            userId,
           },
         });
 

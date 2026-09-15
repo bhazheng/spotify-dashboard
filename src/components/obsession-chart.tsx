@@ -3,9 +3,10 @@
 import React, { useEffect, useState } from "react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Activity, Loader2 } from "lucide-react";
+import { Activity, Loader2, Music } from "lucide-react";
 import { ApiErrorCard } from "@/components/ui/api-error-card";
 import { honoClient } from "@/lib/hono-client";
+import { useSession } from "next-auth/react";
 
 interface ObsessionChartProps {
   artistName: string;
@@ -13,7 +14,11 @@ interface ObsessionChartProps {
 }
 
 export function ObsessionChart({ artistName, isDataInDatabase }: ObsessionChartProps) {
-  const [chartData, setChartData] = useState<any[]>([]);
+  const { data: session } = useSession();
+  const userObj = session?.user as Record<string, unknown> | undefined;
+  const userId = (userObj?.id as string) || session?.user?.email || undefined;
+
+  const [chartData, setChartData] = useState<Array<{ month: string; ym: string; plays: number; hours: number }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorDetails, setErrorDetails] = useState<any>(null);
 
@@ -27,11 +32,14 @@ export function ObsessionChart({ artistName, isDataInDatabase }: ObsessionChartP
       setErrorDetails(null);
       try {
         const res = await honoClient.api.vault["artist-dive"].$get({
-          query: { artistName },
+          query: {
+            artistName,
+            userId: userId || undefined,
+          },
         });
 
         if (!res.ok) {
-          const errJson = await res.json().catch(() => ({}));
+          const errJson = (await res.json().catch(() => ({}))) as { message?: string };
           throw {
             statusCode: res.status,
             error: "Timeline Computation Failed",
@@ -41,8 +49,14 @@ export function ObsessionChart({ artistName, isDataInDatabase }: ObsessionChartP
 
         const data = await res.json();
         
-        if (isMounted && data.timeline) {
-          setChartData(data.timeline);
+        if (isMounted && data?.timeline) {
+          const formatted = data.timeline.map((item: any) => ({
+            month: item.month || item.ym || "",
+            ym: item.ym || item.month || "",
+            plays: Number(item.plays) || 0,
+            hours: Number(item.hours) || 0,
+          }));
+          setChartData(formatted);
         }
       } catch (err: any) {
         if (isMounted) {
@@ -58,9 +72,9 @@ export function ObsessionChart({ artistName, isDataInDatabase }: ObsessionChartP
     return () => {
       isMounted = false;
     };
-  }, [artistName, isDataInDatabase]);
+  }, [artistName, isDataInDatabase, userId]);
 
-  if (!isDataInDatabase || (!isLoading && chartData.length === 0 && !errorDetails)) {
+  if (!isDataInDatabase) {
     return null;
   }
 
@@ -97,6 +111,11 @@ export function ObsessionChart({ artistName, isDataInDatabase }: ObsessionChartP
                 <Loader2 className="h-5 w-5 animate-spin text-accent mr-2" />
                 Calculating timeline...
               </div>
+            ) : chartData.length === 0 ? (
+              <div className="h-full w-full flex flex-col items-center justify-center text-xs font-mono text-muted-foreground gap-1.5 p-4">
+                <Music className="h-5 w-5 text-muted-foreground/40" />
+                <span>No playback events recorded for {artistName} yet.</span>
+              </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <AreaChart data={chartData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
@@ -108,7 +127,7 @@ export function ObsessionChart({ artistName, isDataInDatabase }: ObsessionChartP
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
                   <XAxis
-                    dataKey="ym"
+                    dataKey="month"
                     axisLine={false}
                     tickLine={false}
                     tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 10, fontFamily: "monospace" }}

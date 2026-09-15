@@ -473,7 +473,8 @@ vaultRouter.get("/ml", async (c) => {
 // 7. GET /track & /track-dive
 const handleTrackDive = async (c: any) => {
   try {
-    const userId = c.get("userId");
+    const rawUser = c.req.query("userId") || c.get("userId");
+    const userId = await resolveEffectiveUserId(rawUser);
     const id = c.req.query("id") || c.req.query("uri");
     const trackName = c.req.query("trackName");
     const artistName = c.req.query("artistName");
@@ -572,7 +573,8 @@ vaultRouter.get("/track-dive", edgeCacheMatch(3600), handleTrackDive);
 // 8. GET /album & /album-dive
 const handleAlbumDive = async (c: any) => {
   try {
-    const userId = c.get("userId");
+    const rawUser = c.req.query("userId") || c.get("userId");
+    const userId = await resolveEffectiveUserId(rawUser);
     const id = c.req.query("id");
     const albumName = c.req.query("albumName");
     const artistName = c.req.query("artistName");
@@ -683,7 +685,8 @@ vaultRouter.get("/album-dive", edgeCacheMatch(3600), handleAlbumDive);
 // 9. GET /artist & /artist-dive
 const handleArtistDive = async (c: any) => {
   try {
-    const userId = c.get("userId");
+    const rawUser = c.req.query("userId") || c.get("userId");
+    const userId = await resolveEffectiveUserId(rawUser);
     const artistName = c.req.param("name") || c.req.query("artistName") || c.req.query("name");
 
     if (!artistName) {

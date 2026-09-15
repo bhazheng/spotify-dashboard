@@ -45,19 +45,19 @@ export interface HonoApiSchema {
       };
       "track-dive": {
         $get: (
-          args?: { query?: { id?: string; uri?: string; trackName?: string; artistName?: string } },
+          args?: { query?: { id?: string; uri?: string; trackName?: string; artistName?: string; userId?: string } },
           opt?: { headers?: Record<string, string> }
         ) => Promise<Response>;
       };
       "album-dive": {
         $get: (
-          args?: { query?: { id?: string; albumName?: string; artistName?: string } },
+          args?: { query?: { id?: string; albumName?: string; artistName?: string; userId?: string } },
           opt?: { headers?: Record<string, string> }
         ) => Promise<Response>;
       };
       "artist-dive": {
         $get: (
-          args?: { query?: { artistName?: string; name?: string } },
+          args?: { query?: { artistName?: string; name?: string; userId?: string } },
           opt?: { headers?: Record<string, string> }
         ) => Promise<Response>;
       };
