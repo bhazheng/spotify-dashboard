@@ -157,28 +157,24 @@ export default function VaultPage() {
   };
 
 
-  // Layer 2: Background D1 Sync & Revalidation on F5 Mount
+  // Layer 2: Authoritative Cloudflare D1 Sync on Mount (Always revalidates from D1 first)
   useEffect(() => {
-    if (!isLoggedIn || !userId) {
-      setLoading(false);
-      return;
-    }
-
     let isMounted = true;
     const checkExistingData = async () => {
       try {
         const start = 0;
         const end = 0;
 
-        // 1. Step 1: Summary KPI Stats (instant overview via Hono RPC)
+        // 1. Step 1: Summary KPI Stats directly from Cloudflare D1 via Hono RPC
         const res = await honoClient.api.vault.stats.$get({
           query: {
-            userId,
+            userId: userId || undefined,
             start: String(start),
             end: String(end),
             sortBy,
           },
         });
+
         if (res.ok) {
           const data: any = await res.json();
           if (data && data.totalPlays > 0 && isMounted) {
@@ -201,7 +197,7 @@ export default function VaultPage() {
 
             const artistsRes = await honoClient.api.vault["top-artists"].$get({
               query: {
-                userId,
+                userId: userId || undefined,
                 start: String(start),
                 end: String(end),
                 sortBy,
@@ -221,7 +217,7 @@ export default function VaultPage() {
 
             const tracksRes = await honoClient.api.vault["top-tracks"].$get({
               query: {
-                userId,
+                userId: userId || undefined,
                 start: String(start),
                 end: String(end),
                 sortBy,
@@ -238,9 +234,9 @@ export default function VaultPage() {
           }
         }
 
-        // 2. Fallback to local IndexedDB
+        // 2. Offline Fallback: Only use local IndexedDB if D1 had 0 plays or was offline
         const initial = await getVaultInitialData();
-        if (initial && isMounted) {
+        if (initial && isMounted && (!stats || stats.totalPlays === 0)) {
           setAvailableYears(initial.availableYears);
           setStats(initial.defaultStats);
           saveSession(initial.defaultStats);
