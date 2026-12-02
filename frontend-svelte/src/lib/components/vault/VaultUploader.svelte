@@ -309,33 +309,36 @@
 </script>
 
 <div class="max-w-2xl mx-auto space-y-4">
-  <GlassCard padding="lg" class="border border-white/10 shadow-2xl space-y-5">
-    <div class="text-center space-y-2">
-      <div class="mx-auto w-12 h-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center">
-        <Database class="h-6 w-6 text-primary" />
+  <GlassCard
+    padding="lg"
+    class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none space-y-5"
+  >
+    <div class="text-center space-y-2.5">
+      <div class="mx-auto w-14 h-14 rounded-[20px] bg-[#00522f] border border-[#6de09f]/30 flex items-center justify-center">
+        <Database class="h-6 w-6 text-[#8afdb9]" />
       </div>
-      <h2 class="text-xl sm:text-2xl font-mono font-bold text-primary">
+      <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#e2e3df]">
         Import Extended Streaming History
       </h2>
-      <p class="text-xs sm:text-sm font-mono text-muted-foreground">
-        Drop your official <strong class="text-foreground">my_spotify_data.zip</strong> or JSON history files. Preprocessed client-side and chunk-ingested into Cloudflare D1 &amp; R2.
+      <p class="text-xs sm:text-sm text-[#c0c9c0] max-w-lg mx-auto">
+        Drop your official <strong class="text-[#e2e3df]">my_spotify_data.zip</strong> or JSON history files. Preprocessed client-side and chunk-ingested into Cloudflare D1 &amp; R2.
       </p>
 
-      <div class="pt-1 flex items-center justify-center gap-2 text-[10px] font-mono">
+      <div class="pt-1 flex items-center justify-center gap-2 text-xs">
         {#if isCloudAvailable === true}
-          <Badge variant="primary" class="px-2.5 py-1">
+          <Badge variant="primary" class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 px-3 py-1">
             <Cloud class="h-3 w-3" />
             <span>Cloudflare D1 (SQL) + R2 Connected</span>
           </Badge>
         {:else}
-          <Badge variant="muted" class="px-2.5 py-1">
+          <Badge variant="muted" class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50 px-3 py-1">
             Server-Side Ingest Pipeline Ready
           </Badge>
         {/if}
       </div>
     </div>
 
-    <!-- Drag and Drop Zone -->
+    <!-- Expressive Tonal Dashed Dropzone -->
     <div
       role="button"
       tabindex="0"
@@ -353,9 +356,9 @@
           fileInputEl?.click();
         }
       }}
-      class="border-2 border-dashed rounded-xl p-8 sm:p-10 text-center cursor-pointer transition-all duration-200 flex flex-col items-center justify-center gap-4 {isDragActive
-        ? 'border-primary bg-primary/5 scale-[0.99]'
-        : 'border-white/10 hover:border-primary/50 hover:bg-white/[0.02]'} {isProcessing
+      class="border-2 border-dashed rounded-[28px] p-8 sm:p-10 text-center cursor-pointer transition-all duration-200 flex flex-col items-center justify-center gap-4 {isDragActive
+        ? 'border-[#6de09f] bg-[#00522f]/30 scale-[0.99]'
+        : 'border-[#6de09f]/40 bg-[#191d1a] hover:border-[#6de09f]/75 hover:bg-[#1d211e]'} {isProcessing
         ? 'pointer-events-none'
         : ''}"
     >
@@ -377,7 +380,8 @@
                 cy="50"
                 r="40"
                 fill="transparent"
-                stroke="rgba(255,255,255,0.1)"
+                stroke="#404942"
+                stroke-opacity="0.45"
                 stroke-width="6"
               />
               <circle
@@ -385,7 +389,7 @@
                 cy="50"
                 r="40"
                 fill="transparent"
-                stroke={uploadProgress >= 100 ? '#b8bb26' : '#fabd2f'}
+                stroke={uploadProgress >= 100 ? '#8afdb9' : '#6de09f'}
                 stroke-width="6"
                 stroke-dasharray="251.2"
                 stroke-dashoffset={251.2 - (251.2 * uploadProgress) / 100}
@@ -395,9 +399,9 @@
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center">
               {#if uploadProgress >= 100}
-                <Loader2 class="h-6 w-6 text-[#b8bb26] animate-spin" />
+                <Loader2 class="h-6 w-6 text-[#8afdb9] animate-spin" />
               {:else}
-                <span class="font-mono text-sm font-bold text-primary">{uploadProgress}%</span>
+                <span class="font-mono tabular-nums text-sm font-bold text-[#6de09f]">{uploadProgress}%</span>
               {/if}
             </div>
           </div>
@@ -405,21 +409,22 @@
           <ProgressBar
             value={uploadProgress}
             max={100}
-            colorClass={uploadProgress >= 100 ? 'bg-[#b8bb26]' : 'bg-primary'}
-            heightClass="h-2"
+            colorClass={uploadProgress >= 100 ? 'bg-[#8afdb9]' : 'bg-[#6de09f]'}
+            heightClass="h-2.5"
+            class="bg-[#0c0f0d] rounded-full"
           />
 
           <div class="space-y-1 w-full text-center">
-            <p class="text-xs sm:text-sm font-mono font-bold {uploadProgress >= 100 ? 'text-[#b8bb26]' : 'text-accent'}">
+            <p class="text-xs sm:text-sm font-semibold {uploadProgress >= 100 ? 'text-[#8afdb9]' : 'text-[#ffb599]'}">
               {progressText}
             </p>
-            <p class="text-[10px] font-mono text-muted-foreground uppercase tracking-wider">
+            <p class="text-[11px] font-mono text-[#8a938b] uppercase tracking-wider">
               {uploadProgress >= 100 ? 'Server-side SQL Execution' : 'Chunked D1 Streaming'}
             </p>
           </div>
         </div>
       {:else}
-        <div class="p-4 rounded-full bg-white/5 border border-white/10 text-primary">
+        <div class="p-4 rounded-full bg-[#272c28] border border-[#404942]/45 text-[#6de09f]">
           {#if isDragActive}
             <Upload class="h-8 w-8 animate-bounce" />
           {:else}
@@ -427,14 +432,14 @@
           {/if}
         </div>
         <div class="space-y-1">
-          <p class="text-sm font-mono font-bold text-foreground">
+          <p class="text-sm sm:text-base font-bold tracking-tight text-[#e2e3df]">
             {isDragActive ? 'Drop your ZIP or JSON files here...' : 'Drag & Drop my_spotify_data.zip or JSON'}
           </p>
-          <p class="text-xs font-mono text-muted-foreground">
+          <p class="text-xs text-[#c0c9c0]">
             or click to browse from your computer
           </p>
         </div>
-        <div class="text-[10px] font-mono text-muted-foreground/75 border border-white/5 bg-black/25 px-3 py-1.5 rounded-md">
+        <div class="text-[11px] font-mono text-[#c0c9c0] border border-[#404942]/45 bg-[#272c28] px-4 py-1.5 rounded-full">
           Direct Chunked Ingestion to Cloudflare D1
         </div>
       {/if}
@@ -450,8 +455,8 @@
     {/if}
 
     {#if hasExistingData}
-      <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-[11px] font-mono text-muted-foreground">
+      <div class="pt-4 border-t border-[#404942]/40 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-xs text-[#c0c9c0]">
           Need a clean slate? Purge all indexed plays for this account.
         </span>
 
@@ -460,6 +465,7 @@
             <Button
               variant="destructive"
               size="sm"
+              class="rounded-full bg-[#ffb4ab]/15 text-[#ffb4ab] border-[#ffb4ab]/35 hover:bg-[#ffb4ab]/25"
               disabled={isResetting}
               onclick={handleResetVault}
             >
@@ -470,12 +476,22 @@
               {/if}
               <span>{isResetting ? 'Purging...' : 'Confirm Reset'}</span>
             </Button>
-            <Button variant="outline" size="sm" onclick={() => (confirmReset = false)}>
+            <Button
+              variant="outline"
+              size="sm"
+              class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50 hover:bg-[#323733]"
+              onclick={() => (confirmReset = false)}
+            >
               Cancel
             </Button>
           </div>
         {:else}
-          <Button variant="destructive" size="sm" onclick={() => (confirmReset = true)}>
+          <Button
+            variant="destructive"
+            size="sm"
+            class="rounded-full bg-[#ffb4ab]/15 text-[#ffb4ab] border-[#ffb4ab]/35 hover:bg-[#ffb4ab]/25"
+            onclick={() => (confirmReset = true)}
+          >
             <Trash2 class="h-3.5 w-3.5" />
             <span>Delete / Reset Vault</span>
           </Button>
@@ -485,41 +501,44 @@
   </GlassCard>
 
   <!-- Interactive Step-by-Step Guide Card -->
-  <GlassCard padding="none" class="overflow-hidden border border-white/10">
+  <GlassCard
+    padding="none"
+    class="overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
+  >
     <button
       type="button"
       onclick={() => (showTutorial = !showTutorial)}
-      class="w-full p-4 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-colors text-left"
+      class="w-full p-4 sm:p-5 flex items-center justify-between cursor-pointer hover:bg-[#272c28] transition-colors text-left"
     >
       <div class="flex items-center gap-2.5">
-        <HelpCircle class="h-4 w-4 text-primary shrink-0" />
-        <span class="text-xs sm:text-sm font-mono font-bold text-foreground">
+        <HelpCircle class="h-4 w-4 text-[#6de09f] shrink-0" />
+        <span class="text-xs sm:text-sm font-bold tracking-tight text-[#e2e3df]">
           Don&apos;t have your Spotify Data ZIP yet? (How to download)
         </span>
       </div>
       {#if showTutorial}
-        <ChevronUp class="h-4 w-4 text-muted-foreground shrink-0" />
+        <ChevronUp class="h-4 w-4 text-[#c0c9c0] shrink-0" />
       {:else}
-        <ChevronDown class="h-4 w-4 text-muted-foreground shrink-0" />
+        <ChevronDown class="h-4 w-4 text-[#c0c9c0] shrink-0" />
       {/if}
     </button>
 
     {#if showTutorial}
-      <div class="border-t border-white/5 p-4 sm:p-6 space-y-3 bg-black/25 font-mono text-xs">
+      <div class="border-t border-[#404942]/40 p-4 sm:p-6 space-y-4 bg-[#1d211e] text-xs">
         <div class="flex items-start gap-3">
-          <span class="h-6 w-6 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 text-xs">
+          <span class="h-6 w-6 rounded-full bg-[#6de09f] text-[#00391f] font-bold flex items-center justify-center shrink-0 text-xs font-mono tabular-nums">
             1
           </span>
           <div>
-            <strong class="text-foreground block">Open Spotify Privacy Page</strong>
-            <span class="text-muted-foreground text-[11px] block mt-0.5">
+            <strong class="text-[#e2e3df] block">Open Spotify Privacy Page</strong>
+            <span class="text-[#c0c9c0] text-xs block mt-0.5">
               Log in to your Spotify Account and open the Privacy &amp; Data Request settings.
             </span>
             <a
               href="https://www.spotify.com/account/privacy/"
               target="_blank"
               rel="noreferrer"
-              class="inline-flex items-center gap-1.5 pill-active px-2.5 py-1 rounded-md mt-2 text-[10px] hover:opacity-90 transition-opacity"
+              class="inline-flex items-center gap-1.5 bg-[#6de09f] text-[#00391f] font-semibold px-3.5 py-1.5 rounded-full mt-2.5 text-[11px] hover:bg-[#8afdb9] transition-colors"
             >
               <span>Open Spotify Privacy Settings</span>
               <ExternalLink class="h-3 w-3" />
@@ -528,48 +547,48 @@
         </div>
 
         <div class="flex items-start gap-3">
-          <span class="h-6 w-6 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 text-xs">
+          <span class="h-6 w-6 rounded-full bg-[#6de09f] text-[#00391f] font-bold flex items-center justify-center shrink-0 text-xs font-mono tabular-nums">
             2
           </span>
           <div>
-            <strong class="text-foreground block">Select &quot;Extended streaming history&quot;</strong>
-            <span class="text-muted-foreground text-[11px] block mt-0.5">
+            <strong class="text-[#e2e3df] block">Select &quot;Extended streaming history&quot;</strong>
+            <span class="text-[#c0c9c0] text-xs block mt-0.5">
               Scroll down to Download your data and check Extended streaming history for complete timestamped audio logs.
             </span>
           </div>
         </div>
 
         <div class="flex items-start gap-3">
-          <span class="h-6 w-6 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 text-xs">
+          <span class="h-6 w-6 rounded-full bg-[#6de09f] text-[#00391f] font-bold flex items-center justify-center shrink-0 text-xs font-mono tabular-nums">
             3
           </span>
           <div>
-            <strong class="text-foreground block">Submit &amp; Confirm Email</strong>
-            <span class="text-muted-foreground text-[11px] block mt-0.5">
+            <strong class="text-[#e2e3df] block">Submit &amp; Confirm Email</strong>
+            <span class="text-[#c0c9c0] text-xs block mt-0.5">
               Click Request data and confirm the verification link Spotify sends to your inbox.
             </span>
           </div>
         </div>
 
         <div class="flex items-start gap-3">
-          <span class="h-6 w-6 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 text-xs">
+          <span class="h-6 w-6 rounded-full bg-[#6de09f] text-[#00391f] font-bold flex items-center justify-center shrink-0 text-xs font-mono tabular-nums">
             4
           </span>
           <div>
-            <strong class="text-foreground block">Download my_spotify_data.zip</strong>
-            <span class="text-muted-foreground text-[11px] block mt-0.5">
+            <strong class="text-[#e2e3df] block">Download my_spotify_data.zip</strong>
+            <span class="text-[#c0c9c0] text-xs block mt-0.5">
               Download the archive once Spotify finishes preparing your export.
             </span>
           </div>
         </div>
 
         <div class="flex items-start gap-3">
-          <span class="h-6 w-6 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center shrink-0 text-xs">
+          <span class="h-6 w-6 rounded-full bg-[#6de09f] text-[#00391f] font-bold flex items-center justify-center shrink-0 text-xs font-mono tabular-nums">
             5
           </span>
           <div>
-            <strong class="text-foreground block">Drop Archive into Vault</strong>
-            <span class="text-muted-foreground text-[11px] block mt-0.5">
+            <strong class="text-[#e2e3df] block">Drop Archive into Vault</strong>
+            <span class="text-[#c0c9c0] text-xs block mt-0.5">
               Drag and drop the ZIP or JSON files above to generate your staggered analytics and ML intelligence.
             </span>
           </div>

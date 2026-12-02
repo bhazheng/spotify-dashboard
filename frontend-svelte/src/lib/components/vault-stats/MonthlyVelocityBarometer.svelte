@@ -4,6 +4,7 @@
   import { ApiErrorCard, Badge, GlassCard, Pill, Skeleton } from '$lib/components/ui';
   import type { DateRangeFilter, VelocityPoint } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
+  import { roundedTopBarPath } from './m3e-palette';
 
   interface Props {
     data?: VelocityPoint[] | null;
@@ -123,32 +124,54 @@
   }
 </script>
 
-<GlassCard padding="none" class="overflow-hidden h-full">
-  <div class="p-4 sm:p-5 pb-3 border-b border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div>
-      <h3 class="text-sm sm:text-base font-mono font-bold text-primary flex items-center gap-2">
+<GlassCard
+  padding="none"
+  class="overflow-hidden h-full rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
+>
+  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-start gap-3">
+      <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
         <BarChart3 class="h-4 w-4" />
-        <span>Listening Velocity &amp; Peak Barometer</span>
-      </h3>
-      <p class="text-[10px] font-mono text-muted-foreground mt-0.5">
-        Monthly volume progression, trendline velocity, and all-time peak periods.
-      </p>
+      </div>
+      <div>
+        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
+          Listening Velocity &amp; Peak Barometer
+        </h3>
+        <p class="text-xs text-[#c0c9c0] mt-0.5">
+          Monthly volume progression, trendline velocity, and all-time peak periods.
+        </p>
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       {#if peakItem}
-        <Badge variant="primary" class="hidden md:inline-flex px-2.5 py-1 text-[10px]">
+        <Badge
+          variant="primary"
+          class="hidden md:inline-flex rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 px-3 py-1 text-[11px] font-semibold"
+        >
           <Flame class="h-3 w-3" />
           <span>Peak: {peakItem.month} ({formatNumber(peakItem.metricVal)} {metricMode === 'ms' ? 'hrs' : 'plays'})</span>
         </Badge>
       {/if}
 
-      <div class="flex items-center gap-1 bg-black/40 border border-white/10 rounded-xl p-1 shrink-0">
-        <Pill active={metricMode === 'ms'} onclick={() => (metricMode = 'ms')}>
+      <div class="flex items-center gap-1 bg-[#0c0f0d] border border-[#404942]/40 rounded-full p-1 shrink-0">
+        <Pill
+          active={metricMode === 'ms'}
+          class="rounded-full {metricMode === 'ms'
+            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+            : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
+          onclick={() => (metricMode = 'ms')}
+        >
           <Clock class="h-3 w-3" />
           <span>Hours</span>
         </Pill>
-        <Pill active={metricMode === 'plays'} onclick={() => (metricMode = 'plays')}>
+        <Pill
+          active={metricMode === 'plays'}
+          class="rounded-full {metricMode === 'plays'
+            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+            : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
+          onclick={() => (metricMode = 'plays')}
+        >
           <Disc3 class="h-3 w-3" />
           <span>Plays</span>
         </Pill>
@@ -166,9 +189,9 @@
         onRetry={handleRetry}
       />
     {:else if effectiveLoading}
-      <Skeleton class="h-[260px] w-full rounded-xl" />
+      <Skeleton class="h-[260px] w-full rounded-[20px]" />
     {:else if bars.length > 0}
-      <div class="relative w-full min-w-0">
+      <div class="relative w-full min-w-0 p-3 sm:p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/35">
         <svg
           viewBox="0 0 {SVG_W} {SVG_H}"
           class="w-full h-[260px] select-none"
@@ -177,12 +200,12 @@
         >
           <defs>
             <linearGradient id="vaultBarRegular" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#fabd2f" stop-opacity="0.92" />
-              <stop offset="100%" stop-color="#d79921" stop-opacity="0.35" />
+              <stop offset="0%" stop-color="#6de09f" stop-opacity="0.95" />
+              <stop offset="100%" stop-color="#00522f" stop-opacity="0.65" />
             </linearGradient>
             <linearGradient id="vaultBarPeak" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#fe8019" stop-opacity="1" />
-              <stop offset="100%" stop-color="#fb4934" stop-opacity="0.55" />
+              <stop offset="0%" stop-color="#ffb599" stop-opacity="1" />
+              <stop offset="100%" stop-color="#7d2d0a" stop-opacity="0.7" />
             </linearGradient>
           </defs>
 
@@ -194,7 +217,8 @@
               y1={yPos}
               x2={SVG_W - PAD_R}
               y2={yPos}
-              stroke="rgba(235, 219, 178, 0.06)"
+              stroke="#404942"
+              stroke-opacity="0.45"
               stroke-dasharray="3 3"
               stroke-width="1"
             />
@@ -203,7 +227,7 @@
               y={yPos}
               text-anchor="end"
               dominant-baseline="middle"
-              fill="rgba(235, 219, 178, 0.45)"
+              fill="#8a938b"
               font-size="9"
               font-family="ui-monospace, monospace"
             >
@@ -213,10 +237,12 @@
             </text>
           {/each}
 
-          <!-- Bars -->
+          <!-- Rounded-Top Bars -->
           {#each bars as bar (bar.month)}
             {@const isPeak = peakItem && bar.month === peakItem.month}
             {@const isHovered = hoveredIdx === bar.idx}
+            {@const barHeight = Math.max(3, bar.h)}
+            {@const barTop = PAD_T + PLOT_H - barHeight}
             <g
               class="cursor-pointer"
               role="button"
@@ -227,14 +253,10 @@
               onfocus={() => (hoveredIdx = bar.idx)}
               onblur={() => (hoveredIdx = null)}
             >
-              <rect
-                x={bar.x}
-                y={bar.y}
-                width={bar.w}
-                height={Math.max(2, bar.h)}
-                rx={3}
+              <path
+                d={roundedTopBarPath(bar.x, barTop, bar.w, barHeight, Math.min(6, bar.w / 2))}
                 fill={isPeak ? 'url(#vaultBarPeak)' : 'url(#vaultBarRegular)'}
-                opacity={hoveredIdx === null || isHovered ? 1 : 0.45}
+                opacity={hoveredIdx === null || isHovered ? 1 : 0.4}
               />
               <!-- Invisible wider hit target for narrow bars -->
               <rect
@@ -249,7 +271,7 @@
                   x={bar.cx}
                   y={SVG_H - 12}
                   text-anchor="middle"
-                  fill="rgba(235, 219, 178, 0.5)"
+                  fill="#8a938b"
                   font-size="9"
                   font-family="ui-monospace, monospace"
                 >
@@ -259,13 +281,14 @@
             </g>
           {/each}
 
-          <!-- Trendline Overlay -->
+          <!-- Periwinkle Trendline Overlay -->
           {#if trendlinePath}
             <path
               d={trendlinePath}
               fill="none"
-              stroke="rgba(235, 219, 178, 0.45)"
-              stroke-width="1.5"
+              stroke="#b7c4ff"
+              stroke-width="2"
+              stroke-linecap="round"
               stroke-linejoin="round"
               pointer-events="none"
             />
@@ -277,7 +300,7 @@
             y1={avgY}
             x2={SVG_W - PAD_R}
             y2={avgY}
-            stroke="#8ec07c"
+            stroke="#ffd97d"
             stroke-width="1.5"
             stroke-dasharray="4 4"
             pointer-events="none"
@@ -286,7 +309,7 @@
             x={SVG_W - PAD_R - 4}
             y={Math.max(PAD_T + 10, avgY - 6)}
             text-anchor="end"
-            fill="#8ec07c"
+            fill="#ffd97d"
             font-size="9.5"
             font-family="ui-monospace, monospace"
             font-weight="bold"
@@ -299,27 +322,30 @@
         {#if hoveredIdx !== null && bars[hoveredIdx]}
           {@const active = bars[hoveredIdx]}
           {@const isPeak = peakItem && active.month === peakItem.month}
-          <div class="mt-2 p-2.5 rounded-lg bg-black/85 border border-white/10 text-xs font-mono flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-foreground">{active.month}</span>
+          <div class="mt-3 p-3 rounded-[20px] bg-[#272c28] border border-[#404942]/50 text-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="font-mono tabular-nums font-bold text-[#e2e3df]">{active.month}</span>
               {#if isPeak}
-                <Badge variant="accent">
+                <Badge
+                  variant="accent"
+                  class="rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 px-2.5 py-0.5 text-[10px]"
+                >
                   <Trophy class="h-2.5 w-2.5" />
                   <span>PEAK</span>
                 </Badge>
               {/if}
-              <span class="text-primary font-bold">
+              <span class="font-mono tabular-nums text-[#6de09f] font-bold">
                 {metricMode === 'ms' ? `${active.metricVal} Hours` : `${formatNumber(active.metricVal)} Plays`}
               </span>
             </div>
-            <span class="text-[10px] text-muted-foreground truncate">
-              Top Anthem: <strong class="text-foreground/90">{active.topTrack}</strong>
+            <span class="text-xs text-[#c0c9c0] truncate">
+              Top Anthem: <strong class="text-[#e2e3df]">{active.topTrack}</strong>
             </span>
           </div>
         {/if}
       </div>
     {:else}
-      <div class="h-[240px] flex items-center justify-center text-xs font-mono text-muted-foreground">
+      <div class="h-[240px] flex items-center justify-center text-xs text-[#8a938b]">
         No listening data available for this range.
       </div>
     {/if}

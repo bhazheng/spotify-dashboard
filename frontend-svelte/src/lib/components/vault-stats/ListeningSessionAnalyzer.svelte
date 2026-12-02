@@ -4,6 +4,7 @@
   import { ApiErrorCard, Badge, GlassCard, Skeleton } from '$lib/components/ui';
   import type { DateRangeFilter, SessionsAnalytics } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
+  import { M3E_SESSION_PALETTE, resolveM3EColor, roundedTopBarPath } from './m3e-palette';
 
   interface Props {
     data?: SessionsAnalytics | null;
@@ -72,20 +73,30 @@
   }
 </script>
 
-<GlassCard padding="none" class="overflow-hidden h-full flex flex-col justify-between">
-  <div class="p-4 sm:p-5 pb-3 border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
-    <div>
-      <h3 class="text-sm sm:text-base font-mono font-bold text-primary flex items-center gap-2">
+<GlassCard
+  padding="none"
+  class="overflow-hidden h-full flex flex-col justify-between rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
+>
+  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-start gap-3">
+      <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
         <Coffee class="h-4 w-4" />
-        <span>Listening Session &amp; Binge Analyzer</span>
-      </h3>
-      <p class="text-[10px] font-mono text-muted-foreground mt-0.5">
-        Continuous playback session lengths and binge duration distribution.
-      </p>
+      </div>
+      <div>
+        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
+          Listening Session &amp; Binge Analyzer
+        </h3>
+        <p class="text-xs text-[#c0c9c0] mt-0.5">
+          Continuous playback session lengths and binge duration distribution.
+        </p>
+      </div>
     </div>
 
     {#if longestMarathon}
-      <Badge variant="primary" class="px-2.5 py-1 text-[10px]">
+      <Badge
+        variant="primary"
+        class="rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 px-3 py-1 text-[11px] font-semibold"
+      >
         <Flame class="h-3.5 w-3.5" />
         <span>Marathon: {longestMarathon.duration} ({longestMarathon.trackCount} tracks)</span>
       </Badge>
@@ -102,104 +113,104 @@
         onRetry={handleRetry}
       />
     {:else if effectiveLoading}
-      <Skeleton class="h-48 w-full rounded-xl" />
+      <Skeleton class="h-48 w-full rounded-[20px]" />
     {:else if sessionCategories.length > 0}
       <!-- Session Depth Histogram (SVG Vertical Bars) -->
-      <div class="space-y-3">
-        <svg
-          viewBox="0 0 420 155"
-          class="w-full h-[155px] select-none"
-          role="img"
-          aria-label="Listening session depth histogram"
-        >
-          {#each [0, 0.5, 1] as ratio (ratio)}
-            {@const yPos = 16 + (1 - ratio) * 102}
-            <line
-              x1={34}
-              y1={yPos}
-              x2={408}
-              y2={yPos}
-              stroke="rgba(235, 219, 178, 0.06)"
-              stroke-dasharray="3 3"
-            />
-            <text
-              x={28}
-              y={yPos}
-              text-anchor="end"
-              dominant-baseline="middle"
-              fill="rgba(235, 219, 178, 0.45)"
-              font-size="8.5"
-              font-family="ui-monospace, monospace"
-            >
-              {Math.round(maxCount * ratio)}
-            </text>
-          {/each}
-
-          {#each sessionCategories as cat, idx (cat.name)}
-            {@const slotW = 370 / Math.max(1, sessionCategories.length)}
-            {@const barW = Math.min(48, slotW * 0.6)}
-            {@const barH = Math.max(3, (cat.count / maxCount) * 102)}
-            {@const x = 36 + idx * slotW + (slotW - barW) / 2}
-            {@const y = 16 + 102 - barH}
-            <g
-              class="cursor-pointer"
-              role="button"
-              tabindex="0"
-              aria-label="{cat.name}: {cat.count} sessions"
-              onmouseenter={() => (hoveredIdx = idx)}
-              onmouseleave={() => (hoveredIdx = null)}
-              onfocus={() => (hoveredIdx = idx)}
-              onblur={() => (hoveredIdx = null)}
-            >
-              <rect
-                {x}
-                {y}
-                width={barW}
-                height={barH}
-                rx={4}
-                fill={cat.color || '#fabd2f'}
-                opacity={hoveredIdx === null || hoveredIdx === idx ? 0.95 : 0.45}
+      <div class="space-y-3.5">
+        <div class="p-3 rounded-[20px] bg-[#1d211e] border border-[#404942]/35">
+          <svg
+            viewBox="0 0 420 155"
+            class="w-full h-[155px] select-none"
+            role="img"
+            aria-label="Listening session depth histogram"
+          >
+            {#each [0, 0.5, 1] as ratio (ratio)}
+              {@const yPos = 16 + (1 - ratio) * 102}
+              <line
+                x1={34}
+                y1={yPos}
+                x2={408}
+                y2={yPos}
+                stroke="#404942"
+                stroke-opacity="0.45"
+                stroke-dasharray="3 3"
               />
               <text
-                x={x + barW / 2}
-                y={y - 5}
-                text-anchor="middle"
-                fill="rgba(235, 219, 178, 0.85)"
-                font-size="8.5"
-                font-family="ui-monospace, monospace"
-                font-weight="bold"
-              >
-                {formatNumber(cat.count)}
-              </text>
-              <text
-                x={x + barW / 2}
-                y={136}
-                text-anchor="middle"
-                fill="rgba(235, 219, 178, 0.65)"
+                x={28}
+                y={yPos}
+                text-anchor="end"
+                dominant-baseline="middle"
+                fill="#8a938b"
                 font-size="8.5"
                 font-family="ui-monospace, monospace"
               >
-                {cat.name.split(' ')[0]}
+                {Math.round(maxCount * ratio)}
               </text>
-            </g>
-          {/each}
-        </svg>
+            {/each}
+
+            {#each sessionCategories as cat, idx (cat.name)}
+              {@const slotW = 370 / Math.max(1, sessionCategories.length)}
+              {@const barW = Math.min(48, slotW * 0.6)}
+              {@const barH = Math.max(6, (cat.count / maxCount) * 102)}
+              {@const x = 36 + idx * slotW + (slotW - barW) / 2}
+              {@const y = 16 + 102 - barH}
+              {@const barColor = resolveM3EColor(cat.color, idx, cat.name, M3E_SESSION_PALETTE)}
+              <g
+                class="cursor-pointer"
+                role="button"
+                tabindex="0"
+                aria-label="{cat.name}: {cat.count} sessions"
+                onmouseenter={() => (hoveredIdx = idx)}
+                onmouseleave={() => (hoveredIdx = null)}
+                onfocus={() => (hoveredIdx = idx)}
+                onblur={() => (hoveredIdx = null)}
+              >
+                <path
+                  d={roundedTopBarPath(x, y, barW, barH, 8)}
+                  fill={barColor}
+                  opacity={hoveredIdx === null || hoveredIdx === idx ? 0.95 : 0.4}
+                />
+                <text
+                  x={x + barW / 2}
+                  y={y - 6}
+                  text-anchor="middle"
+                  fill="#e2e3df"
+                  font-size="9"
+                  font-family="ui-monospace, monospace"
+                  font-weight="bold"
+                >
+                  {formatNumber(cat.count)}
+                </text>
+                <text
+                  x={x + barW / 2}
+                  y={136}
+                  text-anchor="middle"
+                  fill="#c0c9c0"
+                  font-size="9"
+                >
+                  {cat.name.split(' ')[0]}
+                </text>
+              </g>
+            {/each}
+          </svg>
+        </div>
 
         <!-- Category Breakdown List -->
-        <div class="space-y-1.5 text-xs font-mono">
+        <div class="space-y-2 text-xs">
           {#each sessionCategories as cat, idx (cat.name)}
+            {@const dotColor = resolveM3EColor(cat.color, idx, cat.name, M3E_SESSION_PALETTE)}
             <div
-              class="flex items-center justify-between text-[11px] p-2 rounded-lg bg-black/25 border transition-colors {hoveredIdx === idx
-                ? 'border-primary/40 bg-white/5'
-                : 'border-white/5'}"
+              class="flex items-center justify-between text-xs px-3.5 py-2.5 rounded-2xl border transition-colors {hoveredIdx === idx
+                ? 'bg-[#323733] border-[#6de09f]/50'
+                : 'bg-[#272c28] border-[#404942]/35'}"
             >
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style:background-color={cat.color}></span>
-                <span class="text-muted-foreground truncate">{cat.name}</span>
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style:background-color={dotColor}></span>
+                <span class="text-[#c0c9c0] font-medium truncate">{cat.name}</span>
               </div>
-              <div class="flex items-center gap-3 shrink-0">
-                <span class="text-[10px] text-muted-foreground">{cat.hours}h</span>
-                <span class="font-bold text-foreground">{formatNumber(cat.count)} sessions</span>
+              <div class="flex items-center gap-3 shrink-0 font-mono tabular-nums">
+                <span class="text-[11px] text-[#8a938b]">{cat.hours}h</span>
+                <span class="font-bold text-[#e2e3df]">{formatNumber(cat.count)} sessions</span>
               </div>
             </div>
           {/each}
@@ -207,18 +218,18 @@
       </div>
 
       <!-- Quick Metrics Bar -->
-      <div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-white/5 text-[10px] font-mono">
-        <div class="p-2.5 rounded-lg bg-black/25 border border-white/5">
-          <span class="text-muted-foreground text-[9px] block">Total Discrete Sessions</span>
-          <strong class="text-foreground text-xs">{formatNumber(totalSessions)}</strong>
+      <div class="grid grid-cols-2 gap-3 pt-3 border-t border-[#404942]/35 text-xs">
+        <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/35">
+          <span class="text-[#c0c9c0] text-[11px] block">Total Discrete Sessions</span>
+          <strong class="text-[#e2e3df] text-base font-bold tracking-tight tabular-nums">{formatNumber(totalSessions)}</strong>
         </div>
-        <div class="p-2.5 rounded-lg bg-black/25 border border-white/5">
-          <span class="text-muted-foreground text-[9px] block">Average Session Duration</span>
-          <strong class="text-foreground text-xs">{avgSessionMins} minutes</strong>
+        <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/35">
+          <span class="text-[#c0c9c0] text-[11px] block">Average Session Duration</span>
+          <strong class="text-[#6de09f] text-base font-bold tracking-tight tabular-nums">{avgSessionMins} minutes</strong>
         </div>
       </div>
     {:else}
-      <div class="h-44 flex items-center justify-center text-xs font-mono text-muted-foreground">
+      <div class="h-44 flex items-center justify-center text-xs text-[#8a938b]">
         No listening session data available for this range.
       </div>
     {/if}

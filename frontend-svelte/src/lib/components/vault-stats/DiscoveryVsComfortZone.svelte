@@ -139,36 +139,61 @@
   }
 </script>
 
-<GlassCard padding="none" class="overflow-hidden h-full">
-  <div class="p-4 sm:p-5 pb-3 border-b border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div>
-      <h3 class="text-sm sm:text-base font-mono font-bold text-secondary flex items-center gap-2">
+<GlassCard
+  padding="none"
+  class="overflow-hidden h-full rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
+>
+  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-start gap-3">
+      <div class="rounded-2xl p-2.5 bg-[#364379] text-[#dde1ff] shrink-0">
         <Compass class="h-4 w-4" />
-        <span>Discovery vs. Comfort Zone</span>
-      </h3>
-      <p class="text-[10px] font-mono text-muted-foreground mt-0.5">
-        Explore your ratio of brand new {targetType === 'tracks' ? 'songs' : 'artists'} vs familiar comfort rotations.
-      </p>
+      </div>
+      <div>
+        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
+          Discovery vs. Comfort Zone
+        </h3>
+        <p class="text-xs text-[#c0c9c0] mt-0.5">
+          Explore your ratio of brand new {targetType === 'tracks' ? 'songs' : 'artists'} vs familiar comfort rotations.
+        </p>
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <div class="flex items-center gap-1 bg-black/40 border border-white/10 rounded-xl p-1 shrink-0">
-        <Pill active={targetType === 'tracks'} onclick={() => (targetType = 'tracks')}>
+      <div class="flex items-center gap-1 bg-[#0c0f0d] border border-[#404942]/40 rounded-full p-1 shrink-0">
+        <Pill
+          active={targetType === 'tracks'}
+          class="rounded-full {targetType === 'tracks'
+            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+            : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
+          onclick={() => (targetType = 'tracks')}
+        >
           <Disc3 class="h-3 w-3" />
           <span>By Tracks</span>
         </Pill>
-        <Pill active={targetType === 'artists'} onclick={() => (targetType = 'artists')}>
+        <Pill
+          active={targetType === 'artists'}
+          class="rounded-full {targetType === 'artists'
+            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+            : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
+          onclick={() => (targetType = 'artists')}
+        >
           <User class="h-3 w-3" />
           <span>By Artists</span>
         </Pill>
       </div>
 
       <div class="hidden md:flex items-center gap-2">
-        <Badge variant="primary" class="px-2.5 py-1 text-[10px]">
+        <Badge
+          variant="primary"
+          class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 px-3 py-1 text-[11px] font-semibold"
+        >
           <Sparkles class="h-3 w-3" />
           <span>{formatNumber(totalNewItems)} New {targetType === 'tracks' ? 'Tracks' : 'Artists'}</span>
         </Badge>
-        <Badge variant="secondary" class="px-2.5 py-1 text-[10px]">
+        <Badge
+          variant="secondary"
+          class="rounded-full bg-[#364379] text-[#dde1ff] border-[#b7c4ff]/30 px-3 py-1 text-[11px] font-semibold"
+        >
           <Heart class="h-3 w-3" />
           <span>{comfortPct}% Comfort</span>
         </Badge>
@@ -187,36 +212,38 @@
       />
     {:else if effectiveLoading}
       <div class="space-y-3">
-        <Skeleton class="h-12 w-full rounded-xl" />
-        <Skeleton class="h-[240px] w-full rounded-xl" />
+        <Skeleton class="h-14 w-full rounded-[20px]" />
+        <Skeleton class="h-[240px] w-full rounded-[20px]" />
       </div>
     {:else if points.length > 0}
-      <!-- Discovery Ratio Progress Bar -->
-      <div class="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-2">
-        <div class="flex items-center justify-between text-[11px] font-mono">
-          <span class="text-secondary font-bold flex items-center gap-1.5">
+      <!-- Discovery Ratio Expressive Pill Progress Bar -->
+      <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-semibold">
+          <span class="text-[#6de09f] flex items-center gap-1.5">
             <Sparkles class="h-3.5 w-3.5" />
-            Discovery: {discoveryPct}%
+            <span>Discovery:</span>
+            <span class="font-mono tabular-nums">{discoveryPct}%</span>
           </span>
-          <span class="text-primary font-bold flex items-center gap-1.5">
+          <span class="text-[#b7c4ff] flex items-center gap-1.5">
             <Heart class="h-3.5 w-3.5" />
-            Comfort Zone: {comfortPct}%
+            <span>Comfort Zone:</span>
+            <span class="font-mono tabular-nums">{comfortPct}%</span>
           </span>
         </div>
-        <div class="h-2.5 w-full bg-white/10 rounded-full overflow-hidden flex">
+        <div class="h-3.5 w-full bg-[#0c0f0d] rounded-full overflow-hidden flex gap-1 p-0.5">
           <div
-            class="h-full bg-secondary transition-all duration-500"
+            class="h-full bg-[#6de09f] rounded-full transition-all duration-500"
             style:width="{Math.min(100, Math.max(0, discoveryPct))}%"
           ></div>
           <div
-            class="h-full bg-primary transition-all duration-500"
+            class="h-full bg-[#b7c4ff] rounded-full transition-all duration-500"
             style:width="{Math.min(100, Math.max(0, comfortPct))}%"
           ></div>
         </div>
       </div>
 
       <!-- Monthly New vs Repeat SVG Area Chart -->
-      <div class="relative w-full min-w-0">
+      <div class="relative w-full min-w-0 p-3 sm:p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/35">
         <svg
           viewBox="0 0 {SVG_W} {SVG_H}"
           class="w-full h-[240px] select-none"
@@ -225,12 +252,12 @@
         >
           <defs>
             <linearGradient id="vaultGradComfort" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stop-color="#fabd2f" stop-opacity="0.45" />
-              <stop offset="95%" stop-color="#fabd2f" stop-opacity="0" />
+              <stop offset="5%" stop-color="#b7c4ff" stop-opacity="0.4" />
+              <stop offset="95%" stop-color="#b7c4ff" stop-opacity="0" />
             </linearGradient>
             <linearGradient id="vaultGradDiscovery" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stop-color="#8ec07c" stop-opacity="0.55" />
-              <stop offset="95%" stop-color="#8ec07c" stop-opacity="0" />
+              <stop offset="5%" stop-color="#6de09f" stop-opacity="0.45" />
+              <stop offset="95%" stop-color="#6de09f" stop-opacity="0" />
             </linearGradient>
           </defs>
 
@@ -241,7 +268,8 @@
               y1={yPos}
               x2={SVG_W - PAD_R}
               y2={yPos}
-              stroke="rgba(235, 219, 178, 0.06)"
+              stroke="#404942"
+              stroke-opacity="0.45"
               stroke-dasharray="3 3"
               stroke-width="1"
             />
@@ -250,7 +278,7 @@
               y={yPos}
               text-anchor="end"
               dominant-baseline="middle"
-              fill="rgba(235, 219, 178, 0.45)"
+              fill="#8a938b"
               font-size="9"
               font-family="ui-monospace, monospace"
             >
@@ -260,12 +288,12 @@
 
           {#if repeatAreaPath}
             <path d={repeatAreaPath} fill="url(#vaultGradComfort)" />
-            <path d={repeatLinePath} fill="none" stroke="#fabd2f" stroke-width="2" />
+            <path d={repeatLinePath} fill="none" stroke="#b7c4ff" stroke-width="2" stroke-linejoin="round" />
           {/if}
 
           {#if newAreaPath}
             <path d={newAreaPath} fill="url(#vaultGradDiscovery)" />
-            <path d={newLinePath} fill="none" stroke="#8ec07c" stroke-width="2" />
+            <path d={newLinePath} fill="none" stroke="#6de09f" stroke-width="2" stroke-linejoin="round" />
           {/if}
 
           {#each points as pt (pt.month)}
@@ -286,7 +314,8 @@
                   y1={PAD_T}
                   x2={pt.x}
                   y2={PAD_T + PLOT_H}
-                  stroke="rgba(235, 219, 178, 0.25)"
+                  stroke="#8a938b"
+                  stroke-opacity="0.4"
                   stroke-dasharray="2 2"
                 />
               {/if}
@@ -294,17 +323,17 @@
                 cx={pt.x}
                 cy={pt.yRepeat}
                 r={isHovered ? 4.5 : 2.5}
-                fill="#fabd2f"
-                stroke="#1d2021"
-                stroke-width="1"
+                fill="#b7c4ff"
+                stroke="#191d1a"
+                stroke-width="1.2"
               />
               <circle
                 cx={pt.x}
                 cy={pt.yNew}
                 r={isHovered ? 4.5 : 2.5}
-                fill="#8ec07c"
-                stroke="#1d2021"
-                stroke-width="1"
+                fill="#6de09f"
+                stroke="#191d1a"
+                stroke-width="1.2"
               />
               <rect
                 x={pt.x - 8}
@@ -318,7 +347,7 @@
                   x={pt.x}
                   y={SVG_H - 10}
                   text-anchor="middle"
-                  fill="rgba(235, 219, 178, 0.5)"
+                  fill="#8a938b"
                   font-size="9"
                   font-family="ui-monospace, monospace"
                 >
@@ -329,28 +358,28 @@
           {/each}
         </svg>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5 text-[10px] font-mono">
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#404942]/35 text-xs">
           <div class="flex items-center gap-4">
-            <span class="flex items-center gap-1.5 text-primary">
-              <span class="w-2.5 h-2.5 rounded-full bg-primary"></span>
+            <span class="flex items-center gap-1.5 text-[#b7c4ff] font-medium">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#b7c4ff]"></span>
               Comfort Zone (Repeat {targetType === 'tracks' ? 'Tracks' : 'Artists'})
             </span>
-            <span class="flex items-center gap-1.5 text-secondary">
-              <span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>
+            <span class="flex items-center gap-1.5 text-[#6de09f] font-medium">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#6de09f]"></span>
               Discovery (New {targetType === 'tracks' ? 'Tracks' : 'Artists'})
             </span>
           </div>
 
           {#if hoveredIdx !== null && points[hoveredIdx]}
             {@const p = points[hoveredIdx]}
-            <span class="text-foreground font-bold">
+            <span class="px-3 py-1 rounded-full bg-[#272c28] border border-[#404942]/50 font-mono tabular-nums text-[11px] text-[#e2e3df] font-semibold">
               {p.month}: {formatNumber(p.newPlays)} new • {formatNumber(p.repeatPlays)} repeat ({p.discoveryRate}% discovery)
             </span>
           {/if}
         </div>
       </div>
     {:else}
-      <div class="h-[220px] flex items-center justify-center text-xs font-mono text-muted-foreground">
+      <div class="h-[220px] flex items-center justify-center text-xs text-[#8a938b]">
         No discovery data available for this range.
       </div>
     {/if}

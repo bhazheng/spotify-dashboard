@@ -349,46 +349,62 @@
 <div class={cn('space-y-6 sm:space-y-8 pb-24', className)}>
   {#if authStore.loading}
     <div class="h-64 flex flex-col items-center justify-center gap-3">
-      <Loader2 class="h-8 w-8 text-primary animate-spin" />
-      <span class="text-xs font-mono text-muted-foreground">Verifying Spotify session...</span>
+      <Loader2 class="h-8 w-8 text-[#6de09f] animate-spin" />
+      <span class="text-xs font-mono text-[#c0c9c0]">Verifying Spotify session...</span>
     </div>
   {:else if !authStore.authenticated}
     <div class="py-10 sm:py-16 max-w-xl mx-auto">
-      <GlassCard padding="lg" class="border border-white/15 text-center space-y-6">
-        <div class="h-16 w-16 mx-auto rounded-2xl bg-primary/15 flex items-center justify-center border border-primary/35 text-primary">
+      <GlassCard
+        padding="lg"
+        class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none text-center space-y-6"
+      >
+        <div class="h-16 w-16 mx-auto rounded-[20px] bg-[#00522f] flex items-center justify-center border border-[#6de09f]/30 text-[#8afdb9]">
           <Database class="h-8 w-8" />
         </div>
 
         <div class="space-y-2">
           <div class="flex items-center justify-center gap-2">
-            <span class="font-mono text-xs text-primary font-bold uppercase tracking-wider">
+            <span class="text-xs text-[#6de09f] font-bold uppercase tracking-wider">
               Lifetime Audio Vault
             </span>
-            <Badge variant="outline">Auth Required</Badge>
+            <Badge variant="outline" class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50">
+              Auth Required
+            </Badge>
           </div>
-          <h1 class="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-foreground">
-            spotify://vault
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#e2e3df]">
+            Spotify Audio Vault
           </h1>
-          <p class="text-xs sm:text-sm font-mono text-muted-foreground max-w-md mx-auto leading-relaxed">
+          <p class="text-sm text-[#c0c9c0] max-w-md mx-auto leading-relaxed">
             Connect with Spotify to upload, analyze, and sync your lifetime historical streaming archive with Cloudflare D1.
           </p>
         </div>
 
         <div class="flex flex-wrap justify-center gap-2">
-          <Badge variant="primary">Cloudflare D1 SQL</Badge>
-          <Badge variant="primary">9 Staggered Charts</Badge>
-          <Badge variant="primary">9 ML Models</Badge>
+          <Badge variant="primary" class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 px-3 py-1">
+            Cloudflare D1 SQL
+          </Badge>
+          <Badge variant="secondary" class="rounded-full bg-[#364379] text-[#dde1ff] border-[#b7c4ff]/30 px-3 py-1">
+            9 Staggered Charts
+          </Badge>
+          <Badge variant="accent" class="rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 px-3 py-1">
+            9 ML Models
+          </Badge>
         </div>
 
         <div class="pt-2 flex justify-center">
-          <Button size="lg" variant="primary" onclick={() => authStore.login('/vault')}>
+          <Button
+            size="lg"
+            variant="primary"
+            class="rounded-full bg-[#6de09f] text-[#00391f] border-[#6de09f] hover:bg-[#8afdb9] font-bold px-7"
+            onclick={() => authStore.login('/vault')}
+          >
             <LogIn class="h-4 w-4" />
             <span>Connect Spotify to Access Vault</span>
           </Button>
         </div>
 
-        <div class="flex items-center justify-center gap-2 text-[10px] font-mono text-muted-foreground">
-          <ShieldCheck class="h-3.5 w-3.5 text-primary" />
+        <div class="flex items-center justify-center gap-2 text-xs text-[#8a938b]">
+          <ShieldCheck class="h-4 w-4 text-[#6de09f]" />
           <span>Strict multi-user data isolation per Spotify ID</span>
         </div>
       </GlassCard>
@@ -397,23 +413,25 @@
     <!-- Vault Header Shell -->
     <GlassCard
       padding="lg"
-      class="border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4"
+      class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none flex flex-col md:flex-row md:items-center justify-between gap-4"
     >
-      <div class="space-y-1">
+      <div class="space-y-1.5">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="font-mono text-xs text-primary font-bold uppercase tracking-wider">
+          <span class="text-xs text-[#6de09f] font-bold uppercase tracking-wider">
             Lifetime Audio Vault OS
           </span>
-          <Badge variant="outline" class="text-[9px]">Cloudflare D1 + R2</Badge>
-          <Badge variant="primary" class="text-[9px]">
+          <Badge variant="outline" class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50 text-[10px] px-2.5 py-0.5">
+            Cloudflare D1 + R2
+          </Badge>
+          <Badge variant="primary" class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 text-[10px] px-2.5 py-0.5">
             <HardDrive class="h-2.5 w-2.5" />
             <span>{stats?.isDataInDatabase ? 'Archive Mounted' : 'Vault Ready'}</span>
           </Badge>
         </div>
-        <h1 class="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground font-mono">
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#e2e3df]">
           Extended Audio Intelligence
         </h1>
-        <p class="text-xs sm:text-sm font-mono text-muted-foreground">
+        <p class="text-xs sm:text-sm text-[#c0c9c0]">
           Full-history archive ingestion, sequential staggered analytics waterfall, and behavioral ML telemetry.
         </p>
       </div>
@@ -421,14 +439,21 @@
       <div class="flex flex-wrap items-center gap-2 shrink-0">
         <a
           href="/"
-          class="px-3 py-1.5 rounded-lg text-xs font-mono pill-inactive inline-flex items-center gap-1.5 transition-all"
+          class="px-4 py-2 rounded-full text-xs font-semibold bg-[#272c28] text-[#c0c9c0] border border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df] inline-flex items-center gap-1.5 transition-all"
         >
           <Radio class="h-3.5 w-3.5" />
           <span>Live Deck</span>
         </a>
 
         {#if stats?.isDataInDatabase}
-          <Pill active={showArchiveManager} size="md" onclick={() => (showArchiveManager = !showArchiveManager)}>
+          <Pill
+            active={showArchiveManager}
+            size="md"
+            class="rounded-full {showArchiveManager
+              ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+              : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df]'}"
+            onclick={() => (showArchiveManager = !showArchiveManager)}
+          >
             <UploadCloud class="h-3.5 w-3.5" />
             <span>{showArchiveManager ? 'Hide Archive Manager' : 'Import / Reset Archive'}</span>
           </Pill>
@@ -465,51 +490,85 @@
       {/if}
 
       <!-- Date Range Filter Pills & Sort Controls -->
-      <GlassCard padding="md" class="border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <GlassCard
+        padding="md"
+        class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+      >
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-mono text-muted-foreground flex items-center gap-1.5 mr-1">
-            <Calendar class="h-3.5 w-3.5 text-primary" />
+          <span class="text-xs font-medium text-[#c0c9c0] flex items-center gap-1.5 mr-1">
+            <Calendar class="h-3.5 w-3.5 text-[#6de09f]" />
             <span>Filter:</span>
           </span>
 
-          <Pill active={!dateRange} onclick={selectAllTime}>All Time</Pill>
+          <Pill
+            active={!dateRange}
+            class="rounded-full {!dateRange
+              ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+              : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df]'}"
+            onclick={selectAllTime}
+          >
+            All Time
+          </Pill>
 
           {#each availableYears as year (year)}
             {@const isYearSelected =
               Boolean(dateRange) &&
               new Date(dateRange!.start).getFullYear() === year &&
               new Date(dateRange!.end).getFullYear() === year}
-            <Pill active={isYearSelected} onclick={() => selectYear(year)}>
+            <Pill
+              active={isYearSelected}
+              class="rounded-full font-mono tabular-nums {isYearSelected
+                ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+                : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df]'}"
+              onclick={() => selectYear(year)}
+            >
               {year}
             </Pill>
           {/each}
         </div>
 
         <div class="flex flex-wrap items-center gap-3 justify-between lg:justify-end">
-          <div class="flex items-center gap-1.5 bg-black/40 border border-white/10 rounded-lg p-1">
+          <div class="flex items-center gap-1.5 bg-[#0c0f0d] border border-[#404942]/40 rounded-full px-2.5 py-1">
             <input
               type="date"
               aria-label="Filter start date"
               bind:value={customStart}
-              class="bg-transparent text-[10px] font-mono text-foreground focus:outline-none px-1.5 py-0.5 border-r border-white/10"
+              class="bg-transparent text-[11px] font-mono tabular-nums text-[#e2e3df] focus:outline-none px-1.5 py-0.5 border-r border-[#404942]/40"
             />
             <input
               type="date"
               aria-label="Filter end date"
               bind:value={customEnd}
-              class="bg-transparent text-[10px] font-mono text-foreground focus:outline-none px-1.5 py-0.5"
+              class="bg-transparent text-[11px] font-mono tabular-nums text-[#e2e3df] focus:outline-none px-1.5 py-0.5"
             />
-            <Button size="sm" variant="outline" class="h-6 px-2 text-[10px]" onclick={applyCustomDateRange}>
+            <Button
+              size="sm"
+              variant="outline"
+              class="h-6 px-3 text-[10px] rounded-full bg-[#272c28] text-[#e2e3df] border-[#404942]/50 hover:bg-[#323733]"
+              onclick={applyCustomDateRange}
+            >
               Apply
             </Button>
           </div>
 
-          <div class="flex items-center gap-1 bg-black/40 border border-white/10 rounded-xl p-1">
-            <Pill active={sortBy === 'ms'} onclick={() => (sortBy = 'ms')}>
+          <div class="flex items-center gap-1 bg-[#0c0f0d] border border-[#404942]/40 rounded-full p-1">
+            <Pill
+              active={sortBy === 'ms'}
+              class="rounded-full {sortBy === 'ms'
+                ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+                : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
+              onclick={() => (sortBy = 'ms')}
+            >
               <Clock class="h-3 w-3" />
               <span>Hours</span>
             </Pill>
-            <Pill active={sortBy === 'plays'} onclick={() => (sortBy = 'plays')}>
+            <Pill
+              active={sortBy === 'plays'}
+              class="rounded-full {sortBy === 'plays'
+                ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+                : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
+              onclick={() => (sortBy = 'plays')}
+            >
               <Disc3 class="h-3 w-3" />
               <span>Plays</span>
             </Pill>
@@ -517,82 +576,138 @@
         </div>
       </GlassCard>
 
-      <!-- Hero Telemetry Band (4 KPI Capsules) -->
+      <!-- Hero Telemetry Band (4 M3 Expressive KPI Capsules) -->
       <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4" aria-label="Vault KPI telemetry">
-        <GlassCard hoverable padding="md" class="border border-white/10 space-y-1.5">
+        <GlassCard
+          hoverable
+          padding="md"
+          class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none hover:bg-[#1d211e] hover:border-[#6de09f]/40 space-y-3"
+        >
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] sm:text-[11px] font-mono text-muted-foreground uppercase flex items-center gap-1.5 font-bold">
-              <Trophy class="h-3.5 w-3.5 text-primary" /> Total Streams
-            </span>
-            <Badge variant="outline" class="text-[8px]">ALL-TIME</Badge>
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
+                <Trophy class="h-4 w-4" />
+              </div>
+              <span class="text-xs font-semibold text-[#c0c9c0] truncate">Total Streams</span>
+            </div>
+            <Badge
+              variant="outline"
+              class="rounded-full bg-[#272c28] text-[#8afdb9] border-[#6de09f]/25 text-[9px] px-2 py-0.5"
+            >
+              ALL-TIME
+            </Badge>
           </div>
           {#if loadingKpi}
-            <Skeleton class="h-8 w-24" />
+            <Skeleton class="h-9 w-28 rounded-full" />
           {:else}
-            <p class="text-2xl sm:text-3xl font-mono font-bold text-primary tracking-tight">
-              {formatNumber(stats?.totalPlays ?? 0)}
-            </p>
-            <span class="text-[10px] font-mono text-muted-foreground block">
-              Verified log events
-            </span>
+            <div>
+              <p class="text-3xl sm:text-4xl font-bold text-[#6de09f] tracking-tight tabular-nums leading-none">
+                {formatNumber(stats?.totalPlays ?? 0)}
+              </p>
+              <span class="text-xs text-[#8a938b] block mt-1.5">
+                Verified log events
+              </span>
+            </div>
           {/if}
         </GlassCard>
 
-        <GlassCard hoverable padding="md" class="border border-white/10 space-y-1.5">
+        <GlassCard
+          hoverable
+          padding="md"
+          class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none hover:bg-[#1d211e] hover:border-[#b7c4ff]/40 space-y-3"
+        >
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] sm:text-[11px] font-mono text-muted-foreground uppercase flex items-center gap-1.5 font-bold">
-              <Clock class="h-3.5 w-3.5 text-accent" /> Time Listened
-            </span>
-            <Badge variant="accent" class="text-[8px]">HOURS</Badge>
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="rounded-2xl p-2.5 bg-[#364379] text-[#dde1ff] shrink-0">
+                <Clock class="h-4 w-4" />
+              </div>
+              <span class="text-xs font-semibold text-[#c0c9c0] truncate">Time Listened</span>
+            </div>
+            <Badge
+              variant="secondary"
+              class="rounded-full bg-[#364379] text-[#dde1ff] border-[#b7c4ff]/30 text-[9px] px-2 py-0.5"
+            >
+              HOURS
+            </Badge>
           </div>
           {#if loadingKpi}
-            <Skeleton class="h-8 w-24" />
+            <Skeleton class="h-9 w-28 rounded-full" />
           {:else}
-            <p class="text-2xl sm:text-3xl font-mono font-bold text-accent tracking-tight">
-              {formatNumber(Math.floor((stats?.totalMsPlayed ?? 0) / 3600000))}
-              <span class="text-sm font-normal text-muted-foreground">hrs</span>
-            </p>
-            <span class="text-[10px] font-mono text-muted-foreground block">
-              {formatNumber(Math.floor((stats?.totalMsPlayed ?? 0) / 60000))} total minutes
-            </span>
+            <div>
+              <p class="text-3xl sm:text-4xl font-bold text-[#b7c4ff] tracking-tight tabular-nums leading-none">
+                {formatNumber(Math.floor((stats?.totalMsPlayed ?? 0) / 3600000))}
+                <span class="text-base font-semibold text-[#c0c9c0]">hrs</span>
+              </p>
+              <span class="text-xs font-mono tabular-nums text-[#8a938b] block mt-1.5">
+                {formatNumber(Math.floor((stats?.totalMsPlayed ?? 0) / 60000))} total minutes
+              </span>
+            </div>
           {/if}
         </GlassCard>
 
-        <GlassCard hoverable padding="md" class="border border-white/10 space-y-1.5">
+        <GlassCard
+          hoverable
+          padding="md"
+          class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none hover:bg-[#1d211e] hover:border-[#ffb599]/40 space-y-3"
+        >
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] sm:text-[11px] font-mono text-muted-foreground uppercase flex items-center gap-1.5 font-bold">
-              <CalendarDays class="h-3.5 w-3.5 text-secondary" /> First Logged
-            </span>
-            <Badge variant="secondary" class="text-[8px]">GENESIS</Badge>
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="rounded-2xl p-2.5 bg-[#7d2d0a] text-[#ffdbce] shrink-0">
+                <CalendarDays class="h-4 w-4" />
+              </div>
+              <span class="text-xs font-semibold text-[#c0c9c0] truncate">First Logged</span>
+            </div>
+            <Badge
+              variant="accent"
+              class="rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 text-[9px] px-2 py-0.5"
+            >
+              GENESIS
+            </Badge>
           </div>
           {#if loadingKpi}
-            <Skeleton class="h-7 w-28" />
+            <Skeleton class="h-8 w-28 rounded-full" />
           {:else}
-            <p class="text-base sm:text-xl font-mono font-bold text-foreground tracking-tight truncate">
-              {formatDateCapsule(stats?.firstPlayDate)}
-            </p>
-            <span class="text-[10px] font-mono text-muted-foreground block">
-              Account origin timestamp
-            </span>
+            <div>
+              <p class="text-xl sm:text-2xl font-bold text-[#ffb599] tracking-tight tabular-nums truncate leading-tight">
+                {formatDateCapsule(stats?.firstPlayDate)}
+              </p>
+              <span class="text-xs text-[#8a938b] block mt-1.5">
+                Account origin timestamp
+              </span>
+            </div>
           {/if}
         </GlassCard>
 
-        <GlassCard hoverable padding="md" class="border border-white/10 space-y-1.5">
+        <GlassCard
+          hoverable
+          padding="md"
+          class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none hover:bg-[#1d211e] hover:border-[#f2a2e8]/40 space-y-3"
+        >
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] sm:text-[11px] font-mono text-muted-foreground uppercase flex items-center gap-1.5 font-bold">
-              <CalendarDays class="h-3.5 w-3.5 text-destructive" /> Latest Play
-            </span>
-            <Badge variant="destructive" class="text-[8px]">RECENT</Badge>
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="rounded-2xl p-2.5 bg-[#f2a2e8]/15 text-[#f2a2e8] shrink-0">
+                <CalendarDays class="h-4 w-4" />
+              </div>
+              <span class="text-xs font-semibold text-[#c0c9c0] truncate">Latest Play</span>
+            </div>
+            <Badge
+              variant="outline"
+              class="rounded-full bg-[#f2a2e8]/15 text-[#f2a2e8] border-[#f2a2e8]/30 text-[9px] px-2 py-0.5"
+            >
+              RECENT
+            </Badge>
           </div>
           {#if loadingKpi}
-            <Skeleton class="h-7 w-28" />
+            <Skeleton class="h-8 w-28 rounded-full" />
           {:else}
-            <p class="text-base sm:text-xl font-mono font-bold text-foreground tracking-tight truncate">
-              {formatDateCapsule(stats?.lastPlayDate)}
-            </p>
-            <span class="text-[10px] font-mono text-muted-foreground block">
-              Last historical event
-            </span>
+            <div>
+              <p class="text-xl sm:text-2xl font-bold text-[#f2a2e8] tracking-tight tabular-nums truncate leading-tight">
+                {formatDateCapsule(stats?.lastPlayDate)}
+              </p>
+              <span class="text-xs text-[#8a938b] block mt-1.5">
+                Last historical event
+              </span>
+            </div>
           {/if}
         </GlassCard>
       </section>
@@ -645,16 +760,23 @@
             onSelectArtist: (artistName) => (selectedArtist = artistName)
           })}
         {:else}
-          <GlassCard padding="lg" class="border border-white/10 space-y-2">
+          <GlassCard
+            padding="lg"
+            class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none space-y-2"
+          >
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm sm:text-base font-mono font-bold text-foreground flex items-center gap-2">
-                <BrainCircuit class="h-4 w-4 text-accent" />
+              <h2 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2.5">
+                <span class="rounded-2xl p-2 bg-[#7d2d0a] text-[#ffdbce]">
+                  <BrainCircuit class="h-4 w-4" />
+                </span>
                 <span>Behavioral AI Hub (9 Server-Side ML Models)</span>
               </h2>
-              <Badge variant="outline">Slot Ready</Badge>
+              <Badge variant="outline" class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50">
+                Slot Ready
+              </Badge>
             </div>
-            <p class="text-xs font-mono text-muted-foreground">
-              Pass the <code class="text-foreground">mlHub</code> snippet prop to mount the 9 interactive ML intelligence models here.
+            <p class="text-xs sm:text-sm text-[#c0c9c0]">
+              Pass the <code class="text-[#6de09f] font-mono">mlHub</code> snippet prop to mount the 9 interactive ML intelligence models here.
             </p>
           </GlassCard>
         {/if}

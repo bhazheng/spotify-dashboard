@@ -16,7 +16,7 @@
     points = [],
     title = 'Monthly Progression',
     subtitle = 'Monthly stream frequency curve',
-    strokeColor = '#8ec07c',
+    strokeColor = '#6de09f',
     gradientId = 'diveGrad',
     emptyText = 'No playback timeline recorded yet.'
   }: Props = $props();
@@ -60,25 +60,28 @@
   let labelStep = $derived(Math.max(1, Math.ceil(coords.length / 7)));
 </script>
 
-<div class="rounded-xl bg-black/25 border border-white/5 overflow-hidden">
-  <div class="px-4 py-3 border-b border-white/5 flex items-center justify-between gap-2">
+<div class="rounded-[20px] bg-[#272c28] border border-[#404942]/40 overflow-hidden">
+  <div class="px-4 py-3 border-b border-[#404942]/40 flex flex-wrap items-center justify-between gap-2">
     <div>
-      <h4 class="text-xs sm:text-sm font-mono font-bold text-foreground flex items-center gap-2">
-        <Activity class="h-3.5 w-3.5" style="color: {strokeColor}" />
+      <h4 class="text-sm font-bold tracking-tight text-[#e2e3df] flex items-center gap-2">
+        <Activity class="h-4 w-4" style="color: {strokeColor}" />
         <span>{title}</span>
       </h4>
-      <p class="text-[10px] font-mono text-muted-foreground mt-0.5">{subtitle}</p>
+      <p class="text-[11px] text-[#c0c9c0] mt-0.5">{subtitle}</p>
     </div>
     {#if hoveredIdx !== null && coords[hoveredIdx]}
-      <span class="text-[10px] font-mono font-bold px-2 py-1 rounded bg-black/60 border border-white/10" style="color: {strokeColor}">
+      <span
+        class="text-[11px] font-mono tabular-nums font-bold px-3 py-1 rounded-full bg-[#323733] border border-[#404942]/50"
+        style="color: {strokeColor}"
+      >
         {coords[hoveredIdx].month}: {formatNumber(coords[hoveredIdx].plays)} plays ({coords[hoveredIdx].hours}h)
       </span>
     {/if}
   </div>
 
-  <div class="p-3 sm:p-4">
+  <div class="p-3 sm:p-4 bg-[#1d211e]">
     {#if coords.length === 0}
-      <div class="h-36 flex items-center justify-center text-xs font-mono text-muted-foreground">
+      <div class="h-36 flex items-center justify-center text-xs text-[#8a938b]">
         {emptyText}
       </div>
     {:else}
@@ -90,7 +93,7 @@
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stop-color={strokeColor} stop-opacity="0.45" />
+            <stop offset="5%" stop-color={strokeColor} stop-opacity="0.4" />
             <stop offset="95%" stop-color={strokeColor} stop-opacity="0" />
           </linearGradient>
         </defs>
@@ -102,7 +105,8 @@
             y1={yPos}
             x2={SVG_W - PAD_R}
             y2={yPos}
-            stroke="rgba(235, 219, 178, 0.06)"
+            stroke="#404942"
+            stroke-opacity="0.45"
             stroke-dasharray="3 3"
           />
           <text
@@ -110,7 +114,7 @@
             y={yPos}
             text-anchor="end"
             dominant-baseline="middle"
-            fill="rgba(235, 219, 178, 0.45)"
+            fill="#8a938b"
             font-size="8.5"
             font-family="ui-monospace, monospace"
           >
@@ -119,7 +123,7 @@
         {/each}
 
         <path d={areaPath} fill="url(#{gradientId})" />
-        <path d={linePath} fill="none" stroke={strokeColor} stroke-width="2" stroke-linejoin="round" />
+        <path d={linePath} fill="none" stroke={strokeColor} stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
 
         {#each coords as pt (pt.month)}
           {@const isHovered = hoveredIdx === pt.idx}
@@ -138,7 +142,7 @@
               cy={pt.y}
               r={isHovered ? 4.5 : 2.5}
               fill={strokeColor}
-              stroke="#1d2021"
+              stroke="#191d1a"
               stroke-width="1.2"
             />
             <rect
@@ -153,7 +157,7 @@
                 x={pt.x}
                 y={SVG_H - 8}
                 text-anchor="middle"
-                fill="rgba(235, 219, 178, 0.45)"
+                fill="#8a938b"
                 font-size="8.5"
                 font-family="ui-monospace, monospace"
               >
