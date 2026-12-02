@@ -1,0 +1,28 @@
+name = "spotify-vault-worker"
+main = "build/worker/shim.mjs"
+compatibility_date = "2024-11-01"
+
+[build]
+command = "worker-build --release"
+
+# Observability, Logging & Tracing
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+
+# Local & Remote Binding Cloudflare D1
+[[d1_databases]]
+binding = "DB"
+database_name = "spotify-vault-db"
+database_id = "spotify-vault-db"
+
+# Local & Remote Binding Cloudflare R2
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "spotify-vault-storage"
