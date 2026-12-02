@@ -1,3 +1,7 @@
+[workspace]
+members = [".", "crates/compute"]
+resolver = "2"
+
 [package]
 name = "spotify-vault-worker"
 version = "0.1.0"
@@ -7,6 +11,7 @@ edition = "2021"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+spotify-vault-compute = { path = "crates/compute" }
 worker = { version = "0.5", features = ["d1"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
