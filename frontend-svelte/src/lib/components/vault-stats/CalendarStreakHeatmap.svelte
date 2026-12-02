@@ -4,6 +4,7 @@
   import { ApiErrorCard, Badge, GlassCard, Skeleton } from '$lib/components/ui';
   import type { CalendarAnalytics, DateRangeFilter } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
+  import { M3E_HEATMAP_SCALE } from './m3e-palette';
 
   interface Props {
     data?: CalendarAnalytics | null;
@@ -58,13 +59,13 @@
     return result;
   });
 
-  function getHeatmapClass(ms: number): string {
-    if (ms <= 0) return 'bg-white/[0.02] border-white/5';
+  function getHeatmapStyle(ms: number): string {
+    if (ms <= 0) return M3E_HEATMAP_SCALE[0];
     const ratio = ms / (maxMs || 1);
-    if (ratio < 0.2) return 'bg-primary/20 border-primary/30';
-    if (ratio < 0.45) return 'bg-primary/45 border-primary/50';
-    if (ratio < 0.75) return 'bg-primary/75 border-primary/80';
-    return 'bg-primary border-primary';
+    if (ratio < 0.25) return M3E_HEATMAP_SCALE[1];
+    if (ratio < 0.5) return M3E_HEATMAP_SCALE[2];
+    if (ratio < 0.78) return M3E_HEATMAP_SCALE[3];
+    return M3E_HEATMAP_SCALE[4];
   }
 
   async function loadStandalone() {
@@ -97,28 +98,41 @@
   }
 </script>
 
-<GlassCard padding="none" class="overflow-hidden h-full">
-  <div class="p-4 sm:p-5 pb-3 border-b border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div>
-      <h3 class="text-sm sm:text-base font-mono font-bold text-primary flex items-center gap-2">
+<GlassCard
+  padding="none"
+  class="overflow-hidden h-full rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
+>
+  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-start gap-3">
+      <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
         <Calendar class="h-4 w-4" />
-        <span>365-Day Daily Activity &amp; Streak Matrix</span>
-        {#if displayYear}
-          <span class="text-xs text-muted-foreground font-normal">({displayYear})</span>
-        {/if}
-      </h3>
-      <p class="text-[10px] font-mono text-muted-foreground mt-0.5">
-        GitHub-style daily listening density and consistency records.
-      </p>
+      </div>
+      <div>
+        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2">
+          <span>365-Day Daily Activity &amp; Streak Matrix</span>
+          {#if displayYear}
+            <span class="text-xs font-mono tabular-nums text-[#8a938b] font-medium">({displayYear})</span>
+          {/if}
+        </h3>
+        <p class="text-xs text-[#c0c9c0] mt-0.5">
+          Daily listening density and long-term consistency streaks.
+        </p>
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <Badge variant="primary" class="px-2.5 py-1 text-[10px]">
+      <Badge
+        variant="primary"
+        class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 px-3 py-1 text-[11px] font-semibold"
+      >
         <Flame class="h-3.5 w-3.5" />
         <span>Max Streak: {longestStreak} Days</span>
       </Badge>
       {#if busiestDay}
-        <Badge variant="outline" class="px-2.5 py-1 text-[10px] text-secondary border-secondary/30 bg-secondary/10">
+        <Badge
+          variant="outline"
+          class="rounded-full bg-[#364379] text-[#dde1ff] border-[#b7c4ff]/30 px-3 py-1 text-[11px] font-semibold"
+        >
           <Trophy class="h-3.5 w-3.5" />
           <span>Busiest: {busiestDay.dateStr} ({busiestDay.hours}h)</span>
         </Badge>
@@ -136,12 +150,12 @@
         onRetry={handleRetry}
       />
     {:else if effectiveLoading}
-      <Skeleton class="h-36 w-full rounded-xl" />
+      <Skeleton class="h-36 w-full rounded-[20px]" />
     {:else if weeks.length > 0}
       <div class="space-y-4">
-        <div class="w-full overflow-x-auto custom-scrollbar pb-2">
+        <div class="w-full overflow-x-auto custom-scrollbar p-3.5 rounded-[20px] bg-[#0c0f0d] border border-[#404942]/40">
           <div class="min-w-[720px] space-y-1.5">
-            <div class="flex justify-between text-[9px] font-mono text-muted-foreground/60 px-1">
+            <div class="flex justify-between text-[10px] font-mono text-[#8a938b] px-1">
               {#each MONTH_LABELS as m (m)}
                 <span>{m}</span>
               {/each}
@@ -152,7 +166,7 @@
                 <div class="flex flex-col gap-1">
                   {#each weekDays as d, dIdx (`${weekIdx}-${dIdx}-${d.dateStr}`)}
                     {#if d.dateStr.startsWith('pad-')}
-                      <div class="w-3 h-3 rounded-[2px] opacity-0" aria-hidden="true"></div>
+                      <div class="w-3 h-3 rounded-[3px] opacity-0" aria-hidden="true"></div>
                     {:else}
                       <button
                         type="button"
@@ -162,7 +176,8 @@
                         onmouseleave={() => (hoveredDay = null)}
                         onfocus={() => (hoveredDay = d)}
                         onblur={() => (hoveredDay = null)}
-                        class="w-3 h-3 rounded-[2px] border transition-all duration-150 hover:scale-150 hover:z-20 cursor-pointer {getHeatmapClass(d.ms)}"
+                        style:background-color={getHeatmapStyle(d.ms)}
+                        class="w-3 h-3 rounded-[3px] border border-[#404942]/25 transition-all duration-150 hover:scale-150 hover:z-20 cursor-pointer"
                       ></button>
                     {/if}
                   {/each}
@@ -172,33 +187,36 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 text-[10px] font-mono text-muted-foreground pt-3 border-t border-white/5">
+        <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-[#c0c9c0] pt-3 border-t border-[#404942]/35">
           <div class="flex flex-wrap items-center gap-4">
             <span>
-              Active Days: <strong class="text-foreground">{activeDaysCount}</strong> ({((activeDaysCount / Math.max(1, totalDaysCount)) * 100).toFixed(0)}%)
+              Active Days: <strong class="text-[#e2e3df] font-mono tabular-nums">{activeDaysCount}</strong>
+              <span class="font-mono tabular-nums text-[#8a938b]">({((activeDaysCount / Math.max(1, totalDaysCount)) * 100).toFixed(0)}%)</span>
             </span>
             <span>
-              Rest Days: <strong class="text-muted-foreground/80">{Math.max(0, totalDaysCount - activeDaysCount)}</strong>
+              Rest Days: <strong class="text-[#c0c9c0] font-mono tabular-nums">{Math.max(0, totalDaysCount - activeDaysCount)}</strong>
             </span>
             {#if hoveredDay}
-              <span class="text-primary font-bold">
+              <span class="px-2.5 py-0.5 rounded-full bg-[#272c28] border border-[#6de09f]/40 text-[#6de09f] font-mono tabular-nums font-semibold text-[11px]">
                 {hoveredDay.dateStr}: {formatNumber(hoveredDay.plays)} plays ({formatHours(hoveredDay.ms)}h)
               </span>
             {/if}
           </div>
 
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1.5 text-[10px] font-mono text-[#8a938b]">
             <span>0h</span>
-            <div class="w-2.5 h-2.5 rounded-[1px] bg-white/[0.02] border border-white/5"></div>
-            <div class="w-2.5 h-2.5 rounded-[1px] bg-primary/20 border border-primary/30"></div>
-            <div class="w-2.5 h-2.5 rounded-[1px] bg-primary/50 border border-primary/60"></div>
-            <div class="w-2.5 h-2.5 rounded-[1px] bg-primary"></div>
+            {#each M3E_HEATMAP_SCALE as swatch (swatch)}
+              <div
+                class="w-3 h-3 rounded-[3px] border border-[#404942]/35"
+                style:background-color={swatch}
+              ></div>
+            {/each}
             <span>Peak</span>
           </div>
         </div>
       </div>
     {:else}
-      <div class="h-32 flex items-center justify-center text-xs font-mono text-muted-foreground">
+      <div class="h-32 flex items-center justify-center text-xs text-[#8a938b]">
         No calendar data available for this range.
       </div>
     {/if}

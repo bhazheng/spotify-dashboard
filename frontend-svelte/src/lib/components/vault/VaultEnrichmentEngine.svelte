@@ -183,34 +183,47 @@
   }
 </script>
 
-<GlassCard padding="md" class="border border-white/10 space-y-3">
+<GlassCard
+  padding="md"
+  class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none space-y-3"
+>
   <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-    <div class="space-y-0.5">
-      <div class="flex items-center gap-2">
-        <Sparkles class="h-4 w-4 text-primary" />
-        <h3 class="text-xs sm:text-sm font-mono font-bold text-foreground">
-          Vault Enrichment &amp; Live Sync Engine
-        </h3>
-        {#if userId}
-          <Badge variant="muted" class="text-[9px] hidden sm:inline-flex">ID: {userId}</Badge>
-        {/if}
+    <div class="flex items-start gap-3">
+      <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
+        <Sparkles class="h-4 w-4" />
       </div>
-      <p class="text-[11px] font-mono text-muted-foreground">
-        Hydrate missing album covers &amp; 30s audio previews or pull your latest Spotify streams into D1.
-      </p>
+      <div class="space-y-0.5">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h3 class="text-sm sm:text-base font-bold tracking-tight text-[#e2e3df]">
+            Vault Enrichment &amp; Live Sync Engine
+          </h3>
+          {#if userId}
+            <Badge
+              variant="muted"
+              class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50 font-mono text-[10px] hidden sm:inline-flex px-2.5 py-0.5"
+            >
+              ID: {userId}
+            </Badge>
+          {/if}
+        </div>
+        <p class="text-xs text-[#c0c9c0]">
+          Hydrate missing album covers &amp; 30s audio previews or pull your latest Spotify streams into D1.
+        </p>
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2 shrink-0">
       <Button
         variant="outline"
         size="sm"
+        class="rounded-full bg-[#272c28] text-[#e2e3df] border-[#404942]/50 hover:bg-[#323733] px-4"
         disabled={isEnriching || isSyncing}
         onclick={handleEnrichMetadata}
       >
         {#if isEnriching}
-          <Loader2 class="h-3.5 w-3.5 animate-spin text-primary" />
+          <Loader2 class="h-3.5 w-3.5 animate-spin text-[#6de09f]" />
         {:else}
-          <Sparkles class="h-3.5 w-3.5 text-primary" />
+          <Sparkles class="h-3.5 w-3.5 text-[#6de09f]" />
         {/if}
         <span>{isEnriching ? `Enriching (${enrichProgress}%)` : 'Enrich Metadata'}</span>
       </Button>
@@ -218,6 +231,7 @@
       <Button
         variant="primary"
         size="sm"
+        class="rounded-full bg-[#6de09f] text-[#00391f] border-[#6de09f] hover:bg-[#8afdb9] font-semibold px-4"
         disabled={isSyncing || isEnriching}
         onclick={handleSyncRecent}
       >
@@ -233,22 +247,28 @@
 
   {#if isEnriching || (enrichProgress > 0 && enrichProgress < 100)}
     <div class="space-y-1.5 pt-1">
-      <ProgressBar value={enrichProgress} max={100} colorClass="bg-primary" heightClass="h-1.5" />
-      <div class="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+      <ProgressBar
+        value={enrichProgress}
+        max={100}
+        colorClass="bg-[#6de09f]"
+        heightClass="h-2"
+        class="bg-[#0c0f0d] rounded-full"
+      />
+      <div class="flex items-center justify-between text-[11px] text-[#c0c9c0]">
         <span>{statusMessage || 'Processing enrichment batch...'}</span>
-        <span>{enrichedCount}/{totalTargetCount} tracks</span>
+        <span class="font-mono tabular-nums">{enrichedCount}/{totalTargetCount} tracks</span>
       </div>
     </div>
   {:else if statusMessage}
-    <div class="flex items-center gap-2 text-[11px] font-mono text-[#b8bb26] bg-[#b8bb26]/10 border border-[#b8bb26]/25 px-3 py-1.5 rounded-lg">
-      <CheckCircle2 class="h-3.5 w-3.5 shrink-0" />
+    <div class="flex items-center gap-2 text-xs text-[#8afdb9] bg-[#00522f]/45 border border-[#6de09f]/35 px-3.5 py-2 rounded-2xl">
+      <CheckCircle2 class="h-4 w-4 shrink-0" />
       <span>{statusMessage}</span>
     </div>
   {/if}
 
   {#if errorMessage}
-    <div class="flex items-center gap-2 text-[11px] font-mono text-destructive bg-destructive/10 border border-destructive/25 px-3 py-1.5 rounded-lg">
-      <WifiOff class="h-3.5 w-3.5 shrink-0" />
+    <div class="flex items-center gap-2 text-xs text-[#ffb4ab] bg-[#ffb4ab]/10 border border-[#ffb4ab]/30 px-3.5 py-2 rounded-2xl">
+      <WifiOff class="h-4 w-4 shrink-0" />
       <span>{errorMessage}</span>
     </div>
   {/if}

@@ -217,12 +217,14 @@
 
 <div class="space-y-6 pt-2">
   {#if loadedCount < CHART_ORDER.length}
-    <div class="flex items-center justify-between px-1">
-      <div class="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
-        <Loader2 class="h-3.5 w-3.5 animate-spin text-primary" />
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-full bg-[#191d1a] border border-[#404942]/40">
+      <div class="flex items-center gap-2 text-xs text-[#c0c9c0]">
+        <Loader2 class="h-3.5 w-3.5 animate-spin text-[#6de09f]" />
         <span>Streaming staggered analytics suite ({loadedCount}/{CHART_ORDER.length} modules ready)</span>
       </div>
-      <Badge variant="muted" class="text-[9px]">Staggered Queue • {staggerDelayMs}ms</Badge>
+      <Badge variant="muted" class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 font-mono tabular-nums text-[10px] px-2.5 py-1">
+        Queue • {staggerDelayMs}ms
+      </Badge>
     </div>
   {/if}
 

@@ -94,33 +94,56 @@
   }
 </script>
 
-<GlassCard padding="sm" class="h-full relative overflow-hidden">
-  <div class="pb-2.5 border-b border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-    <div class="flex items-center gap-2">
-      <User class="h-4 w-4 text-primary" />
-      <h3 class="text-sm sm:text-base font-mono font-bold text-primary">Top Artists</h3>
+<GlassCard
+  padding="sm"
+  class="h-full relative overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
+>
+  <div class="pb-3 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-1">
+    <div class="flex items-center gap-2.5">
+      <div class="rounded-2xl p-2 bg-[#00522f] text-[#8afdb9]">
+        <User class="h-4 w-4" />
+      </div>
+      <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">Top Artists</h3>
     </div>
 
     <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
       {#if onsortchange}
-        <div class="flex items-center gap-1 bg-black/40 border border-white/10 rounded-xl p-0.5">
-          <Pill active={sortBy === 'ms'} onclick={() => onsortchange('ms')}>
+        <div class="flex items-center gap-1 bg-[#0c0f0d] border border-[#404942]/40 rounded-full p-0.5">
+          <Pill
+            active={sortBy === 'ms'}
+            class="rounded-full {sortBy === 'ms'
+              ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+              : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
+            onclick={() => onsortchange('ms')}
+          >
             <Clock class="h-3 w-3" />
             <span>Hours</span>
           </Pill>
-          <Pill active={sortBy === 'plays'} onclick={() => onsortchange('plays')}>
+          <Pill
+            active={sortBy === 'plays'}
+            class="rounded-full {sortBy === 'plays'
+              ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+              : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
+            onclick={() => onsortchange('plays')}
+          >
             <Disc3 class="h-3 w-3" />
             <span>Plays</span>
           </Pill>
         </div>
       {/if}
 
-      <span class="text-[10px] font-mono text-muted-foreground">
+      <span class="text-[11px] font-mono tabular-nums text-[#8a938b]">
         {showAll ? `${Math.min(limit, artists.length)}/${artists.length}` : `Top ${Math.min(10, artists.length)}/${artists.length}`}
       </span>
 
       {#if artists.length > 10}
-        <Pill active={showAll} onclick={toggleShowAll}>
+        <Pill
+          active={showAll}
+          class="rounded-full {showAll
+            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
+            : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df]'}"
+          onclick={toggleShowAll}
+        >
           {showAll ? 'Show Less' : `Show All (${artists.length})`}
         </Pill>
       {/if}
@@ -130,11 +153,11 @@
   <div class="pt-2.5">
     <div
       onscroll={handleScroll}
-      class="flex flex-col h-[500px] overflow-y-auto pr-2 custom-scrollbar"
+      class="flex flex-col h-[500px] overflow-y-auto pr-2 custom-scrollbar space-y-1"
     >
-      <div class="flex items-center gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground uppercase border-b border-white/10 sticky top-0 bg-[#282828]/95 backdrop-blur-sm z-10">
-        <span class="w-5 text-center shrink-0">#</span>
-        <span class="w-8 shrink-0">Photo</span>
+      <div class="flex items-center gap-3 px-2.5 pb-2 text-[11px] font-semibold text-[#8a938b] uppercase tracking-wider border-b border-[#404942]/40 sticky top-0 bg-[#191d1a] z-10">
+        <span class="w-6 text-center shrink-0">#</span>
+        <span class="w-9 shrink-0">Photo</span>
         <span class="flex-1 min-w-0">Artist</span>
         <span class="w-16 text-right shrink-0">Plays</span>
         <span class="w-14 text-right shrink-0 hidden sm:inline-block">Hours</span>
@@ -143,11 +166,11 @@
       {#if loading && artists.length === 0}
         <div class="space-y-2 pt-2">
           {#each Array.from({ length: 10 }) as _, i (i)}
-            <Skeleton class="h-11 w-full rounded-lg" />
+            <Skeleton class="h-12 w-full rounded-2xl" />
           {/each}
         </div>
       {:else if displayedArtists.length === 0}
-        <div class="py-16 text-center text-xs font-mono text-muted-foreground">
+        <div class="py-16 text-center text-xs text-[#8a938b]">
           No artist playback records found for this filter.
         </div>
       {:else}
@@ -157,42 +180,42 @@
             type="button"
             use:observeVisible={{ name: artist.name, idx, hasImg: Boolean(imgSrc) }}
             onclick={() => onselect?.(artist.name)}
-            class="flex items-center gap-3 py-2 px-2 border-b border-white/5 liquid-glass-row group hover:text-primary cursor-pointer transition-colors text-left w-full"
+            class="flex items-center gap-3 py-2 px-2.5 rounded-2xl hover:bg-[#272c28] group cursor-pointer transition-colors text-left w-full"
           >
-            <span class="w-5 text-center font-mono text-xs text-muted-foreground group-hover:text-primary shrink-0">
+            <span class="w-6 h-6 rounded-full bg-[#272c28] group-hover:bg-[#00522f] text-[#c0c9c0] group-hover:text-[#8afdb9] flex items-center justify-center font-mono tabular-nums text-[11px] font-bold shrink-0 transition-colors">
               {idx + 1}
             </span>
 
-            <div class="w-8 h-8 rounded-full shrink-0 overflow-hidden bg-black/40 border border-white/10 flex items-center justify-center">
+            <div class="w-9 h-9 rounded-full shrink-0 overflow-hidden bg-[#272c28] border border-[#404942]/45 flex items-center justify-center">
               {#if imgSrc}
                 <img src={imgSrc} alt={artist.name} class="w-full h-full object-cover" />
               {:else}
-                <User class="h-4 w-4 text-muted-foreground/40" />
+                <User class="h-4 w-4 text-[#8a938b]" />
               {/if}
             </div>
 
             <div class="flex-1 min-w-0">
-              <span class="font-mono text-xs font-semibold truncate block leading-tight">
+              <span class="text-xs sm:text-sm font-semibold text-[#e2e3df] group-hover:text-[#6de09f] truncate block leading-tight transition-colors">
                 {artist.name}
               </span>
               {#if artist.genres && artist.genres.length > 0}
-                <span class="font-mono text-[9px] text-muted-foreground truncate block">
+                <span class="text-[11px] text-[#8a938b] truncate block capitalize">
                   {artist.genres.slice(0, 2).join(' • ')}
                 </span>
               {/if}
             </div>
 
-            <span class="w-16 text-right font-mono text-[11px] font-bold text-primary shrink-0">
+            <span class="w-16 text-right font-mono tabular-nums text-xs font-bold text-[#6de09f] shrink-0">
               {formatNumber(artist.plays)}
             </span>
-            <span class="w-14 text-right font-mono text-[10px] text-muted-foreground shrink-0 hidden sm:inline-block">
+            <span class="w-14 text-right font-mono tabular-nums text-[11px] text-[#c0c9c0] shrink-0 hidden sm:inline-block">
               {formatHours(artist.ms)}h
             </span>
           </button>
         {/each}
 
         {#if showAll && limit < artists.length}
-          <div class="py-3 text-center text-[10px] font-mono text-muted-foreground/70 animate-pulse">
+          <div class="py-3 text-center text-xs text-[#8a938b] animate-pulse">
             Scroll down to load more artists...
           </div>
         {/if}
