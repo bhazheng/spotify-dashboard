@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import {
     BrainCircuit,
     Calendar,
@@ -166,6 +166,7 @@
       if (!summary || summary.totalPlays === 0) {
         stats = summary && summary.totalPlays === 0 && range ? { ...summary, isDataInDatabase: true } : null;
         if (!range) {
+          saveLocalCache(null, uid);
           topArtists = [];
           topTracks = [];
           availableYears = [];
@@ -257,12 +258,13 @@
 
     if (isAuthLoading || !isAuth) return;
 
-    if (!stats && uid) {
-      hydrateLocalCache(uid);
-    }
-
     const controller = new AbortController();
-    void runSequentialWaterfall(uid, range, sort, controller.signal);
+    untrack(() => {
+      if (!stats && uid) {
+        hydrateLocalCache(uid);
+      }
+      void runSequentialWaterfall(uid, range, sort, controller.signal);
+    });
 
     return () => {
       controller.abort();

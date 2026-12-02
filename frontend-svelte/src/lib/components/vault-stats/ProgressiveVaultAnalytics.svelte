@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Loader2 } from 'lucide-svelte';
   import { runStaggeredQueue } from '$lib/api/client';
   import { Badge } from '$lib/components/ui';
@@ -148,52 +149,55 @@
     const tzOffset = getClientTzOffset();
     const activeRange = start > 0 || end > 0 ? { start, end } : null;
 
-    loadedCount = 0;
+    untrack(() => {
+      let initialLoaded = 0;
 
-    // Hydrate any cached charts immediately, queue uncached charts sequentially
-    const uncachedCharts: Array<Exclude<AnalyticsMetricType, 'all'>> = [];
+      // Hydrate any cached charts immediately, queue uncached charts sequentially
+      const uncachedCharts: Array<Exclude<AnalyticsMetricType, 'all'>> = [];
 
-    for (const chart of CHART_ORDER) {
-      const key = buildAnalyticsCacheKey(chart, currentUser, activeRange, tzOffset);
-      const cached = getCachedAnalytics(key);
-      if (cached !== null) {
-        applyChartState(chart, { data: cached, loading: false, error: null });
-        loadedCount++;
-      } else {
-        applyChartState(chart, { data: null, loading: true, error: null });
-        uncachedCharts.push(chart);
-      }
-    }
-
-    if (uncachedCharts.length > 0) {
-      const tasks = uncachedCharts.map((chart) => async () => {
-        try {
-          const result = await fetchChartMetric(chart, {
-            userId: currentUser,
-            dateRange: activeRange,
-            tzOffset
-          });
-          if (!controller.signal.aborted) {
-            applyChartState(chart, { data: result, loading: false, error: null });
-            loadedCount++;
-          }
-          return true;
-        } catch (err) {
-          if (!controller.signal.aborted) {
-            applyChartState(chart, {
-              data: null,
-              loading: false,
-              error: err instanceof Error ? err.message : 'Failed to fetch chart data'
-            });
-            loadedCount++;
-          }
-          return false;
+      for (const chart of CHART_ORDER) {
+        const key = buildAnalyticsCacheKey(chart, currentUser, activeRange, tzOffset);
+        const cached = getCachedAnalytics(key);
+        if (cached !== null) {
+          applyChartState(chart, { data: cached, loading: false, error: null });
+          initialLoaded++;
+        } else {
+          applyChartState(chart, { data: null, loading: true, error: null });
+          uncachedCharts.push(chart);
         }
-      });
+      }
+      loadedCount = initialLoaded;
 
-      const delay = Math.min(200, Math.max(140, staggerDelayMs));
-      void runStaggeredQueue(tasks, delay, undefined, controller.signal);
-    }
+      if (uncachedCharts.length > 0) {
+        const tasks = uncachedCharts.map((chart) => async () => {
+          try {
+            const result = await fetchChartMetric(chart, {
+              userId: currentUser,
+              dateRange: activeRange,
+              tzOffset
+            });
+            if (!controller.signal.aborted) {
+              applyChartState(chart, { data: result, loading: false, error: null });
+              loadedCount++;
+            }
+            return true;
+          } catch (err) {
+            if (!controller.signal.aborted) {
+              applyChartState(chart, {
+                data: null,
+                loading: false,
+                error: err instanceof Error ? err.message : 'Failed to fetch chart data'
+              });
+              loadedCount++;
+            }
+            return false;
+          }
+        });
+
+        const delay = Math.min(200, Math.max(140, staggerDelayMs));
+        void runStaggeredQueue(tasks, delay, undefined, controller.signal);
+      }
+    });
 
     return () => {
       controller.abort();

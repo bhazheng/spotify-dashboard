@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { BrainCircuit, Sparkles } from 'lucide-svelte';
   import { ApiError, vaultApi } from '$lib/api/client';
   import { ApiErrorCard, Badge, GlassCard, Skeleton } from '$lib/components/ui';
@@ -188,7 +189,9 @@
     const uid = userId;
     const dr = dateRange ? { start: dateRange.start, end: dateRange.end } : undefined;
     const params = resolveParams(model, capsulePeriod, markovSeed);
-    loadModel(model, uid, dr, params, false);
+    untrack(() => {
+      void loadModel(model, uid, dr, params, false);
+    });
   });
 
   function handleRetry() {
