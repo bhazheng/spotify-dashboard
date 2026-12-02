@@ -41,18 +41,16 @@
       : artifacts.filter((item) => item.status === statusFilter)
   );
 
-  function statusBadgeVariant(
-    status: Artifact['status']
-  ): 'destructive' | 'primary' | 'accent' | 'outline' {
+  function statusBadgeClasses(status: Artifact['status']): string {
     switch (status) {
       case 'COLD_TURKEY':
-        return 'destructive';
+        return 'bg-[#93000a] text-[#ffdad6] border-[#ffb4ab]/40';
       case 'BURIED_TREASURE':
-        return 'primary';
+        return 'bg-[#00522f] text-[#8afdb9] border-[#6de09f]/40';
       case 'SUDDEN_DROP':
-        return 'accent';
+        return 'bg-[#72351c] text-[#ffdbce] border-[#ffb599]/40';
       default:
-        return 'outline';
+        return 'bg-[#354479] text-[#dce1ff] border-[#b7c4ff]/40';
     }
   }
 
@@ -85,22 +83,30 @@
   }
 </script>
 
-<GlassCard padding="none" class="overflow-hidden border border-white/10">
-  <div class="p-4 sm:p-5 border-b border-white/5 bg-black/15 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+<GlassCard padding="none" class="overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40">
+  <div class="p-5 sm:p-6 border-b border-[#404942]/40 bg-[#1d211e] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <div>
-      <h3 class="text-base sm:text-lg font-mono font-bold text-secondary flex items-center gap-2 flex-wrap">
-        <Compass class="h-5 w-5 text-secondary shrink-0" />
+      <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2.5 flex-wrap">
+        <Compass class="h-5 w-5 text-[#b7c4ff] shrink-0" />
         <span>Anomaly Rediscovery Engine</span>
-        <Badge variant="primary" class="text-[8px]">Outlier Isolation</Badge>
+        <Badge
+          variant="secondary"
+          class="rounded-full bg-[#354479] text-[#dce1ff] border-[#b7c4ff]/35 text-[10px] px-2.5 py-0.5"
+        >
+          Outlier Isolation
+        </Badge>
       </h3>
-      <p class="text-xs font-mono text-muted-foreground mt-1">
+      <p class="text-xs text-[#c0c9c0] mt-1">
         Excavating high-obsession tracks you once heavily looped but abruptly abandoned.
       </p>
     </div>
 
     {#if artifacts.length > 0}
       <div class="flex flex-wrap items-center gap-2">
-        <Badge variant="primary" class="text-xs px-2.5 py-1">
+        <Badge
+          variant="outline"
+          class="rounded-full bg-[#272c28] text-[#b7c4ff] border-[#404942]/50 text-xs px-3 py-1 font-mono tabular-nums"
+        >
           <Sparkles class="h-3 w-3" />
           <span>{artifacts.length} Abandoned Gems</span>
         </Badge>
@@ -110,7 +116,7 @@
             href={exportedUrl}
             target="_blank"
             rel="noreferrer"
-            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#b8bb26]/20 text-[#b8bb26] border border-[#b8bb26]/40 text-xs font-mono font-bold hover:bg-[#b8bb26]/30 transition-colors"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#00522f] text-[#8afdb9] border border-[#6de09f]/40 text-xs font-bold hover:bg-[#00522f]/80 transition-colors"
           >
             <CheckCircle2 class="h-3.5 w-3.5" />
             <span>Saved! Open</span>
@@ -120,6 +126,7 @@
           <Button
             size="sm"
             variant="primary"
+            class="rounded-full bg-[#6de09f] text-[#00391f] hover:bg-[#6de09f]/90"
             disabled={isExporting}
             onclick={handleExportPlaylist}
           >
@@ -136,16 +143,16 @@
     {/if}
   </div>
 
-  <div class="p-4 sm:p-6 space-y-4">
+  <div class="p-5 sm:p-6 space-y-4">
     {#if exportError}
-      <p class="text-[11px] font-mono text-destructive">{exportError}</p>
+      <p class="text-xs text-[#ffb4ab]">{exportError}</p>
     {/if}
 
     {#if artifacts.length === 0}
       <div class="h-52 flex flex-col items-center justify-center gap-2 text-center">
-        <Compass class="h-8 w-8 text-muted-foreground/30" />
-        <p class="text-xs font-mono font-bold text-muted-foreground">No buried artifacts found.</p>
-        <p class="text-[10px] font-mono text-muted-foreground/70 max-w-sm">
+        <Compass class="h-8 w-8 text-[#8a938b]/50" />
+        <p class="text-sm font-bold tracking-tight text-[#c0c9c0]">No buried artifacts found.</p>
+        <p class="text-xs text-[#8a938b] max-w-sm">
           You maintain a remarkably consistent relationship with your top tracks in this timeframe.
         </p>
       </div>
@@ -153,14 +160,14 @@
       <!-- Status Filter Pills -->
       <div class="flex flex-wrap items-center gap-1.5">
         {#each STATUS_FILTERS as f (f.id)}
-          <Pill active={statusFilter === f.id} onclick={() => (statusFilter = f.id)}>
+          <Pill active={statusFilter === f.id} class="rounded-full" onclick={() => (statusFilter = f.id)}>
             {f.label}
           </Pill>
         {/each}
       </div>
 
       {#if filtered.length === 0}
-        <div class="py-10 text-center text-xs font-mono text-muted-foreground">
+        <div class="py-10 text-center text-xs text-[#8a938b]">
           No artifacts match this dormancy filter.
         </div>
       {:else}
@@ -178,10 +185,10 @@
                   onSelectTrack?.({ name: art.trackName, artist: art.artistName, uri: art.uri });
                 }
               }}
-              class="p-3.5 rounded-xl bg-black/25 border border-white/5 hover:border-secondary/40 hover:bg-white/5 transition-all flex flex-col justify-between gap-3 group cursor-pointer"
+              class="p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 hover:border-[#b7c4ff]/50 hover:bg-[#272c28] transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] flex flex-col justify-between gap-3 group cursor-pointer"
             >
               <div class="flex items-start gap-3 min-w-0">
-                <div class="h-12 w-12 rounded-lg bg-black/50 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center">
+                <div class="h-12 w-12 rounded-[14px] bg-[#111412] border border-[#404942]/40 shrink-0 overflow-hidden flex items-center justify-center">
                   {#if art.albumImageUrl}
                     <img
                       src={art.albumImageUrl}
@@ -189,51 +196,59 @@
                       class="h-full w-full object-cover group-hover:scale-105 transition-transform"
                     />
                   {:else}
-                    <Disc3 class="h-6 w-6 text-secondary/45" />
+                    <Disc3 class="h-6 w-6 text-[#b7c4ff]/50" />
                   {/if}
                 </div>
 
-                <div class="min-w-0 flex-1 space-y-0.5">
+                <div class="min-w-0 flex-1 space-y-1">
                   <div class="flex items-start justify-between gap-1.5">
-                    <h4 class="font-mono text-xs sm:text-sm font-bold text-foreground truncate group-hover:text-secondary transition-colors">
+                    <h4 class="text-xs sm:text-sm font-bold tracking-tight text-[#e2e3df] truncate group-hover:text-[#b7c4ff] transition-colors">
                       {art.trackName}
                     </h4>
-                    <Badge variant={statusBadgeVariant(art.status)}>
+                    <span
+                      class={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-mono font-bold uppercase shrink-0 ${statusBadgeClasses(art.status)}`}
+                    >
                       {art.status.replace(/_/g, ' ')}
-                    </Badge>
+                    </span>
                   </div>
-                  <p class="font-mono text-[10px] text-muted-foreground truncate">
+                  <p class="text-[11px] text-[#c0c9c0] truncate">
                     {art.artistName}
                   </p>
                 </div>
               </div>
 
               <!-- Peak & Dormancy Gap Stats -->
-              <div class="grid grid-cols-2 gap-2 text-[9px] font-mono p-2 rounded-lg bg-black/30 border border-white/5">
-                <div class="flex items-center gap-1.5 text-muted-foreground min-w-0">
-                  <Flame class="h-3 w-3 text-primary shrink-0" />
+              <div class="grid grid-cols-2 gap-2 text-[10px] font-mono tabular-nums p-2.5 rounded-[14px] bg-[#272c28] border border-[#404942]/35">
+                <div class="flex items-center gap-1.5 text-[#c0c9c0] min-w-0">
+                  <Flame class="h-3 w-3 text-[#ffd97d] shrink-0" />
                   <span class="truncate">
-                    Peak ({art.peakPeriod}): <strong class="text-foreground">{art.peakPlays}x</strong>
+                    Peak ({art.peakPeriod}): <strong class="text-[#e2e3df]">{art.peakPlays}x</strong>
                   </span>
                 </div>
-                <div class="flex items-center gap-1.5 text-muted-foreground min-w-0">
-                  <AlertCircle class="h-3 w-3 text-destructive shrink-0" />
+                <div class="flex items-center gap-1.5 text-[#c0c9c0] min-w-0">
+                  <AlertCircle class="h-3 w-3 text-[#ffb4ab] shrink-0" />
                   <span class="truncate">
-                    Recent: <strong class="text-destructive">{art.recentPlays}x</strong>
+                    Recent: <strong class="text-[#ffb4ab]">{art.recentPlays}x</strong>
                   </span>
                 </div>
               </div>
 
               <!-- Spike / Dropoff Score Bar -->
               <div class="space-y-1.5">
-                <div class="flex justify-between text-[9px] font-mono">
-                  <span class="text-muted-foreground">Dropoff Score</span>
-                  <span class="text-secondary font-bold">{art.dropoffPct}% Abandoned</span>
+                <div class="flex justify-between text-[10px] font-mono tabular-nums">
+                  <span class="text-[#8a938b]">Dropoff Score</span>
+                  <span class="text-[#b7c4ff] font-bold">{art.dropoffPct}% Abandoned</span>
                 </div>
-                <ProgressBar value={art.dropoffPct} max={100} heightClass="h-1.5" colorClass="bg-secondary" />
+                <ProgressBar
+                  value={art.dropoffPct}
+                  max={100}
+                  heightClass="h-1.5"
+                  class="bg-[#323733]"
+                  colorClass="bg-[#b7c4ff]"
+                />
 
-                <div class="flex items-center justify-between pt-1">
-                  <span class="text-[9px] font-mono text-muted-foreground">
+                <div class="flex items-center justify-between pt-1.5">
+                  <span class="text-[10px] font-mono tabular-nums text-[#8a938b]">
                     {art.totalPlays} plays ({art.totalHours}h)
                   </span>
                   {#if spotifyId}
@@ -242,7 +257,7 @@
                       target="_blank"
                       rel="noreferrer"
                       onclick={(e) => e.stopPropagation()}
-                      class="inline-flex items-center gap-1 bg-primary text-primary-foreground font-bold border border-primary text-[9px] font-mono px-2.5 py-1 rounded-md hover:bg-primary/90 transition-colors"
+                      class="inline-flex items-center gap-1 bg-[#6de09f] text-[#00391f] font-bold text-[10px] px-3 py-1 rounded-full hover:bg-[#6de09f]/90 transition-colors"
                     >
                       <span>Rediscover</span>
                       <ExternalLink class="h-2.5 w-2.5" />

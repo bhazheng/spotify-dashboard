@@ -14,7 +14,7 @@ The application runs as a split edge architecture across two Cloudflare Workers 
 ┌───────────────────────────────────────────────────────────────────────────┐
 │              FRONTEND WORKER (`frontend-svelte/` -> `spotify-dashboard-svelte`)
 │  • SvelteKit 2 + Svelte 5 (Runes) + Tailwind CSS v4 + lucide-svelte       │
-│  • Gruvbox Flat Glass OS UI (`/` Live Telemetry, `/vault` Audio Vault)    │
+│  • Material Design 3 Expressive UI (`/` Live Telemetry, `/vault` Vault)    │
 │  • Client Cache: sessionStorage (`sv_chart_v1_`), localStorage, IndexedDB │
 │  • Server Hook Proxy (`src/hooks.server.ts`): `/api/*` -> `env.BACKEND`   │
 └─────────────────────┬─────────────────────────────────▲───────────────────┘
@@ -348,9 +348,10 @@ See [`docs/DEPLOY_CLOUDFLARE_GUIDE.md`](file:///docs/DEPLOY_CLOUDFLARE_GUIDE.md)
 
 ---
 
-## 10. Design System: Gruvbox Flat Glass OS
+## 10. Design System: Material Design 3 Expressive
 
 The UI adheres strictly to [`DESIGN.md`](file:///DESIGN.md):
-* **Flat Frosted Translucency:** `rgba(40, 40, 40, 0.65)` with `backdrop-filter: blur(16px) saturate(140%)` and `1px solid rgba(235, 219, 178, 0.08)` borders.
-* **Solid Filled Pills:** Active toggles and badges use solid `#fabd2f` with `#282828` text.
+* **Dark Tonal Surface Ladder:** Stepped dark-moss containers (`#111412` -> `#191d1a` -> `#1d211e` -> `#272c28` -> `#323733`) with `Outline Variant` (`#404942`) hairlines.
+* **Expressive Chromatics & Shape Morphing:** Primary Spring Mint (`#6de09f` / `#00522f`), Secondary Periwinkle (`#b7c4ff`), Tertiary Warm Coral (`#ffb599`), organic `28px`/`20px`/`full` radii, and spring-physics transitions (`cubic-bezier(0.34, 1.56, 0.64, 1)`).
+* **Typography & Telemetry:** `Plus Jakarta Sans` headings/prose paired with `JetBrains Mono` `tabular-nums` numeric readouts.
 * **No Emoticons:** All iconography uses `lucide-svelte` vector SVGs.

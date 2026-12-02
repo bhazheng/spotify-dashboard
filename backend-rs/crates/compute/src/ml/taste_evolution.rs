@@ -5,7 +5,7 @@ use crate::time::{format_year, round_1, utc_datetime};
 use crate::types::{DateRangeFilter, GalaxyNode, PlayRecord, TasteEvolutionResult};
 
 const ERA_COLORS: [&str; 7] = [
-    "#fabd2f", "#8ec07c", "#fe8019", "#d3869b", "#83a598", "#b8bb26", "#fb4934",
+    "#ffd97d", "#7ad4f0", "#ffb599", "#f2a2e8", "#b7c4ff", "#6de09f", "#ffb4ab",
 ];
 
 /// Server-Side Cosine Vector Mapping for 10-Year Taste Galaxy.

@@ -226,7 +226,7 @@ fn analytics_full_dataset_and_chart_extraction() {
     assert!(res.calendar.busiest_day.is_some());
 
     assert_eq!(res.duration_spectrum.chart_data.len(), 6);
-    assert_eq!(res.duration_spectrum.chart_data[0].color, "#8ec07c");
+    assert_eq!(res.duration_spectrum.chart_data[0].color, "#7ad4f0");
     assert!(res.duration_spectrum.avg_duration_sec > 0);
     assert!(res.duration_spectrum.shortest_track.is_some());
     assert!(res.duration_spectrum.longest_track.is_some());

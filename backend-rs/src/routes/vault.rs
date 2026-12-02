@@ -973,14 +973,14 @@ async fn compute_behavior_sql(
     .await;
 
     let reason_color = |name: &str| match name {
-        "Completed (trackdone)" => "#b8bb26",
-        "Skipped (fwdbtn)" => "#fb4934",
-        "Paused / Stopped (endplay)" => "#fabd2f",
-        "Back Button (backbtn)" => "#fe8019",
-        _ => "#928374",
+        "Completed (trackdone)" => "#6de09f",
+        "Skipped (fwdbtn)" => "#ffb4ab",
+        "Paused / Stopped (endplay)" => "#ffd97d",
+        "Back Button (backbtn)" => "#ffb599",
+        _ => "#8a938b",
     };
     let platform_colors = [
-        "#8ec07c", "#fabd2f", "#d3869b", "#fe8019", "#83a598", "#928374",
+        "#7ad4f0", "#ffd97d", "#f2a2e8", "#ffb599", "#b7c4ff", "#8a938b",
     ];
 
     let reason_data: Vec<Value> = r_res?
@@ -1102,12 +1102,12 @@ async fn compute_duration_sql(
 
     Ok(json!({
         "chartData": [
-            { "name": "< 2 min", "count": b1c, "hours": round_one_decimal(b1m as f64 / 3_600_000.0), "color": "#8ec07c" },
-            { "name": "2 - 3 min", "count": b2c, "hours": round_one_decimal(b2m as f64 / 3_600_000.0), "color": "#fabd2f" },
-            { "name": "3 - 4 min", "count": b3c, "hours": round_one_decimal(b3m as f64 / 3_600_000.0), "color": "#fe8019" },
-            { "name": "4 - 5 min", "count": b4c, "hours": round_one_decimal(b4m as f64 / 3_600_000.0), "color": "#b8bb26" },
-            { "name": "5 - 7 min", "count": b5c, "hours": round_one_decimal(b5m as f64 / 3_600_000.0), "color": "#d3869b" },
-            { "name": "> 7 min", "count": b6c, "hours": round_one_decimal(b6m as f64 / 3_600_000.0), "color": "#83a598" },
+            { "name": "< 2 min", "count": b1c, "hours": round_one_decimal(b1m as f64 / 3_600_000.0), "color": "#7ad4f0" },
+            { "name": "2 - 3 min", "count": b2c, "hours": round_one_decimal(b2m as f64 / 3_600_000.0), "color": "#ffd97d" },
+            { "name": "3 - 4 min", "count": b3c, "hours": round_one_decimal(b3m as f64 / 3_600_000.0), "color": "#ffb599" },
+            { "name": "4 - 5 min", "count": b4c, "hours": round_one_decimal(b4m as f64 / 3_600_000.0), "color": "#6de09f" },
+            { "name": "5 - 7 min", "count": b5c, "hours": round_one_decimal(b5m as f64 / 3_600_000.0), "color": "#f2a2e8" },
+            { "name": "> 7 min", "count": b6c, "hours": round_one_decimal(b6m as f64 / 3_600_000.0), "color": "#b7c4ff" },
         ],
         "avgDurationSec": avg_duration_sec,
         "shortestTrack": Value::Null,
@@ -1700,10 +1700,10 @@ async fn compute_sessions_sql(
 
     Ok(json!({
         "sessionCategories": [
-            { "name": "Micro Bursts (< 30m)", "count": micro_c, "hours": round_one_decimal(micro_h), "color": "#8ec07c" },
-            { "name": "Commute Flow (30 - 75m)", "count": commute_c, "hours": round_one_decimal(commute_h), "color": "#fabd2f" },
-            { "name": "Deep Work (75 - 180m)", "count": flow_c, "hours": round_one_decimal(flow_h), "color": "#fe8019" },
-            { "name": "Marathons (> 180m)", "count": marathon_c, "hours": round_one_decimal(marathon_h), "color": "#fb4934" },
+            { "name": "Micro Bursts (< 30m)", "count": micro_c, "hours": round_one_decimal(micro_h), "color": "#7ad4f0" },
+            { "name": "Commute Flow (30 - 75m)", "count": commute_c, "hours": round_one_decimal(commute_h), "color": "#ffd97d" },
+            { "name": "Deep Work (75 - 180m)", "count": flow_c, "hours": round_one_decimal(flow_h), "color": "#ffb599" },
+            { "name": "Marathons (> 180m)", "count": marathon_c, "hours": round_one_decimal(marathon_h), "color": "#ffb4ab" },
         ],
         "totalSessions": total_sessions,
         "avgSessionMins": avg_session_mins,

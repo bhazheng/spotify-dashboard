@@ -116,73 +116,87 @@
   }
 </script>
 
-<GlassCard padding="none" class="overflow-hidden border border-white/10">
-  <div class="p-4 sm:p-5 border-b border-white/5 bg-black/15 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+<GlassCard padding="none" class="overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40">
+  <div class="p-5 sm:p-6 border-b border-[#404942]/40 bg-[#1d211e] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <div>
-      <h3 class="text-base sm:text-lg font-mono font-bold text-accent flex items-center gap-2 flex-wrap">
-        <Radio class="h-5 w-5 text-accent shrink-0" />
+      <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2.5 flex-wrap">
+        <Radio class="h-5 w-5 text-[#ffb599] shrink-0" />
         <span>Time-Travel Sound Capsule Generator</span>
-        <Badge variant="primary" class="text-[8px]">Temporal AI Capsule</Badge>
+        <Badge
+          variant="accent"
+          class="rounded-full bg-[#72351c] text-[#ffdbce] border-[#ffb599]/35 text-[10px] px-2.5 py-0.5"
+        >
+          Temporal AI Capsule
+        </Badge>
         {#if loading}
-          <Loader2 class="h-3.5 w-3.5 animate-spin text-accent" />
+          <Loader2 class="h-4 w-4 animate-spin text-[#ffb599]" />
         {/if}
       </h3>
-      <p class="text-xs font-mono text-muted-foreground mt-1">
+      <p class="text-xs text-[#c0c9c0] mt-1">
         Isolates the definitive acoustic atmosphere of your life during specific years or months.
       </p>
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5">
       {#each PRESET_ERAS as era (era)}
-        <Pill active={selectedPeriod === era} onclick={() => selectEra(era)}>
+        <Pill
+          active={selectedPeriod === era}
+          class="rounded-full font-mono tabular-nums"
+          onclick={() => selectEra(era)}
+        >
           {era === 'ALL' ? 'Full Era' : era}
         </Pill>
       {/each}
 
-      <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[10px] font-mono text-muted-foreground">
-        <Calendar class="h-3 w-3 text-accent" />
+      <label class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#272c28] border border-[#404942]/50 text-[11px] font-mono tabular-nums text-[#c0c9c0]">
+        <Calendar class="h-3 w-3 text-[#ffb599]" />
         <input
           type="month"
           aria-label="Filter capsule by specific month"
           value={monthInput}
           onchange={handleMonthChange}
-          class="bg-transparent text-foreground outline-none text-[10px] font-mono w-[108px] cursor-pointer"
+          class="bg-transparent text-[#e2e3df] outline-none text-[11px] font-mono tabular-nums w-[108px] cursor-pointer"
         />
       </label>
     </div>
   </div>
 
-  <div class="p-4 sm:p-6 space-y-6">
+  <div class="p-5 sm:p-6 space-y-6">
     {#if !data || (data.totalStreams === 0 && data.capsuleTracks.length === 0)}
       <div class="h-52 flex flex-col items-center justify-center gap-2 text-center">
-        <Radio class="h-8 w-8 text-muted-foreground/30" />
-        <p class="text-xs font-mono font-bold text-muted-foreground">
+        <Radio class="h-8 w-8 text-[#8a938b]/50" />
+        <p class="text-sm font-bold tracking-tight text-[#c0c9c0]">
           {data?.eraDescription || 'No audio history recorded for this era.'}
         </p>
-        <p class="text-[10px] font-mono text-muted-foreground/70">
+        <p class="text-xs text-[#8a938b]">
           Select another year or month to reconstruct your sound capsule.
         </p>
       </div>
     {:else}
       <!-- Capsule Overview Hero -->
-      <div class="p-4 sm:p-5 rounded-xl bg-black/30 border border-accent/25 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="p-5 rounded-[24px] bg-[#1d211e] border border-[#ffb599]/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-2 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <Sparkles class="h-4 w-4 text-accent shrink-0" />
-            <h4 class="text-base font-mono font-bold text-foreground truncate">
+            <Sparkles class="h-4 w-4 text-[#ffb599] shrink-0" />
+            <h4 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] truncate">
               {data.periodLabel}
             </h4>
           </div>
-          <p class="text-xs font-mono text-muted-foreground">
+          <p class="text-xs text-[#c0c9c0]">
             {data.eraDescription}
           </p>
           <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <Badge variant="accent" class="text-[9px]">Vibe: {data.vibeTheme}</Badge>
+            <Badge
+              variant="accent"
+              class="rounded-full bg-[#72351c] text-[#ffdbce] border-[#ffb599]/35 text-[10px] px-2.5 py-0.5"
+            >
+              Vibe: {data.vibeTheme}
+            </Badge>
             {#each data.topArtists as artist (artist)}
               <button
                 type="button"
                 onclick={() => onSelectArtist?.(artist)}
-                class="px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-mono text-foreground transition-colors cursor-pointer"
+                class="px-2.5 py-0.5 rounded-full bg-[#272c28] hover:bg-[#323733] border border-[#404942]/45 text-xs text-[#e2e3df] transition-colors cursor-pointer"
               >
                 {artist}
               </button>
@@ -193,12 +207,12 @@
         <div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 shrink-0">
           <div class="flex items-center gap-4 text-right">
             <div>
-              <span class="block text-[10px] font-mono text-muted-foreground">Total Time</span>
-              <span class="text-base font-mono font-bold text-foreground">{data.totalHours}h</span>
+              <span class="block text-[10px] uppercase tracking-wider text-[#8a938b]">Total Time</span>
+              <span class="text-base font-mono tabular-nums font-bold text-[#e2e3df]">{data.totalHours}h</span>
             </div>
             <div>
-              <span class="block text-[10px] font-mono text-muted-foreground">Streams</span>
-              <span class="text-base font-mono font-bold text-foreground">
+              <span class="block text-[10px] uppercase tracking-wider text-[#8a938b]">Streams</span>
+              <span class="text-base font-mono tabular-nums font-bold text-[#e2e3df]">
                 {formatNumber(data.totalStreams)}
               </span>
             </div>
@@ -209,7 +223,7 @@
               href={exportedUrl}
               target="_blank"
               rel="noreferrer"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#b8bb26]/20 text-[#b8bb26] border border-[#b8bb26]/40 text-[11px] font-mono font-bold hover:bg-[#b8bb26]/30 transition-colors"
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#00522f] text-[#8afdb9] border border-[#6de09f]/40 text-xs font-bold hover:bg-[#00522f]/80 transition-colors"
             >
               <CheckCircle2 class="h-3.5 w-3.5" />
               <span>Saved! Open</span>
@@ -219,6 +233,7 @@
             <Button
               size="sm"
               variant="primary"
+              class="rounded-full bg-[#6de09f] text-[#00391f] hover:bg-[#6de09f]/90"
               disabled={isExporting}
               onclick={handleExportPlaylist}
             >
@@ -235,13 +250,13 @@
       </div>
 
       {#if exportError}
-        <p class="text-[11px] font-mono text-destructive">{exportError}</p>
+        <p class="text-xs text-[#ffb4ab]">{exportError}</p>
       {/if}
 
       <!-- Capsule Tracks Grid -->
       <div class="space-y-3">
-        <h5 class="text-xs font-mono text-muted-foreground uppercase tracking-wider">
-          Definitive Capsule Tracks ({data.capsuleTracks.length})
+        <h5 class="text-xs font-bold text-[#8a938b] uppercase tracking-wider">
+          Definitive Capsule Tracks (<span class="font-mono tabular-nums">{data.capsuleTracks.length}</span>)
         </h5>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[400px] overflow-y-auto custom-scrollbar pr-1">
@@ -261,10 +276,10 @@
                   onSelectTrack?.({ name: track.name, artist: track.artist, uri: track.uri });
                 }
               }}
-              class="p-3 rounded-xl bg-black/25 border border-white/5 hover:border-accent/40 hover:bg-white/5 transition-all flex items-center justify-between gap-3 group cursor-pointer"
+              class="p-3.5 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 hover:border-[#ffb599]/50 hover:bg-[#272c28] transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] flex items-center justify-between gap-3 group cursor-pointer"
             >
               <div class="flex items-center gap-3 min-w-0">
-                <div class="h-10 w-10 rounded-lg bg-black/50 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center relative">
+                <div class="h-10 w-10 rounded-[12px] bg-[#111412] border border-[#404942]/40 shrink-0 overflow-hidden flex items-center justify-center relative">
                   {#if track.imageUrl}
                     <img
                       src={track.imageUrl}
@@ -272,25 +287,25 @@
                       class="h-full w-full object-cover group-hover:scale-105 transition-transform"
                     />
                   {:else}
-                    <Disc3 class="h-5 w-5 text-accent/60" />
+                    <Disc3 class="h-5 w-5 text-[#ffb599]/70" />
                   {/if}
-                  <span class="absolute top-0.5 left-0.5 bg-black/80 px-1 rounded text-[8px] font-mono font-bold text-accent">
+                  <span class="absolute top-0.5 left-0.5 bg-[#0c0f0d]/90 px-1 rounded text-[9px] font-mono tabular-nums font-bold text-[#ffb599]">
                     #{idx + 1}
                   </span>
                 </div>
 
                 <div class="min-w-0">
-                  <h6 class="font-mono text-xs font-bold text-foreground truncate group-hover:text-accent transition-colors">
+                  <h6 class="text-xs font-bold tracking-tight text-[#e2e3df] truncate group-hover:text-[#ffb599] transition-colors">
                     {track.name}
                   </h6>
-                  <p class="font-mono text-[10px] text-muted-foreground truncate">
+                  <p class="text-[11px] text-[#c0c9c0] truncate">
                     {track.artist}
                   </p>
                 </div>
               </div>
 
               <div class="flex items-center gap-1.5 shrink-0">
-                <span class="text-[10px] font-mono text-muted-foreground mr-0.5">
+                <span class="text-[11px] font-mono tabular-nums text-[#8a938b] mr-0.5">
                   {track.plays}x
                 </span>
                 <button
@@ -300,7 +315,7 @@
                     e.stopPropagation();
                     togglePreview(track);
                   }}
-                  class="h-7 w-7 rounded-lg bg-white/5 hover:bg-accent hover:text-accent-foreground text-muted-foreground flex items-center justify-center transition-colors cursor-pointer"
+                  class="h-7 w-7 rounded-full bg-[#272c28] hover:bg-[#ffb599] hover:text-[#561f08] text-[#c0c9c0] flex items-center justify-center transition-colors cursor-pointer"
                 >
                   {#if loadingPreviewKey === trackKey}
                     <Loader2 class="h-3 w-3 animate-spin" />
@@ -317,7 +332,7 @@
                     rel="noreferrer"
                     aria-label={`Open ${track.name} in Spotify`}
                     onclick={(e) => e.stopPropagation()}
-                    class="h-7 w-7 rounded-lg bg-white/5 hover:bg-primary hover:text-primary-foreground text-muted-foreground flex items-center justify-center transition-colors"
+                    class="h-7 w-7 rounded-full bg-[#272c28] hover:bg-[#6de09f] hover:text-[#00391f] text-[#c0c9c0] flex items-center justify-center transition-colors"
                   >
                     <ExternalLink class="h-3 w-3" />
                   </a>

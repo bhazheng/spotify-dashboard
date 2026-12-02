@@ -82,100 +82,105 @@
   function statusColor(status: LifecycleStatus): string {
     switch (status) {
       case 'SURGING':
-        return '#b8bb26';
+        return '#6de09f';
       case 'PEAK':
-        return '#fabd2f';
+        return '#ffd97d';
       case 'DECAYING':
-        return '#fb4934';
+        return '#ffb4ab';
       case 'DORMANT_LEGEND':
-        return '#d3869b';
+        return '#f2a2e8';
       default:
-        return '#83a598';
+        return '#b7c4ff';
     }
   }
 
-  function statusBadgeVariant(
-    status: LifecycleStatus
-  ): 'primary' | 'secondary' | 'accent' | 'destructive' | 'outline' {
+  function statusBadgeClasses(status: LifecycleStatus): string {
     switch (status) {
       case 'SURGING':
-        return 'secondary';
+        return 'bg-[#00522f] text-[#8afdb9] border-[#6de09f]/40';
       case 'PEAK':
-        return 'primary';
+        return 'bg-[#ffd97d]/20 text-[#ffd97d] border-[#ffd97d]/45';
       case 'DECAYING':
-        return 'destructive';
+        return 'bg-[#93000a] text-[#ffdad6] border-[#ffb4ab]/40';
       case 'DORMANT_LEGEND':
-        return 'accent';
+        return 'bg-[#f2a2e8]/15 text-[#f2a2e8] border-[#f2a2e8]/40';
       default:
-        return 'outline';
+        return 'bg-[#354479] text-[#dce1ff] border-[#b7c4ff]/40';
     }
   }
 </script>
 
-<GlassCard padding="none" class="overflow-hidden border border-white/10">
-  <div class="p-4 sm:p-5 border-b border-white/5 bg-black/15 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+<GlassCard padding="none" class="overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40">
+  <div class="p-5 sm:p-6 border-b border-[#404942]/40 bg-[#1d211e] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <div>
-      <h3 class="text-base sm:text-lg font-mono font-bold text-primary flex items-center gap-2 flex-wrap">
-        <Flame class="h-5 w-5 text-primary shrink-0" />
+      <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2.5 flex-wrap">
+        <Flame class="h-5 w-5 text-[#ffd97d] shrink-0" />
         <span>Obsession Lifecycle &amp; Burnout Predictor</span>
-        <Badge variant="primary" class="text-[8px]">Exponential Half-Life Decay</Badge>
+        <Badge
+          variant="outline"
+          class="rounded-full bg-[#272c28] text-[#ffd97d] border-[#ffd97d]/35 text-[10px] px-2.5 py-0.5"
+        >
+          Exponential Half-Life Decay
+        </Badge>
       </h3>
-      <p class="text-xs font-mono text-muted-foreground mt-1">
+      <p class="text-xs text-[#c0c9c0] mt-1">
         Half-life decay analysis modeling track hyper-fixation, peak velocity, and burnout curves.
       </p>
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5">
       {#each STAGE_FILTERS as stage (stage.id)}
-        <Pill active={filterStage === stage.id} onclick={() => (filterStage = stage.id)}>
+        <Pill active={filterStage === stage.id} class="rounded-full" onclick={() => (filterStage = stage.id)}>
           {stage.label}
         </Pill>
       {/each}
     </div>
   </div>
 
-  <div class="p-4 sm:p-6 space-y-6">
+  <div class="p-5 sm:p-6 space-y-6">
     {#if lifecycles.length === 0}
       <div class="h-52 flex flex-col items-center justify-center gap-2 text-center">
-        <Flame class="h-8 w-8 text-muted-foreground/30" />
-        <p class="text-xs font-mono font-bold text-muted-foreground">
+        <Flame class="h-8 w-8 text-[#8a938b]/50" />
+        <p class="text-sm font-bold tracking-tight text-[#c0c9c0]">
           No obsession lifecycles modeled yet.
         </p>
-        <p class="text-[10px] font-mono text-muted-foreground/70">
+        <p class="text-xs text-[#8a938b]">
           Requires tracks with at least 10 logged plays to compute decay momentum.
         </p>
       </div>
     {:else if filtered.length === 0}
-      <div class="py-10 text-center text-xs font-mono text-muted-foreground">
+      <div class="py-10 text-center text-xs text-[#8a938b]">
         No tracks currently in the {filterStage.replace(/_/g, ' ')} phase.
       </div>
     {:else}
       <!-- Interactive SVG Lifecycle Curve for Active Track -->
       {#if activeTrack}
         {@const activeColor = statusColor(activeTrack.status)}
-        <div class="p-4 sm:p-5 rounded-xl bg-black/30 border border-white/8 space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/5 pb-3">
+        <div class="p-4 sm:p-5 rounded-[24px] bg-[#1d211e] border border-[#404942]/40 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#404942]/40 pb-3">
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <TrendingUp class="h-4 w-4 text-primary shrink-0" />
-                <span class="font-mono text-sm font-bold text-foreground truncate">
+                <TrendingUp class="h-4 w-4 text-[#6de09f] shrink-0" />
+                <span class="text-sm sm:text-base font-bold tracking-tight text-[#e2e3df] truncate">
                   {activeTrack.trackName}
                 </span>
-                <Badge variant={statusBadgeVariant(activeTrack.status)}>
+                <span
+                  class={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase shrink-0 ${statusBadgeClasses(activeTrack.status)}`}
+                >
                   {activeTrack.status.replace(/_/g, ' ')}
-                </Badge>
+                </span>
               </div>
-              <p class="text-[11px] font-mono text-muted-foreground mt-0.5 truncate">
-                {activeTrack.artistName} • First: {activeTrack.firstPlayed} • Last: {activeTrack.lastPlayed}
+              <p class="text-xs text-[#c0c9c0] mt-0.5 truncate">
+                {activeTrack.artistName} • First: <span class="font-mono tabular-nums">{activeTrack.firstPlayed}</span> • Last: <span class="font-mono tabular-nums">{activeTrack.lastPlayed}</span>
               </p>
             </div>
 
-            <div class="flex items-center gap-3 text-[10px] font-mono text-muted-foreground shrink-0">
-              <span class="px-2.5 py-1 rounded-md bg-white/5 border border-white/10">
-                Half-Life: <strong class="text-foreground">{activeTrack.halfLifeDays}d</strong>
+            <div class="flex items-center gap-2 text-[11px] font-mono tabular-nums text-[#c0c9c0] shrink-0">
+              <span class="px-3 py-1 rounded-full bg-[#272c28] border border-[#404942]/40">
+                Half-Life: <strong class="text-[#e2e3df]">{activeTrack.halfLifeDays}d</strong>
               </span>
-              <span class="px-2.5 py-1 rounded-md bg-white/5 border border-white/10">
-                Decay: <strong class="text-primary">{activeTrack.decayRate}%</strong>
+              <span class="px-3 py-1 rounded-full bg-[#272c28] border border-[#404942]/40">
+                Decay: <strong class="text-[#6de09f]">{activeTrack.decayRate}%</strong>
               </span>
             </div>
           </div>
@@ -202,14 +207,14 @@
                   y1={gy}
                   x2={SVG_W - PAD_R}
                   y2={gy}
-                  stroke="rgba(235, 219, 178, 0.08)"
+                  stroke="rgba(192, 201, 192, 0.14)"
                   stroke-dasharray="3 3"
                 />
                 <text
                   x={PAD_L - 6}
                   y={gy + 3}
                   text-anchor="end"
-                  fill="rgba(235, 219, 178, 0.45)"
+                  fill="#8a938b"
                   font-size="9"
                   font-family="ui-monospace, monospace"
                 >
@@ -240,8 +245,8 @@
                   cx={pt.x}
                   cy={pt.y}
                   r={isHovered ? 6 : isPeak ? 4.5 : 3.2}
-                  fill={isPeak ? '#fabd2f' : activeColor}
-                  stroke="#282828"
+                  fill={isPeak ? '#ffd97d' : activeColor}
+                  stroke="#111412"
                   stroke-width="1.5"
                   class="cursor-pointer transition-all"
                   role="button"
@@ -258,7 +263,7 @@
                     x={pt.x}
                     y={SVG_H - 10}
                     text-anchor="middle"
-                    fill={isPeak ? '#fabd2f' : 'rgba(235, 219, 178, 0.5)'}
+                    fill={isPeak ? '#ffd97d' : '#c0c9c0'}
                     font-size="8.5"
                     font-family="ui-monospace, monospace"
                     font-weight={isPeak ? 'bold' : 'normal'}
@@ -271,14 +276,14 @@
 
             {#if hoveredPointIdx !== null && chartPoints[hoveredPointIdx]}
               {@const hovered = chartPoints[hoveredPointIdx]}
-              <div class="mt-1 px-3 py-1.5 rounded-lg bg-black/85 border border-white/10 text-[10px] font-mono flex items-center justify-between">
-                <span class="text-primary font-bold flex items-center gap-1.5">
-                  <Calendar class="h-3 w-3" /> {hovered.month}
+              <div class="mt-1.5 px-3.5 py-2 rounded-[14px] bg-[#272c28] border border-[#404942]/50 text-xs font-mono tabular-nums flex items-center justify-between">
+                <span class="text-[#6de09f] font-bold flex items-center gap-1.5">
+                  <Calendar class="h-3.5 w-3.5" /> {hovered.month}
                 </span>
-                <span class="text-foreground">
+                <span class="text-[#e2e3df]">
                   <strong>{hovered.plays}</strong> streams
                   {#if hovered.month === activeTrack.peakMonth}
-                    <span class="text-[#fabd2f] ml-1">(Peak Obsession)</span>
+                    <span class="text-[#ffd97d] ml-1">(Peak Obsession)</span>
                   {/if}
                 </span>
               </div>
@@ -305,50 +310,58 @@
                 selectedTrackKey = key;
               }
             }}
-            class={`p-3.5 rounded-xl border space-y-3 transition-all cursor-pointer ${
+            class={`p-4 border space-y-3 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] cursor-pointer ${
               isSelected
-                ? 'bg-primary/10 border-primary/50'
-                : 'bg-black/25 border-white/5 hover:border-primary/30 hover:bg-white/5'
+                ? 'rounded-[24px] bg-[#00522f]/40 border-[#6de09f]/60'
+                : 'rounded-[20px] bg-[#1d211e] border-[#404942]/40 hover:border-[#6de09f]/35 hover:bg-[#272c28]'
             }`}
           >
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0 flex-1">
-                <h4 class="font-mono text-xs sm:text-sm font-bold text-foreground truncate">
+                <h4 class="text-xs sm:text-sm font-bold tracking-tight text-[#e2e3df] truncate">
                   {item.trackName}
                 </h4>
-                <p class="font-mono text-[10px] text-muted-foreground truncate">
+                <p class="text-[11px] text-[#c0c9c0] truncate">
                   {item.artistName}
                 </p>
               </div>
-              <Badge variant={statusBadgeVariant(item.status)}>
+              <span
+                class={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-mono font-bold uppercase shrink-0 ${statusBadgeClasses(item.status)}`}
+              >
                 {item.status.replace(/_/g, ' ')}
-              </Badge>
+              </span>
             </div>
 
-            <div class="grid grid-cols-3 gap-2 text-center text-[9px] font-mono py-1.5 rounded-lg bg-black/30 border border-white/5">
+            <div class="grid grid-cols-3 gap-2 text-center text-[10px] font-mono tabular-nums py-2 rounded-[14px] bg-[#272c28] border border-[#404942]/35">
               <div>
-                <span class="text-muted-foreground block text-[8px]">TOTAL</span>
-                <strong class="text-foreground">{item.totalPlays} plays</strong>
+                <span class="text-[#8a938b] block text-[9px]">TOTAL</span>
+                <strong class="text-[#e2e3df]">{item.totalPlays} plays</strong>
               </div>
               <div>
-                <span class="text-muted-foreground block text-[8px]">PEAK MO</span>
-                <strong class="text-foreground">{item.peakMonth}</strong>
+                <span class="text-[#8a938b] block text-[9px]">PEAK MO</span>
+                <strong class="text-[#e2e3df]">{item.peakMonth}</strong>
               </div>
               <div>
-                <span class="text-muted-foreground block text-[8px]">HALF-LIFE</span>
-                <strong class="text-foreground inline-flex items-center gap-0.5">
-                  <Clock class="h-2.5 w-2.5 text-primary" />
+                <span class="text-[#8a938b] block text-[9px]">HALF-LIFE</span>
+                <strong class="text-[#e2e3df] inline-flex items-center gap-0.5">
+                  <Clock class="h-2.5 w-2.5 text-[#ffd97d]" />
                   {item.halfLifeDays}d
                 </strong>
               </div>
             </div>
 
             <div class="space-y-1.5">
-              <div class="flex justify-between text-[9px] font-mono">
-                <span class="text-muted-foreground">Decay Momentum</span>
-                <span class="text-primary font-bold">{item.decayRate}%</span>
+              <div class="flex justify-between text-[10px] font-mono tabular-nums">
+                <span class="text-[#8a938b]">Decay Momentum</span>
+                <span class="text-[#6de09f] font-bold">{item.decayRate}%</span>
               </div>
-              <ProgressBar value={item.decayRate} max={100} heightClass="h-1.5" colorClass="bg-primary" />
+              <ProgressBar
+                value={item.decayRate}
+                max={100}
+                heightClass="h-1.5"
+                class="bg-[#323733]"
+                colorClass="bg-[#6de09f]"
+              />
             </div>
 
             {#if onSelectTrack}
@@ -359,7 +372,7 @@
                     e.stopPropagation();
                     onSelectTrack?.({ name: item.trackName, artist: item.artistName, uri: item.uri });
                   }}
-                  class="text-[9px] font-mono text-primary hover:underline cursor-pointer"
+                  class="text-[11px] font-semibold text-[#6de09f] hover:underline cursor-pointer"
                 >
                   Inspect Track Dive
                 </button>
