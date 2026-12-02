@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { BrainCircuit, Sparkles } from 'lucide-svelte';
   import { ApiError, vaultApi } from '$lib/api/client';
-  import { ApiErrorCard, Badge, GlassCard, Skeleton } from '$lib/components/ui';
+  import { ApiErrorCard, M3Card, M3Chip, M3LoadingIndicator, M3Shape } from '$lib/components/ui';
   import type {
     Artifact,
     ClusteringResult,
@@ -204,39 +204,37 @@
   }
 </script>
 
-<section class="space-y-5" aria-label="Behavioral AI Hub">
-  <!-- Section Header -->
-  <GlassCard
-    padding="md"
-    class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-  >
-    <div class="space-y-1.5">
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <div class="p-2 rounded-[14px] bg-[#00522f] text-[#8afdb9] shrink-0">
-          <BrainCircuit class="h-4 w-4" />
+<section class="space-y-6" aria-label="Behavioral Intelligence">
+  <!-- Editorial M3 Expressive Section Header -->
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 px-1">
+    <div class="flex items-start gap-3.5">
+      <M3Shape shape="softBurst" size={48} tone="primary" class="mt-0.5">
+        <BrainCircuit class="h-5 w-5" />
+      </M3Shape>
+      <div class="space-y-1">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h2 class="type-headline-medium text-on-surface">
+            Behavioral Intelligence
+          </h2>
+          <M3Chip selected variant="filter" size="sm">
+            <Sparkles class="h-3.5 w-3.5 shrink-0" />
+            <span class="tabular-nums">9 Models</span>
+          </M3Chip>
         </div>
-        <h2 class="text-sm sm:text-base font-bold tracking-tight text-[#e2e3df]">
-          Behavioral AI Hub
-        </h2>
-        <Badge
-          variant="primary"
-          class="rounded-full bg-[#6de09f] text-[#00391f] border-[#6de09f] px-2.5 py-0.5 text-[10px] font-mono tabular-nums"
-        >
-          <Sparkles class="h-2.5 w-2.5" />
-          <span>9 Server ML Models</span>
-        </Badge>
+        <p class="type-body-medium text-on-surface-variant">
+          On-demand listening models exploring personality, nostalgia capsules, habit clusters, and taste evolution.
+        </p>
       </div>
-      <p class="text-xs text-[#c0c9c0]">
-        Lazy on-demand edge inference with client-side result caching across listening eras.
-      </p>
     </div>
 
-    <div class="flex items-center gap-2 text-xs font-mono tabular-nums text-[#c0c9c0] shrink-0">
-      <span class="px-3 py-1.5 rounded-full bg-[#272c28] border border-[#404942]/40">
-        Cached: <strong class="text-[#6de09f]">{loadedModels.length}/9</strong>
-      </span>
+    <div class="flex items-center gap-2 shrink-0">
+      <M3Chip variant="suggestion" size="sm" class="pointer-events-none">
+        <span class="tabular-nums">
+          <strong class="text-primary">{loadedModels.length}/9</strong> explored
+        </span>
+      </M3Chip>
     </div>
-  </GlassCard>
+  </div>
 
   <!-- 9-Model Selector Grid -->
   <MLSelector
@@ -255,23 +253,21 @@
       onRetry={handleRetry}
     />
   {:else if loading && activeData === null}
-    <GlassCard padding="lg" class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 space-y-5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#404942]/40 pb-4">
-        <div class="space-y-2">
-          <Skeleton class="h-5 w-64 rounded-full bg-[#272c28]" />
-          <Skeleton class="h-3.5 w-80 max-w-full rounded-full bg-[#272c28]" />
-        </div>
-        <Skeleton class="h-7 w-28 rounded-full bg-[#272c28]" />
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Skeleton class="h-28 w-full rounded-[20px] bg-[#272c28]" />
-        <Skeleton class="h-28 w-full rounded-[20px] bg-[#272c28]" />
-        <Skeleton class="h-28 w-full rounded-[20px] bg-[#272c28]" />
-      </div>
-
-      <Skeleton class="h-44 w-full rounded-[20px] bg-[#272c28]" />
-    </GlassCard>
+    <M3Card
+      variant="filled"
+      radius="2xl"
+      padding="lg"
+      class="min-h-[320px] flex flex-col items-center justify-center gap-4 text-center"
+    >
+      <M3LoadingIndicator
+        size="lg"
+        contained
+        label="Synthesizing behavioral intelligence..."
+      />
+      <p class="type-body-medium text-on-surface-variant max-w-sm">
+        Computing patterns across your listening history for the selected model.
+      </p>
+    </M3Card>
   {:else if selectedModel === 'personality'}
     <MusicalArchetypeProfiler data={activeData as PersonalityProfile | null} />
   {:else if selectedModel === 'capsule'}

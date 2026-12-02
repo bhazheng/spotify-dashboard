@@ -1,7 +1,16 @@
 <script lang="ts">
   import { Activity, AlertTriangle, FastForward, ShieldCheck } from 'lucide-svelte';
   import { formatNumber } from '$lib/utils/format';
-  import { Badge, GlassCard, Pill, ProgressBar } from '$lib/components/ui';
+  import {
+    Badge,
+    M3ButtonGroup,
+    M3Card,
+    M3ListGroup,
+    M3ListItem,
+    M3Shape,
+    ProgressBar,
+    type M3ButtonGroupOption
+  } from '$lib/components/ui';
   import type { SkipInsights } from '$lib/types';
 
   interface Props {
@@ -11,14 +20,25 @@
 
   let { data, onSelectArtist }: Props = $props();
 
-  let activeTab = $state<'skipped' | 'completed'>('skipped');
+  let activeTab = $state<string>('skipped');
   let hoveredSlotIdx = $state<number | null>(null);
+
+  let tabOptions = $derived<M3ButtonGroupOption[]>([
+    {
+      value: 'skipped',
+      label: `Rapid-Skip (${data?.topSkippedArtists.length ?? 0})`
+    },
+    {
+      value: 'completed',
+      label: `High-Retention (${data?.topCompletedArtists.length ?? 0})`
+    }
+  ]);
 
   const SVG_W = 540;
   const SVG_H = 195;
   const PAD_L = 38;
   const PAD_R = 20;
-  const PAD_T = 20;
+  const PAD_T = 22;
   const PAD_B = 34;
 
   const SLOT_ORDER = [
@@ -54,7 +74,11 @@
       const barH = (slot.skipRate / maxRisk) * innerH;
       const y = PAD_T + innerH - barH;
       const color =
-        slot.skipRate > 40 ? '#ffb4ab' : slot.skipRate > 20 ? '#ffd97d' : '#6de09f';
+        slot.skipRate > 40
+          ? 'var(--md-sys-color-error)'
+          : slot.skipRate > 20
+            ? 'var(--chart-4)'
+            : 'var(--chart-1)';
       const shortLabel = slot.timeSlot.split(' (')[0];
       return { ...slot, cx, x: cx - barW / 2, y, barW, barH, color, shortLabel };
     })
@@ -74,126 +98,146 @@
         (1 - Math.min(1, (data?.personalizedThreshold ?? 30) / maxRisk))
   );
 
-  function riskBadgeClasses(level: string): string {
-    if (level === 'HIGH') return 'bg-[#93000a] text-[#ffdad6] border-[#ffb4ab]/40';
-    if (level === 'MODERATE') return 'bg-[#ffd97d]/20 text-[#ffd97d] border-[#ffd97d]/45';
-    return 'bg-[#00522f] text-[#8afdb9] border-[#6de09f]/40';
+  function riskBadgeVariant(level: string): 'destructive' | 'tertiary' | 'primary' {
+    if (level === 'HIGH') return 'destructive';
+    if (level === 'MODERATE') return 'tertiary';
+    return 'primary';
   }
 </script>
 
-<GlassCard padding="none" class="overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40">
-  <div class="p-5 sm:p-6 border-b border-[#404942]/40 bg-[#1d211e] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-    <div>
-      <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2.5 flex-wrap">
-        <FastForward class="h-5 w-5 text-[#ffb599] shrink-0" />
-        <span>Deep Skip &amp; Fatigue Classifier</span>
-        <Badge
-          variant="outline"
-          class="rounded-full bg-[#72351c] text-[#ffdbce] border-[#ffb599]/35 text-[10px] px-2.5 py-0.5"
-        >
-          Supervised Multi-Class
-        </Badge>
-      </h3>
-      <p class="text-xs text-[#c0c9c0] mt-1">
-        Classifies listen-through loyalty, skip probability drivers, and time-of-day fatigue curves.
+<M3Card variant="filled" radius="2xl" padding="lg" class="space-y-6">
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="space-y-1">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <h3 class="type-headline-small text-on-surface">
+          Skip &amp; Fatigue Insights
+        </h3>
+        <Badge variant="tertiary">Completion Loyalty</Badge>
+      </div>
+      <p class="type-body-medium text-on-surface-variant">
+        Profiles listen-through loyalty, skip probability drivers, and time-of-day fatigue patterns.
       </p>
     </div>
 
     {#if data}
-      <div class="flex items-center gap-2 font-mono tabular-nums text-[11px] text-[#c0c9c0] flex-wrap">
-        <span class="bg-[#272c28] px-3 py-1 rounded-full border border-[#404942]/40">
-          Evaluated: <strong class="text-[#e2e3df]">{formatNumber(data.totalAnalyzed)} plays</strong>
+      <div class="flex items-center gap-2 tabular-nums text-xs text-on-surface-variant flex-wrap shrink-0">
+        <span class="bg-surface-container-high px-3 py-1.5 rounded-full">
+          Evaluated: <strong class="text-on-surface">{formatNumber(data.totalAnalyzed)} plays</strong>
         </span>
-        <span class="bg-[#272c28] px-3 py-1 rounded-full border border-[#404942]/40">
-          Threshold: <strong class="text-[#ffd97d]">{data.personalizedThreshold}%</strong>
+        <span class="bg-surface-container-high px-3 py-1.5 rounded-full">
+          Threshold: <strong class="text-chart-4">{data.personalizedThreshold}%</strong>
         </span>
-        <Badge
-          variant="secondary"
-          class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/35 text-[10px] px-2.5 py-0.5"
-        >
+        <Badge variant="primary">
           {Math.max(0, 100 - data.overallSkipRate)}% Loyal Completion
         </Badge>
       </div>
     {/if}
   </div>
 
-  <div class="p-5 sm:p-6 space-y-6">
-    {#if !data}
-      <div class="h-52 flex flex-col items-center justify-center gap-2 text-center">
-        <FastForward class="h-8 w-8 text-[#8a938b]/50" />
-        <p class="text-sm font-bold tracking-tight text-[#c0c9c0]">
-          No skip classification telemetry available yet.
-        </p>
-        <p class="text-xs text-[#8a938b]">
-          Ingest streaming logs to profile skip fatigue and artist completion loyalty.
-        </p>
-      </div>
-    {:else}
-      <!-- Fatigue Probability Drivers -->
-      <div class="space-y-3">
-        <h4 class="text-xs font-bold text-[#8a938b] uppercase tracking-wider flex items-center gap-1.5">
-          <AlertTriangle class="h-3.5 w-3.5 text-[#ffb599]" />
-          <span>Skip Probability Drivers &amp; Fatigue Warnings</span>
-        </h4>
+  {#if !data}
+    <M3Card
+      variant="elevated"
+      radius="xl"
+      padding="lg"
+      class="bg-surface-container-low min-h-[220px] flex flex-col items-center justify-center gap-3 text-center"
+    >
+      <M3Shape shape="cookie9" size={56} tone="surface">
+        <FastForward class="h-6 w-6 text-on-surface-variant" />
+      </M3Shape>
+      <p class="type-title-medium text-on-surface">
+        No skip classification telemetry available yet.
+      </p>
+      <p class="type-body-medium text-on-surface-variant">
+        Ingest streaming history to profile skip fatigue and artist completion loyalty.
+      </p>
+    </M3Card>
+  {:else}
+    <!-- Fatigue Probability Drivers -->
+    <div class="space-y-3">
+      <h4 class="type-label-large text-on-surface-variant uppercase tracking-wider flex items-center gap-2">
+        <AlertTriangle class="h-4 w-4 text-tertiary" />
+        <span>Skip Probability Drivers</span>
+      </h4>
 
-        {#if data.fatigueRecommendations.length === 0}
-          <div class="p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 text-xs text-[#c0c9c0] flex items-center gap-2.5">
-            <ShieldCheck class="h-4 w-4 text-[#6de09f] shrink-0" />
-            <span>No artists exceed your <span class="font-mono tabular-nums text-[#e2e3df]">{data.personalizedThreshold}%</span> personalized fatigue threshold.</span>
-          </div>
-        {:else}
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {#each data.fatigueRecommendations.slice(0, 3) as rec (rec.artist)}
+      {#if data.fatigueRecommendations.length === 0}
+        <M3Card
+          variant="tonal-primary"
+          radius="xl"
+          padding="sm"
+          class="flex items-center gap-3"
+        >
+          <ShieldCheck class="h-5 w-5 shrink-0" />
+          <p class="type-body-medium">
+            No artists exceed your <strong class="tabular-nums">{data.personalizedThreshold}%</strong> personalized fatigue threshold.
+          </p>
+        </M3Card>
+      {:else}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {#each data.fatigueRecommendations.slice(0, 3) as rec (rec.artist)}
+            <M3Card
+              variant="filled"
+              radius="xl"
+              padding="md"
+              interactive
+              class="bg-surface-container-high hover:bg-surface-container-highest"
+            >
               <button
                 type="button"
                 onclick={() => onSelectArtist?.(rec.artist)}
-                class="p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 hover:border-[#6de09f]/45 hover:bg-[#272c28] transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] space-y-2.5 text-left cursor-pointer"
+                class="w-full text-left space-y-3 cursor-pointer"
               >
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs sm:text-sm font-bold tracking-tight text-[#e2e3df] truncate">
+                  <span class="type-title-medium text-on-surface truncate">
                     {rec.artist}
                   </span>
-                  <span
-                    class={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-mono font-bold uppercase shrink-0 ${riskBadgeClasses(rec.riskLevel)}`}
-                  >
-                    {rec.riskLevel} FATIGUE
-                  </span>
+                  <Badge variant={riskBadgeVariant(rec.riskLevel)}>
+                    {rec.riskLevel}
+                  </Badge>
                 </div>
-                <p class="text-xs text-[#c0c9c0] leading-relaxed">
+
+                <p class="type-body-medium text-on-surface-variant text-xs leading-relaxed">
                   {rec.advice}
                 </p>
+
                 <div class="space-y-1.5 pt-1">
-                  <div class="flex justify-between text-[10px] font-mono tabular-nums">
-                    <span class="text-[#8a938b]">Skip Risk</span>
-                    <span class="text-[#ffb4ab] font-bold">{rec.skipRate}%</span>
+                  <div class="flex justify-between type-label-medium tabular-nums">
+                    <span class="text-on-surface-variant">Skip Risk</span>
+                    <span class="text-error font-bold">{rec.skipRate}%</span>
                   </div>
                   <ProgressBar
                     value={rec.skipRate}
                     max={100}
-                    heightClass="h-1.5"
-                    class="bg-[#323733]"
-                    colorClass={rec.riskLevel === 'HIGH' ? 'bg-[#ffb4ab]' : 'bg-[#ffd97d]'}
+                    heightClass="h-2"
+                    class="bg-surface-container-lowest"
+                    colorClass={rec.riskLevel === 'HIGH' ? 'bg-error' : 'bg-tertiary'}
                   />
                 </div>
               </button>
-            {/each}
-          </div>
-        {/if}
+            </M3Card>
+          {/each}
+        </div>
+      {/if}
+    </div>
+
+    <!-- Circadian Fatigue Curve SVG -->
+    <M3Card
+      variant="filled"
+      radius="xl"
+      padding="md"
+      class="bg-surface-container-high space-y-3"
+    >
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <span class="type-label-large text-on-surface-variant uppercase tracking-wider flex items-center gap-2">
+          <Activity class="h-4 w-4 text-primary" />
+          <span>Circadian Skip Fatigue Curve</span>
+        </span>
+        <span class="type-label-medium tabular-nums text-on-surface-variant">
+          Dashed threshold: <strong class="text-chart-4">{data.personalizedThreshold}%</strong>
+        </span>
       </div>
 
-      <!-- Circadian Fatigue Curve SVG -->
-      <div class="p-4 sm:p-5 rounded-[24px] bg-[#1d211e] border border-[#404942]/40 space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span class="text-xs font-bold text-[#8a938b] uppercase tracking-wider flex items-center gap-1.5">
-            <Activity class="h-3.5 w-3.5 text-[#6de09f]" />
-            <span>Circadian Skip Fatigue Curve</span>
-          </span>
-          <span class="text-[11px] font-mono tabular-nums text-[#c0c9c0]">
-            Dashed threshold: <strong class="text-[#ffd97d]">{data.personalizedThreshold}%</strong>
-          </span>
-        </div>
-
-        {#if slotGeometry.length > 0}
+      {#if slotGeometry.length > 0}
+        <div class="rounded-[20px] bg-surface-container-lowest p-3 sm:p-4 space-y-2">
           <svg
             viewBox={`0 0 ${SVG_W} ${SVG_H}`}
             class="w-full h-44 select-none"
@@ -209,15 +253,16 @@
                   y1={gy}
                   x2={SVG_W - PAD_R}
                   y2={gy}
-                  stroke="rgba(192, 201, 192, 0.12)"
+                  stroke="var(--md-sys-color-outline-variant)"
+                  stroke-opacity="0.4"
                 />
                 <text
-                  x={PAD_L - 6}
+                  x={PAD_L - 8}
                   y={gy + 3}
                   text-anchor="end"
-                  fill="#8a938b"
-                  font-size="8.5"
-                  font-family="ui-monospace, monospace"
+                  fill="var(--md-sys-color-on-surface-variant)"
+                  font-size="9"
+                  font-family="var(--font-sans)"
                 >
                   {tick}%
                 </text>
@@ -230,10 +275,10 @@
               y1={thresholdY}
               x2={SVG_W - PAD_R}
               y2={thresholdY}
-              stroke="#ffd97d"
+              stroke="var(--chart-4)"
               stroke-dasharray="4 4"
-              stroke-opacity="0.75"
-              stroke-width="1.3"
+              stroke-opacity="0.8"
+              stroke-width="1.5"
             />
 
             <!-- Bars -->
@@ -252,8 +297,8 @@
                   x={slot.x}
                   y={slot.y}
                   width={slot.barW}
-                  height={Math.max(4, slot.barH)}
-                  rx={8}
+                  height={Math.max(6, slot.barH)}
+                  rx={10}
                   fill={slot.color}
                   opacity={hoveredSlotIdx === null || hoveredSlotIdx === idx ? 0.9 : 0.45}
                 />
@@ -262,19 +307,19 @@
                   y={slot.y - 6}
                   text-anchor="middle"
                   fill={slot.color}
-                  font-size="9"
-                  font-family="ui-monospace, monospace"
-                  font-weight="bold"
+                  font-size="9.5"
+                  font-family="var(--font-sans)"
+                  font-weight="700"
                 >
                   {slot.skipRate}%
                 </text>
                 <text
                   x={slot.cx}
-                  y={SVG_H - 12}
+                  y={SVG_H - 10}
                   text-anchor="middle"
-                  fill="#c0c9c0"
+                  fill="var(--md-sys-color-on-surface-variant)"
                   font-size="9.5"
-                  font-family="ui-monospace, monospace"
+                  font-family="var(--font-sans)"
                 >
                   {slot.shortLabel}
                 </text>
@@ -286,9 +331,9 @@
               <path
                 d={fatigueCurvePath}
                 fill="none"
-                stroke="#e2e3df"
-                stroke-opacity="0.7"
-                stroke-width="1.8"
+                stroke="var(--md-sys-color-on-surface)"
+                stroke-opacity="0.75"
+                stroke-width="2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
               />
@@ -296,10 +341,10 @@
                 <circle
                   cx={slot.cx}
                   cy={slot.y}
-                  r="3.2"
-                  fill="#e2e3df"
-                  stroke="#111412"
-                  stroke-width="1.2"
+                  r="3.5"
+                  fill="var(--md-sys-color-on-surface)"
+                  stroke="var(--md-sys-color-surface-container-lowest)"
+                  stroke-width="1.5"
                 />
               {/each}
             {/if}
@@ -307,95 +352,115 @@
 
           {#if hoveredSlotIdx !== null && slotGeometry[hoveredSlotIdx]}
             {@const hs = slotGeometry[hoveredSlotIdx]}
-            <div class="px-3.5 py-2 rounded-[14px] bg-[#272c28] border border-[#404942]/50 text-xs font-mono tabular-nums flex items-center justify-between">
-              <span class="text-[#e2e3df] font-bold">{hs.timeSlot}</span>
-              <span class="text-[#6de09f] font-bold">{hs.skipRate}% skip rate</span>
+            <div class="px-3.5 py-2 rounded-[14px] bg-surface-container text-xs tabular-nums flex items-center justify-between">
+              <span class="text-on-surface font-semibold">{hs.timeSlot}</span>
+              <span class="text-primary font-bold">{hs.skipRate}% skip rate</span>
             </div>
           {/if}
-        {/if}
+        </div>
+      {/if}
+    </M3Card>
+
+    <!-- Rapid-Skip vs High-Retention Artists Segmented List -->
+    <div class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <M3ButtonGroup
+          options={tabOptions}
+          bind:value={activeTab}
+          size="md"
+          variant="tonal"
+          ariaLabel="Artist retention view"
+          class="tabular-nums"
+        />
       </div>
 
-      <!-- Rapid-Skip vs High-Retention Artists -->
-      <div class="space-y-4">
-        <div class="flex flex-wrap items-center gap-2 border-b border-[#404942]/40 pb-3">
-          <Pill active={activeTab === 'skipped'} size="md" class="rounded-full" onclick={() => (activeTab = 'skipped')}>
-            Rapid-Skip Artists (<span class="font-mono tabular-nums">{data.topSkippedArtists.length}</span>)
-          </Pill>
-          <Pill active={activeTab === 'completed'} size="md" class="rounded-full" onclick={() => (activeTab = 'completed')}>
-            High-Retention Loyalty (<span class="font-mono tabular-nums">{data.topCompletedArtists.length}</span>)
-          </Pill>
-        </div>
-
-        {#if activeTab === 'skipped'}
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {#each data.topSkippedArtists as art, idx (`${art.artist}-${idx}`)}
-              <button
-                type="button"
-                onclick={() => onSelectArtist?.(art.artist)}
-                class="flex items-center justify-between p-3.5 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 text-xs hover:bg-[#272c28] hover:border-[#ffb4ab]/45 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group cursor-pointer text-left"
-              >
-                <div class="flex items-center gap-3 min-w-0">
-                  <span class="font-mono tabular-nums text-[#8a938b] w-5 text-center shrink-0">#{idx + 1}</span>
-                  <div class="h-8 w-8 rounded-full bg-[#111412] border border-[#404942]/40 shrink-0 overflow-hidden flex items-center justify-center font-bold text-[10px] text-[#ffb4ab]">
-                    {#if art.imageUrl}
-                      <img src={art.imageUrl} alt={art.artist} class="h-full w-full object-cover" />
-                    {:else}
-                      {art.artist.slice(0, 2).toUpperCase()}
-                    {/if}
-                  </div>
-                  <span class="font-bold tracking-tight text-[#e2e3df] truncate group-hover:text-[#ffb4ab] transition-colors">
-                    {art.artist}
+      {#if activeTab === 'skipped'}
+        <M3ListGroup gap="tight">
+          {#each data.topSkippedArtists as art, idx (`${art.artist}-${idx}`)}
+            <M3ListItem
+              onclick={() => onSelectArtist?.(art.artist)}
+              class="bg-surface-container-high hover:bg-surface-container-highest"
+            >
+              {#snippet leading()}
+                <div class="flex items-center gap-3">
+                  <span class="type-label-medium tabular-nums text-on-surface-variant w-5 text-center">
+                    #{idx + 1}
                   </span>
+                  {#if art.imageUrl}
+                    <img
+                      src={art.imageUrl}
+                      alt={art.artist}
+                      class="h-9 w-9 rounded-full object-cover bg-surface-container-lowest shrink-0"
+                    />
+                  {:else}
+                    <M3Shape shape="cookie9" size={36} tone="surface">
+                      <span class="type-label-medium text-error font-bold">
+                        {art.artist.slice(0, 2).toUpperCase()}
+                      </span>
+                    </M3Shape>
+                  {/if}
                 </div>
+              {/snippet}
 
-                <div class="flex items-center gap-2 shrink-0 ml-2">
-                  <span class="text-[11px] font-mono tabular-nums text-[#8a938b]">{art.totalPlays} plays</span>
-                  <Badge
-                    variant="destructive"
-                    class="rounded-full bg-[#93000a] text-[#ffdad6] border-[#ffb4ab]/40 font-mono tabular-nums text-[10px] px-2.5 py-0.5"
-                  >
+              <p class="type-title-medium text-on-surface truncate">{art.artist}</p>
+
+              {#snippet trailing()}
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <span class="type-label-medium tabular-nums text-on-surface-variant">
+                    {art.totalPlays} plays
+                  </span>
+                  <Badge variant="destructive" class="tabular-nums">
                     {art.skipRate}% skip
                   </Badge>
                 </div>
-              </button>
-            {/each}
-          </div>
-        {:else}
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {#each data.topCompletedArtists as art, idx (`${art.artist}-${idx}`)}
-              <button
-                type="button"
-                onclick={() => onSelectArtist?.(art.artist)}
-                class="flex items-center justify-between p-3.5 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 text-xs hover:bg-[#272c28] hover:border-[#6de09f]/45 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group cursor-pointer text-left"
-              >
-                <div class="flex items-center gap-3 min-w-0">
-                  <span class="font-mono tabular-nums text-[#8a938b] w-5 text-center shrink-0">#{idx + 1}</span>
-                  <div class="h-8 w-8 rounded-full bg-[#111412] border border-[#404942]/40 shrink-0 overflow-hidden flex items-center justify-center font-bold text-[10px] text-[#6de09f]">
-                    {#if art.imageUrl}
-                      <img src={art.imageUrl} alt={art.artist} class="h-full w-full object-cover" />
-                    {:else}
-                      {art.artist.slice(0, 2).toUpperCase()}
-                    {/if}
-                  </div>
-                  <span class="font-bold tracking-tight text-[#e2e3df] truncate group-hover:text-[#6de09f] transition-colors">
-                    {art.artist}
+              {/snippet}
+            </M3ListItem>
+          {/each}
+        </M3ListGroup>
+      {:else}
+        <M3ListGroup gap="tight">
+          {#each data.topCompletedArtists as art, idx (`${art.artist}-${idx}`)}
+            <M3ListItem
+              onclick={() => onSelectArtist?.(art.artist)}
+              class="bg-surface-container-high hover:bg-surface-container-highest"
+            >
+              {#snippet leading()}
+                <div class="flex items-center gap-3">
+                  <span class="type-label-medium tabular-nums text-on-surface-variant w-5 text-center">
+                    #{idx + 1}
                   </span>
+                  {#if art.imageUrl}
+                    <img
+                      src={art.imageUrl}
+                      alt={art.artist}
+                      class="h-9 w-9 rounded-full object-cover bg-surface-container-lowest shrink-0"
+                    />
+                  {:else}
+                    <M3Shape shape="cookie9" size={36} tone="primary">
+                      <span class="type-label-medium font-bold">
+                        {art.artist.slice(0, 2).toUpperCase()}
+                      </span>
+                    </M3Shape>
+                  {/if}
                 </div>
+              {/snippet}
 
-                <div class="flex items-center gap-2 shrink-0 ml-2">
-                  <span class="text-[11px] font-mono tabular-nums text-[#8a938b]">{art.totalPlays} plays</span>
-                  <Badge
-                    variant="secondary"
-                    class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/40 font-mono tabular-nums text-[10px] px-2.5 py-0.5"
-                  >
+              <p class="type-title-medium text-on-surface truncate">{art.artist}</p>
+
+              {#snippet trailing()}
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <span class="type-label-medium tabular-nums text-on-surface-variant">
+                    {art.totalPlays} plays
+                  </span>
+                  <Badge variant="primary" class="tabular-nums">
                     {art.completionRate}% kept
                   </Badge>
                 </div>
-              </button>
-            {/each}
-          </div>
-        {/if}
-      </div>
-    {/if}
-  </div>
-</GlassCard>
+              {/snippet}
+            </M3ListItem>
+          {/each}
+        </M3ListGroup>
+      {/if}
+    </div>
+  {/if}
+</M3Card>
