@@ -1,0 +1,286 @@
+<script lang="ts">
+  import { Loader2 } from 'lucide-svelte';
+  import { runStaggeredQueue } from '$lib/api/client';
+  import { Badge } from '$lib/components/ui';
+  import type {
+    AlbumSummary,
+    AnalyticsMetricType,
+    BehaviorAnalytics,
+    CalendarAnalytics,
+    DateRangeFilter,
+    DiscoveryAnalytics,
+    DurationSpectrumAnalytics,
+    GoldenHourAnalytics,
+    SessionsAnalytics,
+    TopGenresAnalytics,
+    VelocityPoint
+  } from '$lib/types';
+  import {
+    buildAnalyticsCacheKey,
+    clearAnalyticsCache,
+    fetchChartMetric,
+    getCachedAnalytics,
+    getClientTzOffset,
+    type ChartState
+  } from './analytics-cache';
+  import TopAlbumsGallery from './TopAlbumsGallery.svelte';
+  import TopGenresSpectrum from './TopGenresSpectrum.svelte';
+  import MonthlyVelocityBarometer from './MonthlyVelocityBarometer.svelte';
+  import CalendarStreakHeatmap from './CalendarStreakHeatmap.svelte';
+  import DiscoveryVsComfortZone from './DiscoveryVsComfortZone.svelte';
+  import TrackDurationSpectrum from './TrackDurationSpectrum.svelte';
+  import ListeningSessionAnalyzer from './ListeningSessionAnalyzer.svelte';
+  import CircularGoldenHourClock from './CircularGoldenHourClock.svelte';
+  import ListeningBehaviorBreakdown from './ListeningBehaviorBreakdown.svelte';
+
+  interface Props {
+    dateRange?: DateRangeFilter | null;
+    userId?: string;
+    ready?: boolean;
+    refreshKey?: number;
+    staggerDelayMs?: number;
+    onSelectAlbum?: (album: { name: string; artist: string }) => void;
+  }
+
+  let {
+    dateRange = null,
+    userId = undefined,
+    ready = true,
+    refreshKey = 0,
+    staggerDelayMs = 160,
+    onSelectAlbum
+  }: Props = $props();
+
+  const CHART_ORDER: Array<Exclude<AnalyticsMetricType, 'all'>> = [
+    'albums',
+    'genres',
+    'velocity',
+    'calendar',
+    'discovery',
+    'duration',
+    'sessions',
+    'golden-hour',
+    'behavior'
+  ];
+
+  function createEmptyState<T>(): ChartState<T> {
+    return { data: null, loading: true, error: null };
+  }
+
+  let albumsState = $state<ChartState<AlbumSummary[]>>(createEmptyState());
+  let genresState = $state<ChartState<TopGenresAnalytics>>(createEmptyState());
+  let velocityState = $state<ChartState<VelocityPoint[]>>(createEmptyState());
+  let calendarState = $state<ChartState<CalendarAnalytics>>(createEmptyState());
+  let discoveryState = $state<ChartState<DiscoveryAnalytics>>(createEmptyState());
+  let durationState = $state<ChartState<DurationSpectrumAnalytics>>(createEmptyState());
+  let sessionsState = $state<ChartState<SessionsAnalytics>>(createEmptyState());
+  let goldenHourState = $state<ChartState<GoldenHourAnalytics>>(createEmptyState());
+  let behaviorState = $state<ChartState<BehaviorAnalytics>>(createEmptyState());
+
+  let loadedCount = $state(0);
+  let lastRefreshKey = 0;
+
+  function applyChartState<T>(
+    chart: Exclude<AnalyticsMetricType, 'all'>,
+    next: ChartState<T>
+  ) {
+    switch (chart) {
+      case 'albums':
+        albumsState = next as ChartState<AlbumSummary[]>;
+        break;
+      case 'genres':
+        genresState = next as ChartState<TopGenresAnalytics>;
+        break;
+      case 'velocity':
+        velocityState = next as ChartState<VelocityPoint[]>;
+        break;
+      case 'calendar':
+        calendarState = next as ChartState<CalendarAnalytics>;
+        break;
+      case 'discovery':
+        discoveryState = next as ChartState<DiscoveryAnalytics>;
+        break;
+      case 'duration':
+        durationState = next as ChartState<DurationSpectrumAnalytics>;
+        break;
+      case 'sessions':
+        sessionsState = next as ChartState<SessionsAnalytics>;
+        break;
+      case 'golden-hour':
+        goldenHourState = next as ChartState<GoldenHourAnalytics>;
+        break;
+      case 'behavior':
+        behaviorState = next as ChartState<BehaviorAnalytics>;
+        break;
+    }
+  }
+
+  async function retryChart(chart: Exclude<AnalyticsMetricType, 'all'>) {
+    applyChartState(chart, { data: null, loading: true, error: null });
+    try {
+      const tzOffset = getClientTzOffset();
+      const result = await fetchChartMetric(chart, { userId, dateRange, tzOffset });
+      applyChartState(chart, { data: result, loading: false, error: null });
+    } catch (err) {
+      applyChartState(chart, {
+        data: null,
+        loading: false,
+        error: err instanceof Error ? err.message : 'Failed to load chart metric'
+      });
+    }
+  }
+
+  $effect(() => {
+    const currentReady = ready;
+    const currentUser = userId;
+    const start = dateRange?.start ?? 0;
+    const end = dateRange?.end ?? 0;
+    const currentRefresh = refreshKey;
+
+    if (!currentReady) return;
+
+    if (currentRefresh !== lastRefreshKey) {
+      lastRefreshKey = currentRefresh;
+      clearAnalyticsCache();
+    }
+
+    const controller = new AbortController();
+    const tzOffset = getClientTzOffset();
+    const activeRange = start > 0 || end > 0 ? { start, end } : null;
+
+    loadedCount = 0;
+
+    // Hydrate any cached charts immediately, queue uncached charts sequentially
+    const uncachedCharts: Array<Exclude<AnalyticsMetricType, 'all'>> = [];
+
+    for (const chart of CHART_ORDER) {
+      const key = buildAnalyticsCacheKey(chart, currentUser, activeRange, tzOffset);
+      const cached = getCachedAnalytics(key);
+      if (cached !== null) {
+        applyChartState(chart, { data: cached, loading: false, error: null });
+        loadedCount++;
+      } else {
+        applyChartState(chart, { data: null, loading: true, error: null });
+        uncachedCharts.push(chart);
+      }
+    }
+
+    if (uncachedCharts.length > 0) {
+      const tasks = uncachedCharts.map((chart) => async () => {
+        try {
+          const result = await fetchChartMetric(chart, {
+            userId: currentUser,
+            dateRange: activeRange,
+            tzOffset
+          });
+          if (!controller.signal.aborted) {
+            applyChartState(chart, { data: result, loading: false, error: null });
+            loadedCount++;
+          }
+          return true;
+        } catch (err) {
+          if (!controller.signal.aborted) {
+            applyChartState(chart, {
+              data: null,
+              loading: false,
+              error: err instanceof Error ? err.message : 'Failed to fetch chart data'
+            });
+            loadedCount++;
+          }
+          return false;
+        }
+      });
+
+      const delay = Math.min(200, Math.max(140, staggerDelayMs));
+      void runStaggeredQueue(tasks, delay, undefined, controller.signal);
+    }
+
+    return () => {
+      controller.abort();
+    };
+  });
+</script>
+
+<div class="space-y-6 pt-2">
+  {#if loadedCount < CHART_ORDER.length}
+    <div class="flex items-center justify-between px-1">
+      <div class="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
+        <Loader2 class="h-3.5 w-3.5 animate-spin text-primary" />
+        <span>Streaming staggered analytics suite ({loadedCount}/{CHART_ORDER.length} modules ready)</span>
+      </div>
+      <Badge variant="muted" class="text-[9px]">Staggered Queue • {staggerDelayMs}ms</Badge>
+    </div>
+  {/if}
+
+  <!-- 1: Top Albums Vinyl Gallery -->
+  <TopAlbumsGallery
+    data={albumsState.data}
+    loading={albumsState.loading}
+    error={albumsState.error}
+    onRetry={() => retryChart('albums')}
+    {onSelectAlbum}
+  />
+
+  <!-- 2: Top Genres & Sound Spectrum -->
+  <TopGenresSpectrum
+    data={genresState.data}
+    loading={genresState.loading}
+    error={genresState.error}
+    onRetry={() => retryChart('genres')}
+  />
+
+  <!-- 3: Monthly Velocity & Peak Barometer -->
+  <MonthlyVelocityBarometer
+    data={velocityState.data}
+    loading={velocityState.loading}
+    error={velocityState.error}
+    onRetry={() => retryChart('velocity')}
+  />
+
+  <!-- 4: 365-Day Daily Activity Matrix -->
+  <CalendarStreakHeatmap
+    data={calendarState.data}
+    loading={calendarState.loading}
+    error={calendarState.error}
+    onRetry={() => retryChart('calendar')}
+  />
+
+  <!-- 5: Discovery vs Comfort Zone Timeline -->
+  <DiscoveryVsComfortZone
+    data={discoveryState.data}
+    loading={discoveryState.loading}
+    error={discoveryState.error}
+    onRetry={() => retryChart('discovery')}
+  />
+
+  <!-- 6: Deep Statistical Metrics Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <TrackDurationSpectrum
+      data={durationState.data}
+      loading={durationState.loading}
+      error={durationState.error}
+      onRetry={() => retryChart('duration')}
+    />
+
+    <ListeningSessionAnalyzer
+      data={sessionsState.data}
+      loading={sessionsState.loading}
+      error={sessionsState.error}
+      onRetry={() => retryChart('sessions')}
+    />
+
+    <CircularGoldenHourClock
+      data={goldenHourState.data}
+      loading={goldenHourState.loading}
+      error={goldenHourState.error}
+      onRetry={() => retryChart('golden-hour')}
+    />
+
+    <ListeningBehaviorBreakdown
+      data={behaviorState.data}
+      loading={behaviorState.loading}
+      error={behaviorState.error}
+      onRetry={() => retryChart('behavior')}
+    />
+  </div>
+</div>
