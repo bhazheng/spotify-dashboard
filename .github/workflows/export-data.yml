@@ -39,12 +39,16 @@ jobs:
         with:
           run_install: false
 
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile=false
+      - name: Install Wrangler CLI toolchain
+        working-directory: frontend-svelte
+        run: pnpm install --frozen-lockfile
+
+      - name: Add Wrangler binary to PATH
+        shell: bash
+        run: echo "$PWD/frontend-svelte/node_modules/.bin" >> $GITHUB_PATH
 
       - name: Create export workspace
-        run: |
-          mkdir -p exports/d1 exports/r2
+        run: mkdir -p exports/d1 exports/r2
 
       # 1. Export Cloudflare D1 Database
       - name: Export Cloudflare D1 Database (SQL Dump & JSON Tables)
@@ -56,19 +60,29 @@ jobs:
           CUSTOM_D1_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
           TARGET_USER: ${{ github.event.inputs.target_user }}
         run: |
+          echo "Resolving Cloudflare D1 configuration in backend-rs/wrangler.toml..."
+          if [ -n "$CUSTOM_D1_ID" ]; then
+            sed -i "s/database_id = .*/database_id = \"$CUSTOM_D1_ID\"/" backend-rs/wrangler.toml
+          else
+            D1_OUTPUT=$(wrangler d1 list --json 2>/dev/null || true)
+            D1_ID=$(echo "$D1_OUTPUT" | grep -o '"uuid":"[^"]*' | grep -o '[^"]*$' | head -n 1)
+            if [ -n "$D1_ID" ]; then
+              sed -i "s/database_id = .*/database_id = \"$D1_ID\"/" backend-rs/wrangler.toml
+            fi
+          fi
+
           echo "Connecting to Cloudflare D1 SQL Database..."
-          
-          # Query user summary
           if [ -n "$TARGET_USER" ]; then
+            SAFE_USER="${TARGET_USER//\'/\'\'}"
             echo "Exporting data for specific User: $TARGET_USER"
-            npx wrangler d1 execute spotify-vault-db --remote --json --command="SELECT COUNT(*) as total_plays FROM plays WHERE user_id = '$TARGET_USER';" > exports/d1/user_summary.json
-            npx wrangler d1 execute spotify-vault-db --remote --json --command="SELECT * FROM plays WHERE user_id = '$TARGET_USER' LIMIT 10000;" > exports/d1/plays_user.json
+            wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT COUNT(*) as total_plays FROM plays WHERE user_id = '$SAFE_USER';" > exports/d1/user_summary.json
+            wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT * FROM plays WHERE user_id = '$SAFE_USER' LIMIT 10000;" > exports/d1/plays_user.json
           else
             echo "Exporting full database summary and tables..."
-            npx wrangler d1 execute spotify-vault-db --remote --json --command="SELECT COUNT(*) as total_tracks FROM tracks;" > exports/d1/tracks_summary.json
-            npx wrangler d1 execute spotify-vault-db --remote --json --command="SELECT COUNT(*) as total_plays, COUNT(DISTINCT user_id) as total_users FROM plays;" > exports/d1/plays_summary.json
-            npx wrangler d1 execute spotify-vault-db --remote --json --command="SELECT * FROM artists ORDER BY total_plays DESC LIMIT 100;" > exports/d1/top_artists_catalog.json
-            npx wrangler d1 execute spotify-vault-db --remote --json --command="SELECT * FROM albums ORDER BY total_plays DESC LIMIT 100;" > exports/d1/top_albums_catalog.json
+            wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT COUNT(*) as total_tracks FROM tracks;" > exports/d1/tracks_summary.json
+            wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT COUNT(*) as total_plays, COUNT(DISTINCT user_id) as total_users FROM plays;" > exports/d1/plays_summary.json
+            wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT * FROM artists ORDER BY total_plays DESC LIMIT 100;" > exports/d1/top_artists_catalog.json
+            wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT * FROM albums ORDER BY total_plays DESC LIMIT 100;" > exports/d1/top_albums_catalog.json
           fi
 
           echo "D1 export completed successfully."
@@ -82,19 +96,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          echo "Listing and exporting objects from Cloudflare R2 bucket 'spotify-vault-storage'..."
-          
-          # List all objects in bucket
-          npx wrangler r2 object list spotify-vault-storage --json > exports/r2/bucket_manifest.json 2>/dev/null || true
-          
-          echo "R2 bucket manifest exported."
-          cat exports/r2/bucket_manifest.json || true
+          echo "Listing objects from Cloudflare R2 bucket 'spotify-vault-storage'..."
+          wrangler r2 object list spotify-vault-storage --json > exports/r2/bucket_manifest.json 2>/dev/null || echo '{"note":"R2 object listing unavailable in current wrangler version"}' > exports/r2/bucket_manifest.json
+          cat exports/r2/bucket_manifest.json
 
       # 3. Create Export Summary in GitHub Actions
       - name: Generate Export Summary
         shell: bash
         run: |
-          echo "### 📦 Data Export Completed" >> $GITHUB_STEP_SUMMARY
+          echo "### Data Export Completed" >> $GITHUB_STEP_SUMMARY
           echo "The exported datasets from **Cloudflare D1** and **Cloudflare R2** have been archived." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "#### Export Contents:" >> $GITHUB_STEP_SUMMARY
