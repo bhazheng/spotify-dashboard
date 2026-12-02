@@ -134,6 +134,19 @@ pub async fn r2_put_bytes(
     Ok(())
 }
 
+/// Deletes all R2 objects under a given key prefix (used to invalidate user caches on ingest/delete).
+pub async fn r2_delete_prefix(env: &Env, prefix: &str) {
+    let Ok(bucket) = env.bucket("BUCKET") else {
+        return;
+    };
+    let Ok(list) = bucket.list().prefix(prefix.to_string()).execute().await else {
+        return;
+    };
+    for obj in list.objects() {
+        let _ = bucket.delete(obj.key()).await;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
