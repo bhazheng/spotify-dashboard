@@ -1144,9 +1144,10 @@ async fn compute_albums_sql(
             t.artist as artist,
             COUNT(p.track_uri) as plays,
             SUM(p.ms_played) as ms,
-            t.album_image_url as imageUrl
+            COALESCE(MAX(NULLIF(t.album_image_url, '')), MAX(NULLIF(a.image_url, ''))) as imageUrl
         FROM plays p
         JOIN tracks t ON p.track_uri = t.id
+        LEFT JOIN albums a ON a.id = (t.album_name || ':::' || t.artist)
         WHERE p.user_id = ? AND p.ms_played >= 20000 AND t.album_name IS NOT NULL AND t.album_name != ''
         {time_clause}
         GROUP BY t.album_name, t.artist
@@ -1736,26 +1737,36 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
         .as_deref()
         .and_then(|raw| serde_json::from_str::<MlParams>(raw).ok())
         .unwrap_or_default();
-    if ml_params.k.is_none() {
-        ml_params.k = query_param(&req, "k").and_then(|v| v.parse::<usize>().ok());
-    }
     if ml_params.seed_track.is_none() {
         ml_params.seed_track = query_param(&req, "seedTrack").filter(|s| !s.is_empty());
     }
     if ml_params.target_period.is_none() {
         ml_params.target_period = query_param(&req, "targetPeriod").filter(|s| !s.is_empty());
     }
-    let has_custom_params = ml_params.k.is_some()
-        || ml_params.seed_track.is_some()
+    let tz_offset = ml_params.tz_offset.or_else(|| {
+        query_param(&req, "tzOffset").and_then(|v| v.parse::<i32>().ok())
+    });
+    ml_params.tz_offset = tz_offset;
+
+    let has_custom_params = ml_params.seed_track.is_some()
         || ml_params.target_period.is_some();
-    let ml_params = if has_custom_params {
+    let ml_params_opt = if has_custom_params || tz_offset.is_some() {
         Some(ml_params)
     } else {
         None
     };
 
-    let is_standard_all_time = all_time && ml_params.is_none();
-    let r2_key = format!("models/{user_id}/{model}.json");
+    let is_standard_all_time = all_time && !has_custom_params;
+    let is_tz_sensitive = matches!(
+        model.trim().to_ascii_lowercase().as_str(),
+        "personality" | "personality-profiler" | "skip" | "skip-classifier"
+    );
+    let tz_suffix = if is_tz_sensitive {
+        format!("_tz{}", tz_offset.unwrap_or(0))
+    } else {
+        String::new()
+    };
+    let r2_key = format!("models-v2/{user_id}/{model}{tz_suffix}.json");
     let cache_url = canonical_cache_url(req.url()?.as_str(), &user_id);
 
     if is_standard_all_time {
@@ -1771,7 +1782,8 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
         }
     }
 
-    let all_plays = load_plays_batched(&db, &user_id, Some(25_000)).await;
+    // Load FULL listening history (cached in L1 ISOLATE_PLAYS_CACHE via 10k-row yielded chunks)
+    let all_plays = load_plays_batched(&db, &user_id, None).await;
     if all_plays.is_empty() {
         return json_with_cache(&Value::Null, 200, "no-cache");
     }
@@ -1785,7 +1797,7 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
         })
     };
 
-    let result = match run_ml_model(&model, &all_plays, date_range.as_ref(), ml_params.as_ref()) {
+    let result = match run_ml_model(&model, &all_plays, date_range.as_ref(), ml_params_opt.as_ref()) {
         Ok(val) => val,
         Err(msg) => {
             return Response::from_json(&json!({ "error": msg })).map(|r| r.with_status(400));
@@ -2483,6 +2495,12 @@ pub async fn handle_post_album(
 
     let album_id = format!("{name}:::{artist}");
     let db = ctx.env.d1("DB")?;
+    d1_run(
+        &db,
+        "INSERT OR IGNORE INTO artists (name) VALUES (?)",
+        &[json!(artist)],
+    )
+    .await?;
     d1_run(
         &db,
         "INSERT INTO albums (id, name, artist, image_url, release_date)

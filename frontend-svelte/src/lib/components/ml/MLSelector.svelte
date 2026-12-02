@@ -1,16 +1,16 @@
 <script lang="ts">
   import {
+    Activity,
     BrainCircuit,
     Compass,
     FastForward,
     Flame,
     GitMerge,
-    Layers,
-    Orbit,
-    Radio,
+    Network,
     UserCheck
   } from 'lucide-svelte';
   import type { MLModelType } from '$lib/types';
+  import { M3Shape, type M3ShapeKind } from '$lib/components/ui';
   import { cn } from '$lib/utils/cn';
 
   export interface MLModelDescriptor {
@@ -18,62 +18,65 @@
     name: string;
     badge: string;
     description: string;
+    shape: M3ShapeKind;
   }
 
   export const ML_MODELS: MLModelDescriptor[] = [
     {
       id: 'personality',
-      name: 'Musical Personality & MBTI',
-      badge: 'AI Archetype',
-      description: 'Decodes your auditory psyche across 4 behavioral spectrums.'
+      name: 'Musical Personality & Archetype',
+      badge: 'Archetype',
+      description: 'Decodes your local-time listening psyche across four behavioral dimensions.',
+      shape: 'softBurst'
     },
     {
-      id: 'capsule',
-      name: 'Time-Travel Sound Capsule',
-      badge: 'Temporal AI',
-      description: 'Reconstructs nostalgic sound capsules for specific years and months.'
+      id: 'similarity',
+      name: 'Artist Similarity Graph',
+      badge: 'PPMI + Cosine',
+      description: 'Session co-occurrence network and community orbits across your core artists.',
+      shape: 'cookie7'
+    },
+    {
+      id: 'drift',
+      name: 'Taste Drift & Pivots',
+      badge: 'JSD Change-Points',
+      description: 'Detects exact quarters where your listening distribution shifted most sharply.',
+      shape: 'pill'
     },
     {
       id: 'anomaly',
-      name: 'Anomaly Rediscovery',
-      badge: 'Outlier Gem',
-      description: 'Excavates once-hyper-fixated tracks you abruptly abandoned.'
+      name: 'Forgotten Gems',
+      badge: 'Drop-Offs',
+      description: 'Excavates once-looped tracks across 10 years you abruptly left behind.',
+      shape: 'clover4'
     },
     {
       id: 'obsession',
-      name: 'Obsession Lifecycle',
-      badge: 'Half-Life Decay',
-      description: 'Models the surge, peak, and burnout decay curve of songs.'
+      name: 'Obsession Half-Life',
+      badge: 'Exp Decay',
+      description: 'Fits post-peak exponential decay curves and half-life days for top songs.',
+      shape: 'flower'
     },
     {
       id: 'markov',
-      name: 'Markov Next-Track Predictor',
+      name: 'Next-Track Predictor',
       badge: 'Markov Chain',
-      description: 'Predicts the mathematically most likely next track you will play.'
+      description: 'Laplace-smoothed Markov transitions with session co-occurrence fallback.',
+      shape: 'sunny'
     },
     {
       id: 'skip',
-      name: 'Deep Skip Classifier',
-      badge: 'Fatigue Analysis',
-      description: 'Detects track fatigue and predicts high-skip probability drivers.'
+      name: 'Skip & Fatigue Insights',
+      badge: 'Empirical Bayes',
+      description: 'Beta-Binomial smoothed fatigue scoring and local time-of-day skip risk.',
+      shape: 'cookie9'
     },
     {
       id: 'migration',
-      name: 'Musical DNA Migration',
-      badge: 'Taste Drift',
-      description: 'Visualizes era-to-era shifts in your dominant soundscapes.'
-    },
-    {
-      id: 'kmeans',
-      name: 'Context Lifestyle Clusterer',
-      badge: 'K-Means k=4',
-      description: 'Unsupervised clustering of your daily listening rituals.'
-    },
-    {
-      id: 'taste',
-      name: 'Taste Evolution Galaxy',
-      badge: 'Cosine Galaxy',
-      description: 'Interactive multi-year constellation of your musical universe.'
+      name: 'Era Drift & Diversity',
+      badge: 'Shannon Entropy',
+      description: 'Traces multi-year artist dominance shifts and normalized taste entropy.',
+      shape: 'arch'
     }
   ];
 
@@ -92,66 +95,69 @@
   }: Props = $props();
 </script>
 
-<div class={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3', className)}>
+<div class={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5', className)}>
   {#each ML_MODELS as model (model.id)}
     {@const isSelected = selectedModel === model.id}
-    {@const isCached = loadedModels.includes(model.id)}
+    {@const isLoaded = loadedModels.includes(model.id)}
     <button
       type="button"
       aria-pressed={isSelected}
       onclick={() => onSelect(model.id)}
       class={cn(
-        'p-4 text-left border flex flex-col justify-between gap-3 relative overflow-hidden group cursor-pointer select-none',
-        'transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-[0.98]',
+        'm3-state-layer p-4 sm:p-5 text-left flex flex-col justify-between gap-3.5 relative group cursor-pointer select-none',
+        'transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] active:scale-[0.98]',
         isSelected
-          ? 'rounded-[28px] bg-[#00522f] text-[#8afdb9] border-[#6de09f]/50 shadow-sm'
-          : 'rounded-[20px] bg-[#191d1a] text-[#e2e3df] border-[#404942]/40 hover:bg-[#1d211e] hover:border-[#8a938b]/60 hover:rounded-[24px]'
+          ? 'rounded-[32px] bg-primary-container text-on-primary-container shadow-[0_10px_28px_-6px_rgba(0,0,0,0.45)]'
+          : 'rounded-[24px] bg-surface-container text-on-surface hover:bg-surface-container-high hover:rounded-[28px]'
       )}
     >
-      <div class="flex items-start justify-between w-full gap-2">
-        <div
+      <div class="flex items-start justify-between w-full gap-3">
+        <M3Shape
+          shape={model.shape}
+          size={48}
+          tone="none"
           class={cn(
-            'p-2.5 shrink-0 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
+            'transition-transform duration-300 ease-[var(--md-sys-motion-spring-spatial)]',
             isSelected
-              ? 'rounded-[18px] bg-[#6de09f] text-[#00391f] scale-105'
-              : 'rounded-[14px] bg-[#272c28] text-[#6de09f] group-hover:bg-[#323733]'
+              ? '[&>svg]:text-primary scale-105 drop-shadow-sm'
+              : '[&>svg]:text-surface-container-high group-hover:scale-105'
           )}
         >
-          {#if model.id === 'personality'}
-            <UserCheck class="h-4 w-4 sm:h-5 sm:w-5" />
-          {:else if model.id === 'capsule'}
-            <Radio class="h-4 w-4 sm:h-5 sm:w-5" />
-          {:else if model.id === 'anomaly'}
-            <Compass class="h-4 w-4 sm:h-5 sm:w-5" />
-          {:else if model.id === 'obsession'}
-            <Flame class="h-4 w-4 sm:h-5 sm:w-5" />
-          {:else if model.id === 'markov'}
-            <BrainCircuit class="h-4 w-4 sm:h-5 sm:w-5" />
-          {:else if model.id === 'skip'}
-            <FastForward class="h-4 w-4 sm:h-5 sm:w-5" />
-          {:else if model.id === 'migration'}
-            <GitMerge class="h-4 w-4 sm:h-5 sm:w-5" />
-          {:else if model.id === 'kmeans'}
-            <Layers class="h-4 w-4 sm:h-5 sm:w-5" />
-          {:else}
-            <Orbit class="h-4 w-4 sm:h-5 sm:w-5" />
-          {/if}
-        </div>
+          <span class={isSelected ? 'text-on-primary' : 'text-primary'}>
+            {#if model.id === 'personality'}
+              <UserCheck class="h-5 w-5" />
+            {:else if model.id === 'similarity'}
+              <Network class="h-5 w-5" />
+            {:else if model.id === 'drift'}
+              <Activity class="h-5 w-5" />
+            {:else if model.id === 'anomaly'}
+              <Compass class="h-5 w-5" />
+            {:else if model.id === 'obsession'}
+              <Flame class="h-5 w-5" />
+            {:else if model.id === 'markov'}
+              <BrainCircuit class="h-5 w-5" />
+            {:else if model.id === 'skip'}
+              <FastForward class="h-5 w-5" />
+            {:else}
+              <GitMerge class="h-5 w-5" />
+            {/if}
+          </span>
+        </M3Shape>
 
-        <div class="flex items-center gap-1.5 min-w-0">
-          {#if isCached && !isSelected}
+        <div class="flex items-center gap-2 min-w-0">
+          {#if isLoaded && !isSelected}
             <span
-              class="h-2 w-2 rounded-full bg-[#6de09f] shrink-0"
-              title="Cached locally"
-              aria-label="Cached locally"
+              class="h-2 w-2 rounded-full bg-primary shrink-0"
+              title="Ready in session"
+              aria-label="Ready in session"
             ></span>
           {/if}
           <span
             class={cn(
-              'text-[10px] font-mono tabular-nums font-semibold px-2.5 py-0.5 rounded-full border truncate transition-colors',
+              'type-label-medium px-3 py-1 rounded-full truncate transition-colors',
               isSelected
-                ? 'bg-[#6de09f]/20 text-[#8afdb9] border-[#6de09f]/40'
-                : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40'
+                ? 'bg-primary text-on-primary'
+                : 'bg-surface-container-high text-on-surface-variant group-hover:bg-surface-container-highest group-hover:text-on-surface'
             )}
           >
             {model.badge}
@@ -161,17 +167,17 @@
 
       <div class="space-y-1 min-w-0">
         <div class="flex items-center justify-between gap-2">
-          <h4 class="text-sm font-bold tracking-tight truncate leading-snug">
+          <h4 class="type-title-medium truncate">
             {model.name}
           </h4>
           {#if isSelected}
-            <span class="h-2 w-2 rounded-full bg-[#8afdb9] shrink-0"></span>
+            <span class="h-2 w-2 rounded-full bg-on-primary-container shrink-0"></span>
           {/if}
         </div>
         <p
           class={cn(
-            'text-xs line-clamp-2 leading-relaxed',
-            isSelected ? 'text-[#8afdb9]/85' : 'text-[#c0c9c0]'
+            'type-body-medium text-xs line-clamp-2 leading-relaxed',
+            isSelected ? 'text-on-primary-container/85' : 'text-on-surface-variant'
           )}
         >
           {model.description}

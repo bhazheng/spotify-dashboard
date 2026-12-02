@@ -8,10 +8,10 @@
     Database,
     Disc3,
     HardDrive,
-    Loader2,
     LogIn,
     Radio,
     ShieldCheck,
+    Sparkles,
     Trophy,
     UploadCloud
   } from 'lucide-svelte';
@@ -19,7 +19,20 @@
   import { authStore } from '$lib/stores/auth.svelte';
   import { cn } from '$lib/utils/cn';
   import { formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Badge, Button, GlassCard, Pill, Skeleton } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Badge,
+    Button,
+    M3ButtonGroup,
+    M3Card,
+    M3Chip,
+    M3LoadingIndicator,
+    M3Shape,
+    M3SplitButton,
+    Skeleton,
+    type M3ButtonGroupOption,
+    type M3SplitButtonItem
+  } from '$lib/components/ui';
   import { ProgressiveVaultAnalytics, clearAnalyticsCache } from '$lib/components/vault-stats';
   import type {
     ArtistSummary,
@@ -77,7 +90,49 @@
   let selectedAlbum = $state<{ name: string; artist: string; id?: string } | null>(null);
   let selectedTrack = $state<{ name: string; artist: string; uri?: string } | null>(null);
 
+  let enrichmentEngineRef = $state<{
+    syncRecent: () => Promise<void>;
+    enrichMetadata: () => Promise<void>;
+  } | null>(null);
+
   let effectiveUserId = $derived(authStore.user?.id || authStore.user?.email || '');
+
+  const sortOptions: M3ButtonGroupOption[] = [
+    { value: 'ms', label: 'Play Time', icon: Clock as unknown as M3ButtonGroupOption['icon'] },
+    { value: 'plays', label: 'Play Count', icon: Disc3 as unknown as M3ButtonGroupOption['icon'] }
+  ];
+
+  let archiveMenuItems = $derived<M3SplitButtonItem[]>([
+    {
+      label: 'Sync Recent Plays',
+      description: 'Pull your latest Spotify streams',
+      onclick: () => {
+        void enrichmentEngineRef?.syncRecent();
+      }
+    },
+    {
+      label: 'Enrich Catalog',
+      description: 'Fetch missing cover art & previews',
+      onclick: () => {
+        void enrichmentEngineRef?.enrichMetadata();
+      }
+    },
+    {
+      label: 'Refresh Telemetry',
+      description: 'Reload vault totals and all 9 charts',
+      onclick: () => {
+        clearAnalyticsCache();
+        refreshKey += 1;
+      }
+    },
+    {
+      label: showArchiveManager ? 'Hide Archive Manager' : 'Show Archive Manager',
+      description: 'Import Spotify ZIPs or reset your vault',
+      onclick: () => {
+        showArchiveManager = !showArchiveManager;
+      }
+    }
+  ]);
 
   function computeYears(firstDate?: string, lastDate?: string): number[] {
     const nowYear = new Date().getFullYear();
@@ -234,7 +289,7 @@
       errorObj = {
         statusCode: err instanceof ApiError ? err.statusCode : 500,
         error: 'Vault Query Failed',
-        message: err instanceof Error ? err.message : 'Unable to query Cloudflare D1 vault.'
+        message: err instanceof Error ? err.message : 'Unable to load your listening vault.'
       };
     } finally {
       if (!signal.aborted) {
@@ -348,118 +403,115 @@
 
 <div class={cn('space-y-6 sm:space-y-8 pb-24', className)}>
   {#if authStore.loading}
-    <div class="h-64 flex flex-col items-center justify-center gap-3">
-      <Loader2 class="h-8 w-8 text-[#6de09f] animate-spin" />
-      <span class="text-xs font-mono text-[#c0c9c0]">Verifying Spotify session...</span>
+    <div class="h-72 flex items-center justify-center">
+      <M3LoadingIndicator size="lg" contained label="Loading your listening vault..." />
     </div>
   {:else if !authStore.authenticated}
     <div class="py-10 sm:py-16 max-w-xl mx-auto">
-      <GlassCard
+      <M3Card
+        variant="filled"
+        radius="2xl"
         padding="lg"
-        class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none text-center space-y-6"
+        class="text-center space-y-6"
       >
-        <div class="h-16 w-16 mx-auto rounded-[20px] bg-[#00522f] flex items-center justify-center border border-[#6de09f]/30 text-[#8afdb9]">
+        <M3Shape shape="softBurst" size={76} tone="primary" class="mx-auto">
           <Database class="h-8 w-8" />
-        </div>
+        </M3Shape>
 
-        <div class="space-y-2">
+        <div class="space-y-2.5">
           <div class="flex items-center justify-center gap-2">
-            <span class="text-xs text-[#6de09f] font-bold uppercase tracking-wider">
-              Lifetime Audio Vault
-            </span>
-            <Badge variant="outline" class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50">
-              Auth Required
+            <Badge variant="primary" class="px-3 py-1">
+              <Sparkles class="h-3 w-3" />
+              <span>Personal Music Archive</span>
+            </Badge>
+            <Badge variant="muted" class="px-3 py-1">
+              Sign In Required
             </Badge>
           </div>
-          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#e2e3df]">
-            Spotify Audio Vault
+          <h1 class="type-headline-large text-on-surface">
+            Lifetime Audio Vault
           </h1>
-          <p class="text-sm text-[#c0c9c0] max-w-md mx-auto leading-relaxed">
-            Connect with Spotify to upload, analyze, and sync your lifetime historical streaming archive with Cloudflare D1.
+          <p class="type-body-large text-sm sm:text-base text-on-surface-variant max-w-md mx-auto">
+            Connect your Spotify account to import your complete listening history, explore interactive charts, and uncover long-term listening patterns.
           </p>
         </div>
 
         <div class="flex flex-wrap justify-center gap-2">
-          <Badge variant="primary" class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 px-3 py-1">
-            Cloudflare D1 SQL
+          <Badge variant="primary" class="px-3.5 py-1">
+            Private Cloud Archive
           </Badge>
-          <Badge variant="secondary" class="rounded-full bg-[#364379] text-[#dde1ff] border-[#b7c4ff]/30 px-3 py-1">
-            9 Staggered Charts
+          <Badge variant="secondary" class="px-3.5 py-1">
+            9 Visual Charts
           </Badge>
-          <Badge variant="accent" class="rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 px-3 py-1">
-            9 ML Models
+          <Badge variant="tertiary" class="px-3.5 py-1">
+            9 Listening Insights
           </Badge>
         </div>
 
         <div class="pt-2 flex justify-center">
           <Button
-            size="lg"
-            variant="primary"
-            class="rounded-full bg-[#6de09f] text-[#00391f] border-[#6de09f] hover:bg-[#8afdb9] font-bold px-7"
+            size="xl"
+            variant="filled"
             onclick={() => authStore.login('/vault')}
           >
-            <LogIn class="h-4 w-4" />
+            <LogIn class="h-5 w-5" />
             <span>Connect Spotify to Access Vault</span>
           </Button>
         </div>
 
-        <div class="flex items-center justify-center gap-2 text-xs text-[#8a938b]">
-          <ShieldCheck class="h-4 w-4 text-[#6de09f]" />
-          <span>Strict multi-user data isolation per Spotify ID</span>
+        <div class="flex items-center justify-center gap-2 text-xs text-on-surface-variant">
+          <ShieldCheck class="h-4 w-4 text-primary shrink-0" />
+          <span>Your listening archive stays private to your Spotify account</span>
         </div>
-      </GlassCard>
+      </M3Card>
     </div>
   {:else}
-    <!-- Vault Header Shell -->
-    <GlassCard
+    <!-- Editorial Vault Header -->
+    <M3Card
+      variant="filled"
+      radius="2xl"
       padding="lg"
-      class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none flex flex-col md:flex-row md:items-center justify-between gap-4"
+      class="flex flex-col md:flex-row md:items-center justify-between gap-5"
     >
-      <div class="space-y-1.5">
+      <div class="space-y-2">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-xs text-[#6de09f] font-bold uppercase tracking-wider">
-            Lifetime Audio Vault OS
-          </span>
-          <Badge variant="outline" class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50 text-[10px] px-2.5 py-0.5">
-            Cloudflare D1 + R2
+          <Badge variant="primary" class="px-3 py-1">
+            <HardDrive class="h-3 w-3" />
+            <span>{stats?.isDataInDatabase ? 'Archive Ready' : 'Vault Ready'}</span>
           </Badge>
-          <Badge variant="primary" class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 text-[10px] px-2.5 py-0.5">
-            <HardDrive class="h-2.5 w-2.5" />
-            <span>{stats?.isDataInDatabase ? 'Archive Mounted' : 'Vault Ready'}</span>
+          <Badge variant="secondary" class="px-3 py-1">
+            Cloud Archive
           </Badge>
         </div>
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#e2e3df]">
-          Extended Audio Intelligence
+        <h1 class="type-display-small text-on-surface">
+          Lifetime Vault
         </h1>
-        <p class="text-xs sm:text-sm text-[#c0c9c0]">
-          Full-history archive ingestion, sequential staggered analytics waterfall, and behavioral ML telemetry.
+        <p class="type-body-medium text-on-surface-variant max-w-2xl">
+          Every stream you have ever played, organized into interactive timelines, artist deep dives, and listening insights.
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
         <a
           href="/"
-          class="px-4 py-2 rounded-full text-xs font-semibold bg-[#272c28] text-[#c0c9c0] border border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df] inline-flex items-center gap-1.5 transition-all"
+          class="m3-state-layer h-11 px-5 rounded-full active:rounded-[14px] text-sm font-semibold bg-surface-container-high text-on-surface hover:bg-surface-container-highest inline-flex items-center gap-2 transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] active:scale-95"
         >
-          <Radio class="h-3.5 w-3.5" />
-          <span>Live Deck</span>
+          <Radio class="h-4 w-4 text-primary" />
+          <span>Live Listening</span>
         </a>
 
         {#if stats?.isDataInDatabase}
-          <Pill
-            active={showArchiveManager}
+          <M3SplitButton
+            label={showArchiveManager ? 'Hide Archive' : 'Import Archive'}
+            icon={UploadCloud as unknown as M3ButtonGroupOption['icon']}
+            variant="primary"
             size="md"
-            class="rounded-full {showArchiveManager
-              ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-              : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df]'}"
             onclick={() => (showArchiveManager = !showArchiveManager)}
-          >
-            <UploadCloud class="h-3.5 w-3.5" />
-            <span>{showArchiveManager ? 'Hide Archive Manager' : 'Import / Reset Archive'}</span>
-          </Pill>
+            items={archiveMenuItems}
+          />
         {/if}
       </div>
-    </GlassCard>
+    </M3Card>
 
     {#if errorObj}
       <ApiErrorCard
@@ -489,231 +541,220 @@
         />
       {/if}
 
-      <!-- Date Range Filter Pills & Sort Controls -->
-      <GlassCard
+      <!-- Expressive Color-Blocked Hero KPI Band -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Vault KPI telemetry">
+        <!-- Card 1: Total Streams -->
+        <M3Card
+          variant="tonal-primary"
+          radius="2xl"
+          padding="md"
+          class="flex flex-col justify-between gap-4"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <M3Shape
+                shape="softBurst"
+                size={44}
+                tone="none"
+                class="text-primary [&>.m3-shape-fg]:text-on-primary"
+              >
+                <Trophy class="h-5 w-5" />
+              </M3Shape>
+              <span class="type-label-large text-on-primary-container/90 truncate">Total Streams</span>
+            </div>
+          </div>
+          {#if loadingKpi}
+            <Skeleton class="h-10 w-32 rounded-full bg-on-primary-container/15" />
+          {:else}
+            <div>
+              <p class="type-display-small text-on-primary-container tabular-nums leading-none">
+                {formatNumber(stats?.totalPlays ?? 0)}
+              </p>
+              <span class="type-body-medium text-xs text-on-primary-container/80 block mt-2">
+                Verified music plays
+              </span>
+            </div>
+          {/if}
+        </M3Card>
+
+        <!-- Card 2: Hours Streamed -->
+        <M3Card
+          variant="tonal-secondary"
+          radius="2xl"
+          padding="md"
+          class="flex flex-col justify-between gap-4"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <M3Shape
+                shape="cookie9"
+                size={44}
+                tone="none"
+                class="text-secondary [&>.m3-shape-fg]:text-on-secondary"
+              >
+                <Clock class="h-5 w-5" />
+              </M3Shape>
+              <span class="type-label-large text-on-secondary-container/90 truncate">Hours Streamed</span>
+            </div>
+          </div>
+          {#if loadingKpi}
+            <Skeleton class="h-10 w-32 rounded-full bg-on-secondary-container/15" />
+          {:else}
+            <div>
+              <p class="type-display-small text-on-secondary-container tabular-nums leading-none">
+                {formatNumber(Math.floor((stats?.totalMsPlayed ?? 0) / 3600000))}
+                <span class="type-title-medium text-on-secondary-container/80">hrs</span>
+              </p>
+              <span class="type-body-medium text-xs tabular-nums text-on-secondary-container/80 block mt-2">
+                {formatNumber(Math.floor((stats?.totalMsPlayed ?? 0) / 60000))} total minutes
+              </span>
+            </div>
+          {/if}
+        </M3Card>
+
+        <!-- Card 3: First Logged -->
+        <M3Card
+          variant="tonal-tertiary"
+          radius="2xl"
+          padding="md"
+          class="flex flex-col justify-between gap-4"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <M3Shape
+                shape="clover4"
+                size={44}
+                tone="none"
+                class="text-tertiary [&>.m3-shape-fg]:text-on-tertiary"
+              >
+                <CalendarDays class="h-5 w-5" />
+              </M3Shape>
+              <span class="type-label-large text-on-tertiary-container/90 truncate">First Logged</span>
+            </div>
+          </div>
+          {#if loadingKpi}
+            <Skeleton class="h-9 w-32 rounded-full bg-on-tertiary-container/15" />
+          {:else}
+            <div>
+              <p class="type-headline-small text-on-tertiary-container tabular-nums truncate leading-tight">
+                {formatDateCapsule(stats?.firstPlayDate)}
+              </p>
+              <span class="type-body-medium text-xs text-on-tertiary-container/80 block mt-2">
+                Earliest saved play
+              </span>
+            </div>
+          {/if}
+        </M3Card>
+
+        <!-- Card 4: Latest Play -->
+        <M3Card
+          variant="elevated"
+          radius="2xl"
+          padding="md"
+          class="flex flex-col justify-between gap-4"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <M3Shape
+                shape="sunny"
+                size={44}
+                tone="primary"
+              >
+                <CalendarDays class="h-5 w-5" />
+              </M3Shape>
+              <span class="type-label-large text-on-surface-variant truncate">Latest Play</span>
+            </div>
+          </div>
+          {#if loadingKpi}
+            <Skeleton class="h-9 w-32 rounded-full" />
+          {:else}
+            <div>
+              <p class="type-headline-small text-primary tabular-nums truncate leading-tight">
+                {formatDateCapsule(stats?.lastPlayDate)}
+              </p>
+              <span class="type-body-medium text-xs text-on-surface-variant block mt-2">
+                Most recent stream
+              </span>
+            </div>
+          {/if}
+        </M3Card>
+      </section>
+
+      <!-- Borderless Filter & Sort Bar -->
+      <M3Card
+        variant="filled"
+        radius="xl"
         padding="md"
-        class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        class="flex flex-col lg:flex-row lg:items-center justify-between gap-4"
       >
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-medium text-[#c0c9c0] flex items-center gap-1.5 mr-1">
-            <Calendar class="h-3.5 w-3.5 text-[#6de09f]" />
-            <span>Filter:</span>
+          <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5 mr-1">
+            <Calendar class="h-3.5 w-3.5 text-primary" />
+            <span>Timeframe:</span>
           </span>
 
-          <Pill
-            active={!dateRange}
-            class="rounded-full {!dateRange
-              ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-              : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df]'}"
+          <M3Chip
+            selected={!dateRange}
+            showCheck={true}
             onclick={selectAllTime}
           >
             All Time
-          </Pill>
+          </M3Chip>
 
           {#each availableYears as year (year)}
             {@const isYearSelected =
               Boolean(dateRange) &&
               new Date(dateRange!.start).getFullYear() === year &&
               new Date(dateRange!.end).getFullYear() === year}
-            <Pill
-              active={isYearSelected}
-              class="rounded-full font-mono tabular-nums {isYearSelected
-                ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-                : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df]'}"
+            <M3Chip
+              selected={isYearSelected}
+              showCheck={true}
+              class="tabular-nums"
               onclick={() => selectYear(year)}
             >
               {year}
-            </Pill>
+            </M3Chip>
           {/each}
         </div>
 
         <div class="flex flex-wrap items-center gap-3 justify-between lg:justify-end">
-          <div class="flex items-center gap-1.5 bg-[#0c0f0d] border border-[#404942]/40 rounded-full px-2.5 py-1">
+          <div class="flex items-center gap-1.5 bg-surface-container-lowest rounded-full px-3 py-1">
             <input
               type="date"
               aria-label="Filter start date"
               bind:value={customStart}
-              class="bg-transparent text-[11px] font-mono tabular-nums text-[#e2e3df] focus:outline-none px-1.5 py-0.5 border-r border-[#404942]/40"
+              class="bg-transparent text-xs tabular-nums text-on-surface focus:outline-none px-1.5 py-0.5"
             />
+            <span class="text-outline text-xs">–</span>
             <input
               type="date"
               aria-label="Filter end date"
               bind:value={customEnd}
-              class="bg-transparent text-[11px] font-mono tabular-nums text-[#e2e3df] focus:outline-none px-1.5 py-0.5"
+              class="bg-transparent text-xs tabular-nums text-on-surface focus:outline-none px-1.5 py-0.5"
             />
             <Button
-              size="sm"
-              variant="outline"
-              class="h-6 px-3 text-[10px] rounded-full bg-[#272c28] text-[#e2e3df] border-[#404942]/50 hover:bg-[#323733]"
+              size="xs"
+              variant="tonal"
               onclick={applyCustomDateRange}
             >
               Apply
             </Button>
           </div>
 
-          <div class="flex items-center gap-1 bg-[#0c0f0d] border border-[#404942]/40 rounded-full p-1">
-            <Pill
-              active={sortBy === 'ms'}
-              class="rounded-full {sortBy === 'ms'
-                ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-                : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-              onclick={() => (sortBy = 'ms')}
-            >
-              <Clock class="h-3 w-3" />
-              <span>Hours</span>
-            </Pill>
-            <Pill
-              active={sortBy === 'plays'}
-              class="rounded-full {sortBy === 'plays'
-                ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-                : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-              onclick={() => (sortBy = 'plays')}
-            >
-              <Disc3 class="h-3 w-3" />
-              <span>Plays</span>
-            </Pill>
-          </div>
+          <M3ButtonGroup
+            options={sortOptions}
+            value={sortBy}
+            onchange={(val) => (sortBy = val as 'plays' | 'ms')}
+            size="sm"
+            variant="primary"
+            ariaLabel="Sort vault items"
+          />
         </div>
-      </GlassCard>
-
-      <!-- Hero Telemetry Band (4 M3 Expressive KPI Capsules) -->
-      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4" aria-label="Vault KPI telemetry">
-        <GlassCard
-          hoverable
-          padding="md"
-          class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none hover:bg-[#1d211e] hover:border-[#6de09f]/40 space-y-3"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
-                <Trophy class="h-4 w-4" />
-              </div>
-              <span class="text-xs font-semibold text-[#c0c9c0] truncate">Total Streams</span>
-            </div>
-            <Badge
-              variant="outline"
-              class="rounded-full bg-[#272c28] text-[#8afdb9] border-[#6de09f]/25 text-[9px] px-2 py-0.5"
-            >
-              ALL-TIME
-            </Badge>
-          </div>
-          {#if loadingKpi}
-            <Skeleton class="h-9 w-28 rounded-full" />
-          {:else}
-            <div>
-              <p class="text-3xl sm:text-4xl font-bold text-[#6de09f] tracking-tight tabular-nums leading-none">
-                {formatNumber(stats?.totalPlays ?? 0)}
-              </p>
-              <span class="text-xs text-[#8a938b] block mt-1.5">
-                Verified log events
-              </span>
-            </div>
-          {/if}
-        </GlassCard>
-
-        <GlassCard
-          hoverable
-          padding="md"
-          class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none hover:bg-[#1d211e] hover:border-[#b7c4ff]/40 space-y-3"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div class="rounded-2xl p-2.5 bg-[#364379] text-[#dde1ff] shrink-0">
-                <Clock class="h-4 w-4" />
-              </div>
-              <span class="text-xs font-semibold text-[#c0c9c0] truncate">Time Listened</span>
-            </div>
-            <Badge
-              variant="secondary"
-              class="rounded-full bg-[#364379] text-[#dde1ff] border-[#b7c4ff]/30 text-[9px] px-2 py-0.5"
-            >
-              HOURS
-            </Badge>
-          </div>
-          {#if loadingKpi}
-            <Skeleton class="h-9 w-28 rounded-full" />
-          {:else}
-            <div>
-              <p class="text-3xl sm:text-4xl font-bold text-[#b7c4ff] tracking-tight tabular-nums leading-none">
-                {formatNumber(Math.floor((stats?.totalMsPlayed ?? 0) / 3600000))}
-                <span class="text-base font-semibold text-[#c0c9c0]">hrs</span>
-              </p>
-              <span class="text-xs font-mono tabular-nums text-[#8a938b] block mt-1.5">
-                {formatNumber(Math.floor((stats?.totalMsPlayed ?? 0) / 60000))} total minutes
-              </span>
-            </div>
-          {/if}
-        </GlassCard>
-
-        <GlassCard
-          hoverable
-          padding="md"
-          class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none hover:bg-[#1d211e] hover:border-[#ffb599]/40 space-y-3"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div class="rounded-2xl p-2.5 bg-[#7d2d0a] text-[#ffdbce] shrink-0">
-                <CalendarDays class="h-4 w-4" />
-              </div>
-              <span class="text-xs font-semibold text-[#c0c9c0] truncate">First Logged</span>
-            </div>
-            <Badge
-              variant="accent"
-              class="rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 text-[9px] px-2 py-0.5"
-            >
-              GENESIS
-            </Badge>
-          </div>
-          {#if loadingKpi}
-            <Skeleton class="h-8 w-28 rounded-full" />
-          {:else}
-            <div>
-              <p class="text-xl sm:text-2xl font-bold text-[#ffb599] tracking-tight tabular-nums truncate leading-tight">
-                {formatDateCapsule(stats?.firstPlayDate)}
-              </p>
-              <span class="text-xs text-[#8a938b] block mt-1.5">
-                Account origin timestamp
-              </span>
-            </div>
-          {/if}
-        </GlassCard>
-
-        <GlassCard
-          hoverable
-          padding="md"
-          class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none hover:bg-[#1d211e] hover:border-[#f2a2e8]/40 space-y-3"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div class="rounded-2xl p-2.5 bg-[#f2a2e8]/15 text-[#f2a2e8] shrink-0">
-                <CalendarDays class="h-4 w-4" />
-              </div>
-              <span class="text-xs font-semibold text-[#c0c9c0] truncate">Latest Play</span>
-            </div>
-            <Badge
-              variant="outline"
-              class="rounded-full bg-[#f2a2e8]/15 text-[#f2a2e8] border-[#f2a2e8]/30 text-[9px] px-2 py-0.5"
-            >
-              RECENT
-            </Badge>
-          </div>
-          {#if loadingKpi}
-            <Skeleton class="h-8 w-28 rounded-full" />
-          {:else}
-            <div>
-              <p class="text-xl sm:text-2xl font-bold text-[#f2a2e8] tracking-tight tabular-nums truncate leading-tight">
-                {formatDateCapsule(stats?.lastPlayDate)}
-              </p>
-              <span class="text-xs text-[#8a938b] block mt-1.5">
-                Last historical event
-              </span>
-            </div>
-          {/if}
-        </GlassCard>
-      </section>
+      </M3Card>
 
       <!-- Background Enrichment & Recent Sync Bar -->
       <VaultEnrichmentEngine
+        bind:this={enrichmentEngineRef}
         userId={effectiveUserId}
         tracks={topTracks}
         onSyncComplete={handleSyncComplete}
@@ -760,25 +801,27 @@
             onSelectArtist: (artistName) => (selectedArtist = artistName)
           })}
         {:else}
-          <GlassCard
+          <M3Card
+            variant="filled"
+            radius="xl"
             padding="lg"
-            class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none space-y-2"
+            class="space-y-2"
           >
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2.5">
-                <span class="rounded-2xl p-2 bg-[#7d2d0a] text-[#ffdbce]">
+              <h2 class="type-title-large text-on-surface flex items-center gap-3">
+                <M3Shape shape="cookie6" size={38} tone="tertiary">
                   <BrainCircuit class="h-4 w-4" />
-                </span>
-                <span>Behavioral AI Hub (9 Server-Side ML Models)</span>
+                </M3Shape>
+                <span>Listening Intelligence (8 Models)</span>
               </h2>
-              <Badge variant="outline" class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50">
-                Slot Ready
+              <Badge variant="secondary">
+                Ready
               </Badge>
             </div>
-            <p class="text-xs sm:text-sm text-[#c0c9c0]">
-              Pass the <code class="text-[#6de09f] font-mono">mlHub</code> snippet prop to mount the 9 interactive ML intelligence models here.
+            <p class="type-body-medium text-on-surface-variant">
+              Connect the <code class="text-primary font-semibold">mlHub</code> slot to display the 9 interactive listening intelligence models.
             </p>
-          </GlassCard>
+          </M3Card>
         {/if}
       </section>
     {/if}

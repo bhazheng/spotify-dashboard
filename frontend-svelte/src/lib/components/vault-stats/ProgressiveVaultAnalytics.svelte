@@ -1,8 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Loader2 } from 'lucide-svelte';
   import { runStaggeredQueue } from '$lib/api/client';
-  import { Badge } from '$lib/components/ui';
+  import { Badge, M3Card, M3LoadingIndicator, M3WavyProgress } from '$lib/components/ui';
   import type {
     AlbumSummary,
     AnalyticsMetricType,
@@ -217,15 +216,18 @@
 
 <div class="space-y-6 pt-2">
   {#if loadedCount < CHART_ORDER.length}
-    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-full bg-[#191d1a] border border-[#404942]/40">
-      <div class="flex items-center gap-2 text-xs text-[#c0c9c0]">
-        <Loader2 class="h-3.5 w-3.5 animate-spin text-[#6de09f]" />
-        <span>Streaming staggered analytics suite ({loadedCount}/{CHART_ORDER.length} modules ready)</span>
+    <M3Card variant="filled" radius="xl" padding="sm" class="bg-surface-container-low space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 text-xs text-on-surface-variant">
+          <M3LoadingIndicator size="sm" contained={false} />
+          <span>Loading your listening charts</span>
+        </div>
+        <Badge variant="secondary" class="tabular-nums text-[11px] px-3 py-1">
+          {loadedCount} of {CHART_ORDER.length} ready
+        </Badge>
       </div>
-      <Badge variant="muted" class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 font-mono tabular-nums text-[10px] px-2.5 py-1">
-        Queue • {staggerDelayMs}ms
-      </Badge>
-    </div>
+      <M3WavyProgress value={loadedCount} max={CHART_ORDER.length} height={10} />
+    </M3Card>
   {/if}
 
   <!-- 1: Top Albums Vinyl Gallery -->

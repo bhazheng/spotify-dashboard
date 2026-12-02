@@ -1,25 +1,40 @@
 use std::collections::HashMap;
 
-use chrono::Timelike;
+use chrono::{Datelike, Timelike};
 
-use crate::time::utc_datetime;
+use crate::time::offset_datetime;
 use crate::types::{
     ArchetypeDimension, DateRangeFilter, MusicSignature, PersonalityProfile, PlayRecord,
 };
 
-/// Multi-dimensional psychological audio profiler (MBTI-style musical classification).
+const SESSION_GAP_MS: i64 = 30 * 60 * 1000;
+
+/// Multi-dimensional behavioral audio profiler (UTC default wrapper).
 pub fn run_profiling(
     all_plays: &[PlayRecord],
     date_range: Option<DateRangeFilter>,
 ) -> PersonalityProfile {
+    run_profiling_with_tz(all_plays, date_range, 0)
+}
+
+/// Multi-dimensional behavioral audio profiler using the user's local timezone offset
+/// (`tz_offset_minutes` follows JS `Date.getTimezoneOffset()`: `-420` = UTC+7).
+pub fn run_profiling_with_tz(
+    all_plays: &[PlayRecord],
+    date_range: Option<DateRangeFilter>,
+    tz_offset_minutes: i32,
+) -> PersonalityProfile {
+    let offset_ms = -(tz_offset_minutes as i64) * 60_000;
+
     let mut artist_counts: HashMap<&str, u64> = HashMap::new();
     let mut track_counts: HashMap<&str, u64> = HashMap::new();
+    let mut decade_counts: HashMap<i32, u64> = HashMap::new();
+    let mut valid_plays: Vec<(i64, i64)> = Vec::new();
 
     let mut total_plays: u64 = 0;
     let mut completed_plays: u64 = 0;
     let mut skipped_plays: u64 = 0;
     let mut nocturnal_plays: u64 = 0;
-    let mut total_ms: u64 = 0;
 
     for p in all_plays {
         if let Some(dr) = date_range {
@@ -32,7 +47,7 @@ pub fn run_profiling(
         }
 
         total_plays += 1;
-        total_ms += p.ms_played as u64;
+        valid_plays.push((p.ts, p.ms_played));
 
         let artist = p.master_metadata_album_artist_name.as_str();
         if !artist.is_empty() {
@@ -44,10 +59,15 @@ pub fn run_profiling(
             *track_counts.entry(track).or_insert(0) += 1;
         }
 
-        let dt = utc_datetime(p.ts);
+        let dt = offset_datetime(p.ts, offset_ms);
         let hr = dt.hour();
         if hr >= 21 || hr <= 5 {
             nocturnal_plays += 1;
+        }
+
+        let decade = (dt.year() / 10) * 10;
+        if decade >= 1990 {
+            *decade_counts.entry(decade).or_insert(0) += 1;
         }
 
         let r = p.reason_end.as_deref().unwrap_or("").to_lowercase();
@@ -63,13 +83,56 @@ pub fn run_profiling(
         return default_profile();
     }
 
+    // Real session endurance via 30-minute inter-play gap segmentation
+    if !valid_plays.windows(2).all(|w| w[0].0 <= w[1].0) {
+        valid_plays.sort_unstable_by_key(|&(ts, _)| ts);
+    }
+    let mut session_count: u64 = 0;
+    let mut total_session_ms: u64 = 0;
+    let mut current_session_ms: u64 = 0;
+    let mut prev_end_ts: Option<i64> = None;
+
+    for (ts, ms) in valid_plays {
+        let ms_u = ms.max(0) as u64;
+        if let Some(prev_end) = prev_end_ts {
+            if ts - prev_end > SESSION_GAP_MS {
+                session_count += 1;
+                total_session_ms += current_session_ms;
+                current_session_ms = ms_u;
+            } else {
+                current_session_ms += ms_u;
+            }
+        } else {
+            current_session_ms = ms_u;
+        }
+        prev_end_ts = Some(ts + ms);
+    }
+    if current_session_ms > 0 {
+        session_count += 1;
+        total_session_ms += current_session_ms;
+    }
+    let session_endurance_mins = if session_count > 0 {
+        ((total_session_ms as f64 / session_count as f64) / 60_000.0)
+            .round()
+            .max(1.0) as u64
+    } else {
+        4
+    };
+
+    // Real dominant listening era/decade
+    let top_decade = decade_counts
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)))
+        .map(|(dec, _)| format!("{dec}s"))
+        .unwrap_or_else(|| "2020s".to_string());
+
     // 1. Loyalty Score (concentration of top 5 artists)
     let mut sorted_artists: Vec<u64> = artist_counts.into_values().collect();
     sorted_artists.sort_unstable_by(|a, b| b.cmp(a));
     let top5_plays: u64 = sorted_artists.into_iter().take(5).sum();
     let loyalty_score = (((top5_plays as f64 / total_plays as f64) * 100.0).round() as u64).min(100);
 
-    // 2. Nocturnal Score
+    // 2. Nocturnal Score (local wall-clock time)
     let nocturnal_score =
         (((nocturnal_plays as f64 / total_plays as f64) * 100.0).round() as u64).min(100);
 
@@ -82,21 +145,21 @@ pub fn run_profiling(
         (((track_counts.len() as f64 / total_plays as f64) * 100.0).round() as u64).min(100);
 
     let (archetype_title, archetype_badge, tagline, summary) =
-        if loyalty_score >= 60 && nocturnal_score >= 50 {
+        if loyalty_score >= 50 && nocturnal_score >= 45 {
             (
                 "The Midnight Devotee",
                 "LOYAL NIGHT-OWL",
                 "Deep, repetitive listening under the cover of darkness.",
                 "You build intimate, lasting bonds with a tight circle of artists, frequently looping full records during nocturnal focus hours.",
             )
-        } else if unique_track_ratio >= 55 && patience_score <= 60 {
+        } else if unique_track_ratio >= 50 && patience_score <= 65 {
             (
                 "The Hyper-Genre Nomad",
                 "SONIC EXPLORER",
                 "Fast-paced exploration across eclectic catalogs.",
                 "You treat Spotify like an endless auditory banquet. You skim through playlists rapidly, hunting for that single spark of novel euphoria.",
             )
-        } else if patience_score >= 80 && loyalty_score >= 50 {
+        } else if patience_score >= 80 && loyalty_score >= 40 {
             (
                 "The Album Purist",
                 "DEEP IMMERSION",
@@ -110,7 +173,7 @@ pub fn run_profiling(
                 "Energizing soundtracks calibrated for daylight rhythm.",
                 "Your listening fuels your daytime flow, balancing focus, vitality, and upbeat harmonic clarity across daily rituals.",
             )
-        } else if loyalty_score >= 70 {
+        } else if loyalty_score >= 60 {
             (
                 "The Monolithic Loyalist",
                 "ARTIST CHAMPION",
@@ -127,7 +190,7 @@ pub fn run_profiling(
         };
 
     let dominant_traits = vec![
-        if loyalty_score > 50 {
+        if loyalty_score > 40 {
             "High Artist Loyalty".to_string()
         } else {
             "Eclectic Breadth".to_string()
@@ -155,10 +218,10 @@ pub fn run_profiling(
             left_label: "Broad Explorer".to_string(),
             right_label: "Fierce Loyalist".to_string(),
             score: loyalty_score,
-            description: if loyalty_score > 50 {
-                format!("{loyalty_score}% of your streams belong to your top rotations.")
+            description: if loyalty_score > 40 {
+                format!("{loyalty_score}% of your streams belong to your top 5 artists.")
             } else {
-                "You spread your listening widely across diverse artists.".to_string()
+                format!("Top 5 artists account for {loyalty_score}% of plays — broad catalog spread.")
             },
         },
         ArchetypeDimension {
@@ -167,9 +230,9 @@ pub fn run_profiling(
             right_label: "Midnight Phantom".to_string(),
             score: nocturnal_score,
             description: if nocturnal_score > 40 {
-                format!("{nocturnal_score}% of sessions happen in late night hours.")
+                format!("{nocturnal_score}% of plays occur during late-night local hours (21:00–05:00).")
             } else {
-                "Your primary listening occurs during active daytime hours.".to_string()
+                format!("{}% of your listening happens during active daytime hours.", 100 - nocturnal_score)
             },
         },
         ArchetypeDimension {
@@ -188,12 +251,12 @@ pub fn run_profiling(
             left_label: "One-Off Glancer".to_string(),
             right_label: "Obsessive Looper".to_string(),
             score: repeat_score,
-            description: "Measures how often you re-play identical songs versus exploring unplayed catalog.".to_string(),
+            description: format!(
+                "{repeat_score}% repeat intensity across {} unique tracks.",
+                track_counts.len()
+            ),
         },
     ];
-
-    let avg_mins = ((total_ms as f64 / total_plays as f64) / 60_000.0).round() as u64;
-    let session_endurance_mins = if avg_mins == 0 { 4 } else { avg_mins };
 
     PersonalityProfile {
         archetype_title: archetype_title.to_string(),
@@ -203,7 +266,7 @@ pub fn run_profiling(
         dominant_traits,
         dimensions,
         music_signature: MusicSignature {
-            top_decade: "2020s".to_string(),
+            top_decade,
             loyalty_rate: loyalty_score,
             nocturnal_ratio: nocturnal_score,
             skip_tolerance: patience_score,

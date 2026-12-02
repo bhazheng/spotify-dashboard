@@ -3,23 +3,35 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#111412" />
-    <title>Spotify Analytics Dashboard &amp; Lifetime Audio Vault</title>
+    <meta name="theme-color" content="#101512" />
+    <title>Soundwave — Spotify Studio &amp; Lifetime Audio Vault</title>
     <meta
       name="description"
-      content="Deep music analytics, real-time audio telemetry, and machine learning intelligence."
+      content="Editorial music analytics, live Spotify studio telemetry, and lifetime listening vault intelligence."
     />
+    <script>
+      (function () {
+        try {
+          var valid = ['mint', 'plum', 'coral', 'indigo'];
+          var stored = localStorage.getItem('m3e_seed');
+          var seed = stored && valid.indexOf(stored) !== -1 ? stored : 'mint';
+          document.documentElement.dataset.seed = seed;
+        } catch (e) {
+          document.documentElement.dataset.seed = 'mint';
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,75..125,400..800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     %sveltekit.head%
   </head>
   <body
     data-sveltekit-preload-data="hover"
-    class="min-h-full flex flex-col bg-background text-foreground font-sans selection:bg-primary/25"
+    class="min-h-full flex flex-col bg-surface text-on-surface font-sans selection:bg-primary/25"
   >
     <div style="display: contents">%sveltekit.body%</div>
   </body>

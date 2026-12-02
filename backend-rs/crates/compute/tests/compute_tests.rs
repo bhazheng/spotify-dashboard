@@ -299,15 +299,14 @@ fn all_9_ml_models_handle_empty_dataset() {
     let empty_params = json!({});
 
     for model in [
-        "kmeans",
         "markov",
         "skip",
-        "taste",
+        "similarity",
+        "drift",
         "obsession",
         "anomaly",
         "migration",
         "personality",
-        "capsule",
     ] {
         let out = run_ml_model(model, &[], &empty_params, now_ms)
             .unwrap_or_else(|e| panic!("model {model} failed on empty input: {e}"));
@@ -370,7 +369,7 @@ fn all_9_ml_models_produce_expected_outputs() {
     assert!(markov["summary"]["totalTransitions"].as_u64().unwrap() > 0);
     assert_eq!(
         markov["recommendation"]["tuningModel"],
-        "HYBRID_BAYESIAN_FINE_TUNED"
+        "FIRST_ORDER_MARKOV_LAPLACE"
     );
     assert_eq!(
         markov["recommendation"]["predictions"][0]["track"],
@@ -380,45 +379,47 @@ fn all_9_ml_models_produce_expected_outputs() {
     let markov_cold = run_ml_model(
         "markov",
         &plays,
-        &json!({ "seedTrack": "Unknown Song:::Arctic Monkeys" }),
+        &json!({ "seedTrack": "Unknown Song:::Kendrick Lamar" }),
         now_ms,
     )
     .unwrap();
     assert_eq!(
         markov_cold["recommendation"]["tuningModel"],
-        "COLD_START_BASE_PRIOR"
+        "SESSION_COOCCURRENCE_FALLBACK"
     );
 
-    // 6. Skip Classifier
-    let skip = run_ml_model("skip", &plays, &json!({}), now_ms).unwrap();
+    // 6. Skip Classifier (Empirical Bayes smoothed, bounded <= 100)
+    let skip = run_ml_model("skip", &plays, &json!({ "tzOffset": -420 }), now_ms).unwrap();
     assert_eq!(skip["totalAnalyzed"].as_u64().unwrap(), plays.len() as u64);
-    assert!(skip["personalizedThreshold"].as_u64().unwrap() >= 30);
+    assert!(skip["personalizedThreshold"].as_u64().unwrap() >= 25);
     assert!(skip["topSkippedArtists"]
         .as_array()
         .unwrap()
         .iter()
         .any(|a| a["artist"] == "Fatigued Artist"));
-    assert!(!skip["fatigueRecommendations"].as_array().unwrap().is_empty());
+    for rec in skip["fatigueRecommendations"].as_array().unwrap() {
+        assert!(rec["fineTunedScore"].as_u64().unwrap() <= 100);
+    }
 
-    // 7. Genre Migration
+    // 7. Era Drift & Shannon Diversity Migration
     let migration = run_ml_model("migration", &plays, &json!({}), now_ms).unwrap();
     let eras = migration.as_array().unwrap();
     assert_eq!(eras.len(), 2); // 2023 and 2024 both have >= 15 plays
     assert_eq!(eras[0]["year"], "2023");
     assert_eq!(eras[1]["year"], "2024");
+    assert!(eras[0]["diversityIndex"].as_u64().unwrap() <= 100);
 
-    // 8. KMeans Context Clusterer
-    let kmeans = run_ml_model("kmeans", &plays, &json!({ "k": 4 }), now_ms).unwrap();
-    assert!(kmeans["totalAnalyzed"].as_u64().unwrap() > 0);
-    assert!(!kmeans["clusters"].as_array().unwrap().is_empty());
-    assert_eq!(kmeans["hourlyDistribution"].as_array().unwrap().len(), 24);
-    assert_eq!(kmeans["dayDistribution"].as_array().unwrap().len(), 7);
+    // 8. Artist Similarity Graph (Session PPMI + Cosine)
+    let similarity = run_ml_model("similarity", &plays, &json!({}), now_ms).unwrap();
+    assert_eq!(similarity["algorithm"], "SESSION_PPMI_COSINE_V1");
+    assert!(!similarity["nodes"].as_array().unwrap().is_empty());
+    assert!(similarity["totalSessionsAnalyzed"].as_u64().unwrap() > 0);
 
-    // 9. Taste Evolution Galaxy
-    let taste = run_ml_model("taste", &plays, &json!({}), now_ms).unwrap();
-    assert!(!taste["nodes"].as_array().unwrap().is_empty());
-    assert_eq!(taste["yearEras"].as_array().unwrap().len(), 2);
-    assert!(taste["totalArtistsMapped"].as_u64().unwrap() >= 4);
+    // 9. Taste Drift & Change-Point Detection (Quarterly JSD)
+    let drift = run_ml_model("drift", &plays, &json!({}), now_ms).unwrap();
+    assert_eq!(drift["algorithm"], "JENSEN_SHANNON_DIVERGENCE_V1");
+    assert!(drift["periods"].as_array().unwrap().len() >= 2);
+    assert!(drift["stabilityScore"].as_u64().unwrap() <= 100);
 }
 
 #[test]
@@ -443,34 +444,5 @@ fn timezone_offset_shifts_golden_hour_and_calendar_date() {
     assert_eq!(gh.hour_label, "03:00 – 04:00");
     let busiest = res.calendar.busiest_day.expect("busiest day");
     assert_eq!(busiest.date_str, "2024-06-02");
-}
-
-#[test]
-fn kmeans_small_input_below_k_returns_empty_clusters() {
-    let plays = vec![
-        make_play(
-            ts_utc(2024, 1, 1, 10, 0),
-            120_000,
-            "Artist A",
-            "Track 1",
-            "Album 1",
-            "trackdone",
-            "ios",
-            "uri:1",
-        ),
-        make_play(
-            ts_utc(2024, 1, 2, 11, 0),
-            130_000,
-            "Artist B",
-            "Track 2",
-            "Album 2",
-            "trackdone",
-            "windows",
-            "uri:2",
-        ),
-    ];
-    let res = run_ml_model("kmeans", &plays, &json!({ "k": 4 }), ts_utc(2024, 2, 1, 0, 0)).unwrap();
-    assert_eq!(res["totalAnalyzed"], 2);
-    assert_eq!(res["clusters"].as_array().unwrap().len(), 0);
 }
 

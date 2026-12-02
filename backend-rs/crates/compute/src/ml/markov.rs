@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::time::round_4;
 use crate::types::{
@@ -7,20 +7,7 @@ use crate::types::{
 };
 
 const SESSION_GAP_MS: i64 = 25 * 60 * 1000;
-
-fn artist_harmonic_priors(artist_lower: &str) -> &'static [&'static str] {
-    match artist_lower {
-        "arctic monkeys" => &["the strokes", "the 1975", "franz ferdinand", "foals"],
-        "the strokes" => &["arctic monkeys", "phoenix", "interpol", "vampire weekend"],
-        "kendrick lamar" => &["j. cole", "kanye west", "travis scott", "tyler, the creator"],
-        "taylor swift" => &["olivia rodrigo", "phoebe bridgers", "sabrina carpenter", "lorde"],
-        "radiohead" => &["the smile", "thom yorke", "portishead", "massive attack"],
-        "daft punk" => &["justice", "kavinsky", "gesaffelstein", "breakbot"],
-        "tame impala" => &["pond", "unknown mortal orchestra", "mgmt", "mac demarco"],
-        "the weeknd" => &["gesaffelstein", "kavinsky", "lana del rey", "post malone"],
-        _ => &[],
-    }
-}
+const TOP_SEED_LIMIT: usize = 200;
 
 #[derive(Clone)]
 struct TrackMeta {
@@ -28,7 +15,8 @@ struct TrackMeta {
     spotify_uri: Option<String>,
 }
 
-/// Builds the Markov transition matrix and returns predictions with album metadata.
+/// Builds a 1st-order Markov transition matrix paired with data-driven session
+/// co-occurrence fallback (zero hardcoded artist lists) and a lean top-200 seed catalog.
 pub fn build_transition_matrix(
     all_plays: &[PlayRecord],
     date_range: Option<DateRangeFilter>,
@@ -49,9 +37,79 @@ pub fn build_transition_matrix(
     let mut transitions: HashMap<String, HashMap<String, u64>> = HashMap::new();
     let mut track_counts: HashMap<String, u64> = HashMap::new();
     let mut track_metadata_map: HashMap<String, TrackMeta> = HashMap::new();
-    let mut artist_tracks_map: HashMap<String, Vec<String>> = HashMap::new();
+    let mut artist_cooccurrence: HashMap<String, HashMap<String, u64>> = HashMap::new();
+    let mut artist_top_tracks: HashMap<String, HashMap<String, u64>> = HashMap::new();
 
     let mut total_transitions_count: u64 = 0;
+
+    // Track session-level artist sets for data-driven cold-start co-occurrence fallback
+    let mut current_session_artists: HashSet<String> = HashSet::new();
+    let mut prev_session_end: Option<i64> = None;
+
+    let flush_session = |session_artists: &mut HashSet<String>,
+                         cooc: &mut HashMap<String, HashMap<String, u64>>| {
+        if session_artists.len() >= 2 && session_artists.len() <= 25 {
+            let list: Vec<String> = session_artists.iter().cloned().collect();
+            for i in 0..list.len() {
+                for j in (i + 1)..list.len() {
+                    *cooc
+                        .entry(list[i].clone())
+                        .or_default()
+                        .entry(list[j].clone())
+                        .or_insert(0) += 1;
+                    *cooc
+                        .entry(list[j].clone())
+                        .or_default()
+                        .entry(list[i].clone())
+                        .or_insert(0) += 1;
+                }
+            }
+        }
+        session_artists.clear();
+    };
+
+    for play in &filtered {
+        if play.ms_played < 20_000 {
+            continue;
+        }
+        let artist_lower = play.master_metadata_album_artist_name.trim().to_lowercase();
+        let track_name = play.master_metadata_track_name.trim();
+        if artist_lower.is_empty() || track_name.is_empty() {
+            continue;
+        }
+
+        if let Some(prev_end) = prev_session_end {
+            if play.ts - prev_end > SESSION_GAP_MS {
+                flush_session(&mut current_session_artists, &mut artist_cooccurrence);
+            }
+        }
+        current_session_artists.insert(artist_lower.clone());
+        prev_session_end = Some(play.ts + play.ms_played);
+
+        let track_key = format!(
+            "{}:::{}",
+            track_name,
+            play.master_metadata_album_artist_name.trim()
+        );
+        *artist_top_tracks
+            .entry(artist_lower)
+            .or_default()
+            .entry(track_key.clone())
+            .or_insert(0) += 1;
+
+        if !track_metadata_map.contains_key(&track_key)
+            && (play.album_image_url.is_some() || play.spotify_track_uri.is_some())
+        {
+            track_metadata_map.insert(
+                track_key,
+                TrackMeta {
+                    album_image_url: play.album_image_url.clone(),
+                    spotify_uri: play.spotify_track_uri.clone(),
+                },
+            );
+        }
+    }
+    flush_session(&mut current_session_artists, &mut artist_cooccurrence);
 
     for pair in filtered.windows(2) {
         let current = pair[0];
@@ -64,18 +122,17 @@ pub fn build_transition_matrix(
             continue;
         }
 
-        let current_track = if current.master_metadata_track_name.is_empty() {
-            "Unknown"
-        } else {
-            current.master_metadata_track_name.as_str()
-        };
-        let current_artist = current.master_metadata_album_artist_name.as_str();
-        let next_track = if next.master_metadata_track_name.is_empty() {
-            "Unknown"
-        } else {
-            next.master_metadata_track_name.as_str()
-        };
-        let next_artist = next.master_metadata_album_artist_name.as_str();
+        let current_track = current.master_metadata_track_name.trim();
+        let current_artist = current.master_metadata_album_artist_name.trim();
+        let next_track = next.master_metadata_track_name.trim();
+        let next_artist = next.master_metadata_album_artist_name.trim();
+        if current_track.is_empty()
+            || current_artist.is_empty()
+            || next_track.is_empty()
+            || next_artist.is_empty()
+        {
+            continue;
+        }
 
         let from_key = format!("{current_track}:::{current_artist}");
         let to_key = format!("{next_track}:::{next_artist}");
@@ -85,35 +142,6 @@ pub fn build_transition_matrix(
         }
 
         *track_counts.entry(from_key.clone()).or_insert(0) += 1;
-
-        if !track_metadata_map.contains_key(&from_key)
-            && (current.album_image_url.is_some() || current.spotify_track_uri.is_some())
-        {
-            track_metadata_map.insert(
-                from_key.clone(),
-                TrackMeta {
-                    album_image_url: current.album_image_url.clone(),
-                    spotify_uri: current.spotify_track_uri.clone(),
-                },
-            );
-        }
-        if !track_metadata_map.contains_key(&to_key)
-            && (next.album_image_url.is_some() || next.spotify_track_uri.is_some())
-        {
-            track_metadata_map.insert(
-                to_key.clone(),
-                TrackMeta {
-                    album_image_url: next.album_image_url.clone(),
-                    spotify_uri: next.spotify_track_uri.clone(),
-                },
-            );
-        }
-
-        let a_lower = next_artist.to_lowercase();
-        let a_list = artist_tracks_map.entry(a_lower).or_default();
-        if !a_list.contains(&to_key) {
-            a_list.push(to_key.clone());
-        }
 
         let from_map = transitions.entry(from_key).or_default();
         *from_map.entry(to_key).or_insert(0) += 1;
@@ -148,7 +176,12 @@ pub fn build_transition_matrix(
 
     let mut top_tracks_sorted: Vec<(String, u64)> = track_counts.into_iter().collect();
     top_tracks_sorted.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    let top_track_list: Vec<String> = top_tracks_sorted.into_iter().map(|(k, _)| k).collect();
+    // Cap seed list to top 200 tracks to avoid bloating JSON payloads (was 236 KB!)
+    let top_track_list: Vec<String> = top_tracks_sorted
+        .into_iter()
+        .take(TOP_SEED_LIMIT)
+        .map(|(k, _)| k)
+        .collect();
 
     let seed = seed_track_query
         .map(str::trim)
@@ -162,6 +195,7 @@ pub fn build_transition_matrix(
 
         if let Some(from_map) = transitions.get(&seed_key).filter(|m| !m.is_empty()) {
             let total_from_seed: u64 = from_map.values().sum();
+            let unique_next = from_map.len() as f64;
             let mut predictions: Vec<MarkovPrediction> = from_map
                 .iter()
                 .map(|(to_key, &cnt)| {
@@ -171,9 +205,11 @@ pub fn build_transition_matrix(
                     let meta = track_metadata_map.get(to_key);
 
                     let user_prob = cnt as f64 / total_from_seed.max(1) as f64;
-                    let alpha = (0.5 + (cnt as f64 / 10.0) * 0.45).min(0.95);
-                    let fine_tuned_score =
-                        ((user_prob * alpha + (1.0 - alpha) * 0.1) * 100.0).round() as u64;
+                    // Laplace-smoothed transition confidence (bounded 1..=100)
+                    let smoothed = ((cnt as f64 + 0.5)
+                        / (total_from_seed as f64 + 0.5 * unique_next.max(2.0)))
+                        .clamp(0.0, 1.0);
+                    let fine_tuned_score = ((smoothed * 100.0).round() as u64).clamp(1, 100);
 
                     let confidence = if cnt >= 4 {
                         "High"
@@ -186,7 +222,7 @@ pub fn build_transition_matrix(
                     MarkovPrediction {
                         track: t_name,
                         artist: a_name,
-                        probability: (user_prob * 100.0).round() as u64,
+                        probability: ((user_prob * 100.0).round() as u64).min(100),
                         count: cnt,
                         confidence: confidence.to_string(),
                         fine_tuned_score,
@@ -197,9 +233,9 @@ pub fn build_transition_matrix(
                 .collect();
 
             predictions.sort_by(|a, b| {
-                b.fine_tuned_score
-                    .cmp(&a.fine_tuned_score)
-                    .then_with(|| b.count.cmp(&a.count))
+                b.count
+                    .cmp(&a.count)
+                    .then_with(|| b.fine_tuned_score.cmp(&a.fine_tuned_score))
                     .then_with(|| a.track.cmp(&b.track))
             });
             predictions.truncate(6);
@@ -209,28 +245,46 @@ pub fn build_transition_matrix(
                 seed_album_image_url: seed_meta.and_then(|m| m.album_image_url.clone()),
                 predictions,
                 total_transitions_from_seed: total_from_seed,
-                tuning_model: "HYBRID_BAYESIAN_FINE_TUNED".to_string(),
+                tuning_model: "FIRST_ORDER_MARKOV_LAPLACE".to_string(),
             }
         } else {
-            let related = artist_harmonic_priors(&seed_artist.to_lowercase());
+            // Data-driven session co-occurrence fallback for unseen seeds
+            let seed_art_lower = seed_artist.trim().to_lowercase();
             let mut predictions: Vec<MarkovPrediction> = Vec::new();
-            for &rel_art in related {
-                if let Some(matched_songs) = artist_tracks_map.get(rel_art) {
-                    for s_key in matched_songs.iter().take(2) {
-                        let mut parts = s_key.splitn(2, ":::");
-                        let t_name = parts.next().unwrap_or("").to_string();
-                        let a_name = parts.next().unwrap_or("").to_string();
-                        let meta = track_metadata_map.get(s_key);
-                        predictions.push(MarkovPrediction {
-                            track: t_name,
-                            artist: a_name,
-                            probability: 65,
-                            count: 1,
-                            confidence: "Emerging".to_string(),
-                            fine_tuned_score: 65,
-                            album_image_url: meta.and_then(|m| m.album_image_url.clone()),
-                            spotify_uri: meta.and_then(|m| m.spotify_uri.clone()),
-                        });
+            if let Some(neighbors) = artist_cooccurrence.get(&seed_art_lower) {
+                let mut ranked: Vec<(&String, u64)> =
+                    neighbors.iter().map(|(k, &v)| (k, v)).collect();
+                ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+                let max_cooc = ranked.first().map(|r| r.1).unwrap_or(1).max(1) as f64;
+
+                for (rel_artist, cooc_cnt) in ranked.into_iter().take(6) {
+                    if let Some(tracks_map) = artist_top_tracks.get(rel_artist) {
+                        if let Some((best_key, _)) = tracks_map
+                            .iter()
+                            .filter(|(k, _)| *k != &seed_key)
+                            .max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))
+                        {
+                            let mut parts = best_key.splitn(2, ":::");
+                            let t_name = parts.next().unwrap_or("").to_string();
+                            let a_name = parts.next().unwrap_or("").to_string();
+                            let meta = track_metadata_map.get(best_key);
+                            let score =
+                                (((cooc_cnt as f64 / max_cooc) * 75.0).round() as u64).clamp(15, 85);
+                            predictions.push(MarkovPrediction {
+                                track: t_name,
+                                artist: a_name,
+                                probability: score,
+                                count: cooc_cnt,
+                                confidence: if cooc_cnt >= 3 {
+                                    "Medium".to_string()
+                                } else {
+                                    "Emerging".to_string()
+                                },
+                                fine_tuned_score: score,
+                                album_image_url: meta.and_then(|m| m.album_image_url.clone()),
+                                spotify_uri: meta.and_then(|m| m.spotify_uri.clone()),
+                            });
+                        }
                     }
                 }
             }
@@ -241,15 +295,15 @@ pub fn build_transition_matrix(
                 seed_album_image_url: seed_meta.and_then(|m| m.album_image_url.clone()),
                 predictions,
                 total_transitions_from_seed: 0,
-                tuning_model: "COLD_START_BASE_PRIOR".to_string(),
+                tuning_model: "SESSION_COOCCURRENCE_FALLBACK".to_string(),
             }
         }
     });
 
     let tuning_status = if total_transitions_count > 100 {
-        "Bayesian Fine-Tuned on Personal Catalog"
+        "Laplace-Smoothed Markov Chain Active"
     } else {
-        "Cold-Start Transfer Prior Active"
+        "Session Co-Occurrence Fallback Active"
     };
 
     MarkovResult {

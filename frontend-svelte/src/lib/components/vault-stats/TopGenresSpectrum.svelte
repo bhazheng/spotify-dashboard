@@ -1,7 +1,15 @@
 <script lang="ts">
   import { Clock, Disc3, Layers, PieChart, Sparkles, Tags } from 'lucide-svelte';
   import { formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Badge, GlassCard, Pill, Skeleton } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Badge,
+    M3ButtonGroup,
+    M3Card,
+    M3Shape,
+    Skeleton,
+    type M3ButtonGroupOption
+  } from '$lib/components/ui';
   import type { DateRangeFilter, TopGenresAnalytics } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
   import { M3E_CHART_PALETTE } from './m3e-palette';
@@ -52,6 +60,11 @@
     )
   );
 
+  const metricOptions: M3ButtonGroupOption[] = [
+    { value: 'hours', label: 'Hours', icon: Clock as unknown as M3ButtonGroupOption['icon'] },
+    { value: 'plays', label: 'Plays', icon: Disc3 as unknown as M3ButtonGroupOption['icon'] }
+  ];
+
   async function loadStandalone() {
     internalLoading = true;
     internalError = null;
@@ -82,58 +95,37 @@
   }
 </script>
 
-<GlassCard
-  padding="none"
-  class="overflow-hidden h-full rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
->
-  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden h-full">
+  <div class="p-5 sm:p-6 pb-4 bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-start gap-3">
-      <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
+      <M3Shape shape="flower" size={42} tone="primary">
         <Tags class="h-4 w-4" />
-      </div>
+      </M3Shape>
       <div>
-        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
+        <h3 class="type-title-large text-on-surface">
           Top Genres &amp; Sound Spectrum
         </h3>
-        <p class="text-xs text-[#c0c9c0] mt-0.5">
-          Categorical frequency breakdown, dominant sound anchors, and volume distribution.
+        <p class="type-body-medium text-xs text-on-surface-variant mt-0.5">
+          Genre frequency breakdown, dominant anchors, and listening share.
         </p>
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2.5">
       {#if dominantGenre}
-        <Badge
-          variant="primary"
-          class="hidden md:inline-flex rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 px-3 py-1 text-[11px] font-semibold capitalize"
-        >
+        <Badge variant="primary" class="hidden md:inline-flex px-3 py-1 text-[11px] capitalize">
           <Sparkles class="h-3 w-3" />
-          <span>Anchor: {dominantGenre.name} ({dominantGenre.percentage}%)</span>
+          <span>{dominantGenre.name} ({dominantGenre.percentage}%)</span>
         </Badge>
       {/if}
 
-      <div class="flex items-center gap-1 bg-[#0c0f0d] border border-[#404942]/40 rounded-full p-1 shrink-0">
-        <Pill
-          active={metricMode === 'hours'}
-          class="rounded-full {metricMode === 'hours'
-            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-            : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-          onclick={() => (metricMode = 'hours')}
-        >
-          <Clock class="h-3 w-3" />
-          <span>Hours</span>
-        </Pill>
-        <Pill
-          active={metricMode === 'plays'}
-          class="rounded-full {metricMode === 'plays'
-            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-            : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-          onclick={() => (metricMode = 'plays')}
-        >
-          <Disc3 class="h-3 w-3" />
-          <span>Plays</span>
-        </Pill>
-      </div>
+      <M3ButtonGroup
+        options={metricOptions}
+        value={metricMode}
+        onchange={(val) => (metricMode = val as 'hours' | 'plays')}
+        size="sm"
+        ariaLabel="Genre metric"
+      />
     </div>
   </div>
 
@@ -158,45 +150,45 @@
     {:else if genresList.length > 0}
       {#if dominantGenre}
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-            <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-              <Sparkles class="h-3.5 w-3.5 text-[#6de09f]" />
-              Dominant Sound Anchor
+          <M3Card variant="tonal-primary" radius="lg" padding="sm" class="space-y-1">
+            <span class="type-label-medium text-on-primary-container/80 flex items-center gap-1.5">
+              <Sparkles class="h-3.5 w-3.5" />
+              <span>Dominant Sound</span>
             </span>
-            <p class="text-base sm:text-lg font-bold tracking-tight capitalize text-[#6de09f] truncate">
+            <p class="type-title-large capitalize text-on-primary-container truncate">
               {dominantGenre.name}
             </p>
-            <span class="text-[11px] font-mono tabular-nums text-[#8a938b]">
+            <span class="text-xs tabular-nums text-on-primary-container/80 block">
               {dominantGenre.hours}h • {dominantGenre.percentage}% share
             </span>
-          </div>
+          </M3Card>
 
-          <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-            <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-              <Layers class="h-3.5 w-3.5 text-[#b7c4ff]" />
-              Genre Breadth
+          <M3Card variant="tonal-secondary" radius="lg" padding="sm" class="space-y-1">
+            <span class="type-label-medium text-on-secondary-container/80 flex items-center gap-1.5">
+              <Layers class="h-3.5 w-3.5" />
+              <span>Genre Breadth</span>
             </span>
-            <p class="text-base sm:text-lg font-bold tracking-tight tabular-nums text-[#b7c4ff]">
-              {totalGenresMapped} Distinct Styles
+            <p class="type-title-large tabular-nums text-on-secondary-container">
+              {totalGenresMapped} Styles
             </p>
-            <span class="text-[11px] text-[#8a938b]">
-              Catalog sound diversity
+            <span class="text-xs text-on-secondary-container/80 block">
+              Distinct catalog tags
             </span>
-          </div>
+          </M3Card>
 
-          <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-2.5 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-[11px]">
-              <span class="text-[#c0c9c0] font-medium flex items-center gap-1.5">
-                <PieChart class="h-3.5 w-3.5 text-[#ffb599]" />
-                Top 5 Share
+          <M3Card variant="elevated" radius="lg" padding="sm" class="space-y-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs">
+              <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+                <PieChart class="h-3.5 w-3.5 text-tertiary" />
+                <span>Top 5 Share</span>
               </span>
-              <span class="text-[#ffb599] font-mono tabular-nums font-bold">
+              <span class="text-tertiary tabular-nums font-bold">
                 {topFive.reduce((acc, g) => acc + g.percentage, 0)}%
               </span>
             </div>
 
             <!-- Proportional M3 Expressive Stacked Pill Bar -->
-            <div class="h-3 w-full bg-[#0c0f0d] rounded-full overflow-hidden flex gap-0.5 p-0.5">
+            <div class="h-3 w-full bg-surface-container-highest rounded-full overflow-hidden flex gap-0.5 p-0.5">
               {#each topFive as g, idx (g.name)}
                 <div
                   style:width="{Math.max(4, g.percentage)}%"
@@ -207,7 +199,7 @@
               {/each}
             </div>
 
-            <div class="flex items-center gap-2.5 overflow-x-auto text-[10px] text-[#c0c9c0] pt-0.5 custom-scrollbar">
+            <div class="flex items-center gap-2.5 overflow-x-auto text-[11px] text-on-surface-variant pt-0.5 custom-scrollbar">
               {#each topFive as g, idx (g.name)}
                 <span class="flex items-center gap-1.5 shrink-0">
                   <span
@@ -218,37 +210,37 @@
                 </span>
               {/each}
             </div>
-          </div>
+          </M3Card>
         </div>
       {/if}
 
       <!-- SVG Horizontal Distribution Bar Chart -->
-      <div class="relative w-full min-w-0 p-3 sm:p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/35">
+      <div class="relative w-full min-w-0 p-3.5 sm:p-5 rounded-[24px] bg-surface-container-low">
         <svg
-          viewBox="0 0 600 {Math.max(160, topEight.length * 28 + 24)}"
-          class="w-full h-auto max-h-[240px] select-none"
+          viewBox="0 0 960 {Math.max(190, topEight.length * 32 + 28)}"
+          class="w-full h-auto select-none"
           role="img"
           aria-label="Top genres volume distribution"
         >
           {#each [0, 0.25, 0.5, 0.75, 1] as ratio (ratio)}
-            {@const xPos = 155 + ratio * 370}
+            {@const xPos = 220 + ratio * 645}
             <line
               x1={xPos}
-              y1={4}
+              y1={6}
               x2={xPos}
-              y2={topEight.length * 28}
-              stroke="#404942"
-              stroke-opacity="0.4"
+              y2={topEight.length * 32}
+              stroke="var(--md-sys-color-outline-variant)"
+              stroke-opacity="0.45"
               stroke-dasharray="3 3"
               stroke-width="1"
             />
             <text
               x={xPos}
-              y={topEight.length * 28 + 16}
+              y={topEight.length * 32 + 18}
               text-anchor="middle"
-              fill="#8a938b"
-              font-size="9"
-              font-family="ui-monospace, monospace"
+              fill="var(--md-sys-color-outline)"
+              font-size="10.5"
+              font-family="var(--font-mono)"
             >
               {metricMode === 'hours'
                 ? `${(maxBarVal * ratio).toFixed(0)}h`
@@ -258,8 +250,8 @@
 
           {#each topEight as genre, idx (genre.name)}
             {@const val = metricMode === 'hours' ? genre.hours : genre.plays}
-            {@const barW = Math.max(12, (val / maxBarVal) * 370)}
-            {@const y = idx * 28 + 4}
+            {@const barW = Math.max(14, (val / maxBarVal) * 645)}
+            {@const y = idx * 32 + 6}
             {@const color = GENRE_PALETTE[idx % GENRE_PALETTE.length]}
             <g
               class="cursor-pointer"
@@ -272,41 +264,43 @@
               onblur={() => (hoveredIdx = null)}
             >
               <text
-                x={145}
+                x={206}
                 y={y + 11}
                 text-anchor="end"
                 dominant-baseline="middle"
-                fill="#e2e3df"
-                font-size="10.5"
+                fill="var(--md-sys-color-on-surface)"
+                font-size="12"
                 font-weight="500"
+                font-family="var(--font-sans)"
               >
-                {genre.name.length > 18 ? `${genre.name.slice(0, 17)}...` : genre.name}
+                {genre.name.length > 26 ? `${genre.name.slice(0, 25)}...` : genre.name}
               </text>
 
               <rect
-                x={155}
+                x={220}
                 y={y + 3}
-                width={370}
-                height={15}
-                rx={7.5}
-                fill="#272c28"
+                width={645}
+                height={16}
+                rx={8}
+                fill="var(--md-sys-color-surface-container-high)"
               />
               <rect
-                x={155}
+                x={220}
                 y={y + 3}
                 width={barW}
-                height={15}
-                rx={7.5}
+                height={16}
+                rx={8}
                 fill={color}
-                opacity={hoveredIdx === null || hoveredIdx === idx ? 0.95 : 0.45}
+                opacity={hoveredIdx === null || hoveredIdx === idx ? 0.95 : 0.42}
               />
               <text
-                x={155 + barW + 8}
+                x={877}
                 y={y + 11}
                 dominant-baseline="middle"
-                fill="#c0c9c0"
-                font-size="9.5"
-                font-family="ui-monospace, monospace"
+                fill="var(--md-sys-color-on-surface-variant)"
+                font-size="11"
+                font-family="var(--font-mono)"
+                font-weight="600"
               >
                 {metricMode === 'hours' ? `${genre.hours}h` : formatNumber(genre.plays)}
               </text>
@@ -316,16 +310,16 @@
 
         {#if hoveredIdx !== null && topEight[hoveredIdx]}
           {@const activeGenre = topEight[hoveredIdx]}
-          <div class="mt-3 px-3.5 py-2.5 rounded-[20px] bg-[#272c28] border border-[#404942]/50 text-xs flex flex-wrap items-center justify-between gap-2">
+          <div class="mt-3 px-4 py-2.5 rounded-full bg-surface-container-high text-xs flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span
                 class="w-2.5 h-2.5 rounded-full"
                 style:background-color={GENRE_PALETTE[hoveredIdx % GENRE_PALETTE.length]}
               ></span>
-              <span class="font-bold text-[#e2e3df] capitalize">{activeGenre.name}</span>
-              <span class="font-mono tabular-nums text-[#8a938b]">({activeGenre.percentage}%)</span>
+              <span class="font-bold text-on-surface capitalize">{activeGenre.name}</span>
+              <span class="tabular-nums text-on-surface-variant">({activeGenre.percentage}%)</span>
             </div>
-            <span class="font-mono tabular-nums text-[#c0c9c0] text-[11px]">
+            <span class="tabular-nums text-on-surface-variant text-[11px]">
               {activeGenre.hours} hrs • {formatNumber(activeGenre.plays)} plays
               {#if activeGenre.topArtists.length > 0}
                 • Top: {activeGenre.topArtists.slice(0, 3).join(', ')}
@@ -336,33 +330,37 @@
       </div>
 
       <!-- Genre Pills Cloud -->
-      <div class="flex flex-wrap gap-2 pt-3 border-t border-[#404942]/35">
+      <div class="flex flex-wrap gap-2 pt-1">
         {#each genresList as item, idx (item.name)}
           {@const color = GENRE_PALETTE[idx % GENRE_PALETTE.length]}
           {@const isTopThree = idx < 3}
           <span
-            class="transition-all cursor-default text-xs py-1.5 px-3 rounded-full inline-flex items-center gap-2 font-semibold {isTopThree
-              ? ''
-              : 'opacity-90'}"
-            style:background-color={color}
-            style:color="#111412"
+            class="transition-colors cursor-default text-xs py-1.5 px-3 rounded-full inline-flex items-center gap-2 font-medium bg-surface-container-high text-on-surface"
           >
             {#if isTopThree}
-              <span class="text-[10px] font-mono tabular-nums font-bold px-1.5 py-0.5 rounded-full bg-[#111412]/80 text-[#e2e3df]">
+              <span
+                class="text-[10px] tabular-nums font-bold px-1.5 py-0.5 rounded-full text-surface-container-lowest"
+                style:background-color={color}
+              >
                 #{idx + 1}
               </span>
+            {:else}
+              <span
+                class="h-2.5 w-2.5 rounded-full shrink-0"
+                style:background-color={color}
+              ></span>
             {/if}
             <span class="capitalize">{item.name}</span>
-            <span class="text-[10px] font-mono tabular-nums font-bold bg-[#111412]/15 px-2 py-0.5 rounded-full text-[#111412]">
+            <span class="text-[10px] tabular-nums font-semibold text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-full">
               {metricMode === 'hours' ? `${item.hours}h` : `${formatNumber(item.plays)}x`} • {item.percentage}%
             </span>
           </span>
         {/each}
       </div>
     {:else}
-      <div class="h-36 flex items-center justify-center text-xs text-[#8a938b]">
-        No genre sound spectrum data available for this time range.
+      <div class="h-36 flex items-center justify-center text-xs text-on-surface-variant">
+        No genre spectrum data available for this time range.
       </div>
     {/if}
   </div>
-</GlassCard>
+</M3Card>

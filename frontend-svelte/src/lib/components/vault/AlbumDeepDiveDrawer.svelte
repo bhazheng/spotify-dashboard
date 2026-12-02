@@ -1,9 +1,19 @@
 <script lang="ts">
-  import { Clock, Disc3, Loader2, Music, Trophy } from 'lucide-svelte';
+  import { untrack } from 'svelte';
+  import { Clock, Disc3, Music, Trophy } from 'lucide-svelte';
   import { ApiError, apiFetch, vaultApi } from '$lib/api/client';
   import { authStore } from '$lib/stores/auth.svelte';
   import { formatHours, formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Drawer, ProgressBar, Skeleton } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Drawer,
+    M3Card,
+    M3ListGroup,
+    M3ListItem,
+    M3LoadingIndicator,
+    M3Shape,
+    Skeleton
+  } from '$lib/components/ui';
   import type { AlbumDiveResult, DateRangeFilter } from '$lib/types';
   import ProgressionTimelineChart from './ProgressionTimelineChart.svelte';
 
@@ -92,42 +102,47 @@
   }
 
   $effect(() => {
+    const album = selectedAlbum;
     void dateRange?.start;
     void dateRange?.end;
-    if (selectedAlbum) {
-      void loadAlbumDive(selectedAlbum);
-    } else {
-      data = null;
-      errorObj = null;
-    }
+    untrack(() => {
+      if (album) {
+        void loadAlbumDive(album);
+      } else {
+        data = null;
+        errorObj = null;
+      }
+    });
   });
 </script>
 
 <Drawer open={isOpen} widthClass="max-w-3xl" onclose={() => onclose?.()}>
   {#snippet header()}
     <div class="flex items-center gap-4 min-w-0">
-      <div class="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl overflow-hidden bg-[#272c28] border border-[#404942]/50 shrink-0 flex items-center justify-center">
-        {#if data?.imageUrl}
-          <img src={data.imageUrl} alt={selectedAlbum?.name || 'Album'} class="h-full w-full object-cover" />
-        {:else}
-          <Disc3 class="h-7 w-7 text-[#ffb599]/70" />
-        {/if}
-      </div>
+      <M3Shape
+        shape="squircle"
+        src={data?.imageUrl || undefined}
+        alt={selectedAlbum?.name || 'Album'}
+        size={60}
+        tone="tertiary"
+      >
+        <Disc3 class="h-7 w-7" />
+      </M3Shape>
 
       <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <h2 class="text-lg sm:text-xl font-bold tracking-tight text-[#e2e3df] truncate">
+          <h2 class="type-headline-small text-on-surface truncate">
             {selectedAlbum?.name}
           </h2>
           {#if isLoading}
-            <Loader2 class="h-4 w-4 animate-spin text-[#8a938b]" />
+            <M3LoadingIndicator size="sm" contained={false} />
           {/if}
         </div>
-        <p class="text-xs sm:text-sm text-[#c0c9c0] truncate mt-0.5">
+        <p class="type-body-medium text-xs sm:text-sm text-on-surface-variant truncate mt-0.5">
           {selectedAlbum?.artist}
         </p>
         {#if data}
-          <span class="text-[11px] font-mono tabular-nums text-[#8a938b] block mt-1">
+          <span class="text-[11px] tabular-nums text-outline block mt-1">
             First Logged: {data.firstPlayed} • Latest: {data.lastPlayed}
           </span>
         {/if}
@@ -137,7 +152,7 @@
 
   <div class="space-y-6">
     {#if spotifyAlbumId}
-      <div class="rounded-[20px] overflow-hidden border border-[#404942]/40 bg-[#0c0f0d]">
+      <div class="rounded-[24px] overflow-hidden bg-surface-container-lowest">
         <iframe
           src="https://open.spotify.com/embed/album/{spotifyAlbumId}?utm_source=generator&theme=0"
           width="100%"
@@ -168,87 +183,89 @@
       <Skeleton class="h-48 w-full rounded-[20px]" />
     {:else if data}
       <div class="grid grid-cols-3 gap-3">
-        <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-          <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-            <Trophy class="h-3.5 w-3.5 text-[#ffb599]" /> Total Streams
+        <M3Card variant="tonal-tertiary" radius="lg" padding="sm" class="space-y-1">
+          <span class="type-label-medium text-on-tertiary-container/80 flex items-center gap-1.5">
+            <Trophy class="h-3.5 w-3.5" /> Total Streams
           </span>
-          <p class="text-base sm:text-xl font-bold tracking-tight tabular-nums text-[#ffb599]">
+          <p class="type-title-large tabular-nums text-on-tertiary-container">
             {formatNumber(data.totalPlays)} plays
           </p>
-        </div>
+        </M3Card>
 
-        <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-          <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-            <Clock class="h-3.5 w-3.5 text-[#6de09f]" /> Total Time
+        <M3Card variant="tonal-primary" radius="lg" padding="sm" class="space-y-1">
+          <span class="type-label-medium text-on-primary-container/80 flex items-center gap-1.5">
+            <Clock class="h-3.5 w-3.5" /> Total Time
           </span>
-          <p class="text-base sm:text-xl font-bold tracking-tight tabular-nums text-[#6de09f]">
+          <p class="type-title-large tabular-nums text-on-primary-container">
             {formatHours(data.totalMs)} Hours
           </p>
-        </div>
+        </M3Card>
 
-        <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-          <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-            <Music class="h-3.5 w-3.5 text-[#b7c4ff]" /> Unique Tracks
+        <M3Card variant="tonal-secondary" radius="lg" padding="sm" class="space-y-1">
+          <span class="type-label-medium text-on-secondary-container/80 flex items-center gap-1.5">
+            <Music class="h-3.5 w-3.5" /> Unique Tracks
           </span>
-          <p class="text-base sm:text-xl font-bold tracking-tight tabular-nums text-[#b7c4ff]">
+          <p class="type-title-large tabular-nums text-on-secondary-container">
             {data.tracklist?.length || 0} songs
           </p>
-        </div>
+        </M3Card>
       </div>
 
       <ProgressionTimelineChart
         points={data.monthlyProgression || []}
         title="Monthly Album Listening Progression"
         subtitle="Release listening volume across time"
-        strokeColor="#b7c4ff"
+        strokeColor="var(--chart-2)"
         gradientId="albumDiveGrad"
       />
 
       <!-- Tracklist Play Distribution -->
       <div class="space-y-3">
-        <h4 class="text-sm font-bold tracking-tight text-[#e2e3df] flex items-center gap-2 border-b border-[#404942]/40 pb-2.5">
-          <Disc3 class="h-4 w-4 text-[#ffb599]" />
-          <span>Album Tracklist Play Distribution</span>
+        <h4 class="type-title-medium text-on-surface flex items-center gap-2 pb-1">
+          <Disc3 class="h-4 w-4 text-tertiary" />
+          <span>Album Tracklist Distribution</span>
         </h4>
 
-        <div class="flex flex-col gap-2 max-h-[320px] overflow-y-auto custom-scrollbar pr-1">
-          {#each data.tracklist || [] as track, idx (`${track.spotifyUri}:::${idx}`)}
-            <button
-              type="button"
-              onclick={() =>
-                onselectTrack?.({
-                  name: track.name,
-                  artist: data?.artist || selectedAlbum?.artist || '',
-                  uri: track.spotifyUri
-                })
-              }
-              class="p-3 rounded-2xl bg-[#272c28]/80 border border-[#404942]/30 hover:bg-[#323733] hover:border-[#ffb599]/40 transition-all text-left cursor-pointer space-y-2 w-full"
-            >
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="w-6 h-6 rounded-full bg-[#191d1a] text-[11px] font-mono tabular-nums font-bold text-[#c0c9c0] flex items-center justify-center shrink-0">
-                    {idx + 1}
-                  </span>
-                  <span class="text-xs sm:text-sm font-semibold text-[#e2e3df] truncate">
-                    {track.name}
-                  </span>
-                </div>
+        <div class="max-h-[320px] overflow-y-auto custom-scrollbar pr-1">
+          <M3ListGroup gap="tight">
+            {#each data.tracklist || [] as track, idx (`${track.spotifyUri}:::${idx}`)}
+              <M3ListItem
+                onclick={() =>
+                  onselectTrack?.({
+                    name: track.name,
+                    artist: data?.artist || selectedAlbum?.artist || '',
+                    uri: track.spotifyUri
+                  })
+                }
+                class="py-3 px-3.5"
+              >
+                <div class="w-full space-y-2">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-6 h-6 rounded-full bg-surface-container-high text-[11px] tabular-nums font-bold text-on-surface-variant flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span class="text-xs sm:text-sm font-semibold text-on-surface truncate">
+                        {track.name}
+                      </span>
+                    </div>
 
-                <div class="flex items-center gap-3 shrink-0 font-mono tabular-nums">
-                  <span class="text-xs font-bold text-[#ffb599]">{formatNumber(track.plays)} plays</span>
-                  <span class="text-[11px] text-[#8a938b]">{track.hours}h</span>
-                </div>
-              </div>
+                    <div class="flex items-center gap-3 shrink-0 tabular-nums">
+                      <span class="text-xs font-bold text-tertiary">{formatNumber(track.plays)} plays</span>
+                      <span class="text-[11px] text-on-surface-variant">{track.hours}h</span>
+                    </div>
+                  </div>
 
-              <ProgressBar
-                value={track.plays}
-                max={maxTrackPlays}
-                colorClass="bg-[#ffb599]"
-                heightClass="h-1.5"
-                class="bg-[#0c0f0d] rounded-full"
-              />
-            </button>
-          {/each}
+                  <div class="h-1.5 w-full rounded-full bg-surface-container-highest overflow-hidden">
+                    <div
+                      class="h-full rounded-full bg-tertiary transition-all duration-500"
+                      style:width="{Math.min(100, Math.max(4, (track.plays / maxTrackPlays) * 100))}%"
+                    ></div>
+                  </div>
+                </div>
+              </M3ListItem>
+            {/each}
+          </M3ListGroup>
         </div>
       </div>
     {/if}

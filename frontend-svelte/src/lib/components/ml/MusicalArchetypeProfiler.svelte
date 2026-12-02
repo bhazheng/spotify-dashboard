@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Check, Clock, Compass, Moon, Shield, Sparkles, UserCheck } from 'lucide-svelte';
-  import { Badge, GlassCard, ProgressBar } from '$lib/components/ui';
+  import { Badge, M3Card, M3Chip, M3Shape, ProgressBar } from '$lib/components/ui';
   import type { PersonalityProfile } from '$lib/types';
 
   interface Props {
@@ -10,161 +10,176 @@
   let { data }: Props = $props();
 </script>
 
-<GlassCard padding="none" class="overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40">
-  <div class="p-5 sm:p-6 border-b border-[#404942]/40 bg-[#1d211e] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div>
-      <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2.5 flex-wrap">
-        <UserCheck class="h-5 w-5 text-[#6de09f] shrink-0" />
-        <span>Musical Personality &amp; Archetype Profiler</span>
-        <Badge
-          variant="outline"
-          class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/35 text-[10px] px-2.5 py-0.5"
-        >
-          MBTI Audio AI
-        </Badge>
-      </h3>
-      <p class="text-xs text-[#c0c9c0] mt-1">
-        Multi-dimensional psychological classification decoding your auditory identity.
+<M3Card variant="filled" radius="2xl" padding="lg" class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="space-y-1">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <h3 class="type-headline-small text-on-surface">
+          Musical Personality &amp; Archetype
+        </h3>
+        <Badge variant="secondary">MBTI Audio Profile</Badge>
+      </div>
+      <p class="type-body-medium text-on-surface-variant">
+        Multi-dimensional behavioral classification decoding your listening identity.
       </p>
     </div>
 
     {#if data}
-      <Badge
-        variant="primary"
-        class="rounded-full bg-[#6de09f] text-[#00391f] border-[#6de09f] text-xs px-3 py-1 self-start sm:self-auto"
-      >
-        <Sparkles class="h-3 w-3" />
+      <M3Chip selected variant="filter" size="md" class="self-start sm:self-auto pointer-events-none">
+        <Sparkles class="h-3.5 w-3.5 shrink-0" />
         <span>{data.archetypeBadge}</span>
-      </Badge>
+      </M3Chip>
     {/if}
   </div>
 
-  <div class="p-5 sm:p-6 space-y-6">
-    {#if !data}
-      <div class="h-48 flex flex-col items-center justify-center gap-2 text-center">
-        <UserCheck class="h-8 w-8 text-[#8a938b]/50" />
-        <p class="text-sm font-bold tracking-tight text-[#c0c9c0]">No listening profile available yet.</p>
-        <p class="text-xs text-[#8a938b] max-w-sm">
-          Ingest streaming history into your vault to compute your behavioral MBTI audio archetype.
-        </p>
-      </div>
-    {:else}
-      <!-- Archetype Hero Card -->
-      <div class="p-5 rounded-[24px] bg-[#1d211e] border border-[#6de09f]/25 space-y-3">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2.5">
-            <div class="p-2 rounded-[14px] bg-[#00522f] text-[#8afdb9] shrink-0">
-              <Shield class="h-5 w-5" />
-            </div>
-            <h4 class="text-lg sm:text-xl font-bold tracking-tight text-[#e2e3df]">
+  {#if !data}
+    <M3Card
+      variant="elevated"
+      radius="xl"
+      padding="lg"
+      class="bg-surface-container-low min-h-[220px] flex flex-col items-center justify-center gap-3 text-center"
+    >
+      <M3Shape shape="softBurst" size={56} tone="surface">
+        <UserCheck class="h-6 w-6 text-on-surface-variant" />
+      </M3Shape>
+      <p class="type-title-medium text-on-surface">No listening profile available yet.</p>
+      <p class="type-body-medium text-on-surface-variant max-w-sm">
+        Ingest streaming history into your vault to reveal your musical archetype.
+      </p>
+    </M3Card>
+  {:else}
+    <!-- Archetype Reveal Banner -->
+    <M3Card variant="tonal-primary" radius="2xl" padding="lg" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-4 min-w-0">
+          <M3Shape
+            shape="softBurst"
+            size={64}
+            tone="none"
+            class="[&>svg]:text-primary shrink-0"
+          >
+            <Shield class="h-7 w-7 text-on-primary" />
+          </M3Shape>
+          <div class="min-w-0 space-y-1">
+            <span class="type-label-medium uppercase tracking-wider text-on-primary-container/80 block">
+              Dominant Archetype
+            </span>
+            <h4 class="type-headline-medium text-on-primary-container truncate">
               {data.archetypeTitle}
             </h4>
           </div>
-          <Badge
-            variant="outline"
-            class="rounded-full bg-[#272c28] text-[#b7c4ff] border-[#404942]/50 text-[10px] font-mono tabular-nums px-2.5 py-0.5"
+        </div>
+
+        <span class="inline-flex items-center px-3.5 py-1.5 rounded-full bg-surface-container-lowest/30 text-on-primary-container type-label-medium tabular-nums self-start sm:self-auto shrink-0">
+          Signature Era: {data.musicSignature.topDecade}
+        </span>
+      </div>
+
+      <p class="type-title-medium text-on-primary-container">
+        “{data.tagline}”
+      </p>
+      <p class="type-body-medium text-on-primary-container/90 leading-relaxed">
+        {data.summary}
+      </p>
+
+      <div class="flex flex-wrap gap-2 pt-1">
+        {#each data.dominantTraits as trait (trait)}
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary text-on-primary type-label-medium">
+            <Check class="h-3.5 w-3.5 shrink-0" />
+            <span>{trait}</span>
+          </span>
+        {/each}
+      </div>
+    </M3Card>
+
+    <!-- 4 Behavioral Spectrum Meters -->
+    <div class="space-y-3">
+      <h5 class="type-label-large uppercase tracking-wider text-on-surface-variant">
+        Auditory Behavioral Spectrums
+      </h5>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {#each data.dimensions as dim (dim.name)}
+          <M3Card
+            variant="filled"
+            radius="xl"
+            padding="md"
+            class="bg-surface-container-high space-y-3"
           >
-            Decade: {data.musicSignature.topDecade}
-          </Badge>
-        </div>
-
-        <p class="text-sm font-semibold text-[#6de09f]">
-          "{data.tagline}"
-        </p>
-        <p class="text-xs text-[#c0c9c0] leading-relaxed">
-          {data.summary}
-        </p>
-
-        <div class="flex flex-wrap gap-2 pt-1.5">
-          {#each data.dominantTraits as trait (trait)}
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#272c28] border border-[#404942]/40 text-xs text-[#e2e3df]">
-              <Check class="h-3.5 w-3.5 text-[#6de09f]" />
-              <span>{trait}</span>
-            </span>
-          {/each}
-        </div>
-      </div>
-
-      <!-- 4 Behavioral Spectrum Bars -->
-      <div class="space-y-3">
-        <h5 class="text-xs font-bold tracking-wider uppercase text-[#8a938b]">
-          Auditory Behavioral Spectrums
-        </h5>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {#each data.dimensions as dim (dim.name)}
-            <div class="p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 space-y-2.5">
-              <div class="flex justify-between items-center text-xs font-bold tracking-tight text-[#e2e3df]">
-                <span>{dim.name}</span>
-                <span class="font-mono tabular-nums text-[#6de09f]">{dim.score}%</span>
-              </div>
-
-              <div class="space-y-1.5">
-                <div class="relative">
-                  <ProgressBar
-                    value={dim.score}
-                    max={100}
-                    heightClass="h-2.5"
-                    class="bg-[#323733]"
-                    colorClass="bg-[#6de09f]"
-                  />
-                  <div
-                    class="absolute top-0 bottom-0 left-1/2 w-px bg-[#8a938b]/40 pointer-events-none"
-                    aria-hidden="true"
-                  ></div>
-                </div>
-                <div class="flex justify-between text-[10px] font-mono tabular-nums text-[#8a938b]">
-                  <span>{dim.leftLabel}</span>
-                  <span>{dim.rightLabel}</span>
-                </div>
-              </div>
-
-              <p class="text-xs text-[#c0c9c0] leading-relaxed">
-                {dim.description}
-              </p>
+            <div class="flex justify-between items-center gap-2">
+              <span class="type-title-medium text-on-surface">{dim.name}</span>
+              <span class="type-title-medium tabular-nums text-primary">{dim.score}%</span>
             </div>
-          {/each}
-        </div>
+
+            <div class="space-y-2">
+              <div class="relative">
+                <ProgressBar
+                  value={dim.score}
+                  max={100}
+                  heightClass="h-3"
+                  class="bg-surface-container-highest"
+                  colorClass="bg-primary"
+                />
+                <div
+                  class="absolute top-0 bottom-0 left-1/2 w-0.5 bg-on-surface/25 pointer-events-none"
+                  aria-hidden="true"
+                ></div>
+              </div>
+              <div class="flex justify-between type-label-medium text-on-surface-variant tabular-nums">
+                <span>{dim.leftLabel}</span>
+                <span>{dim.rightLabel}</span>
+              </div>
+            </div>
+
+            <p class="type-body-medium text-on-surface-variant text-xs leading-relaxed">
+              {dim.description}
+            </p>
+          </M3Card>
+        {/each}
       </div>
+    </div>
 
-      <!-- Listening DNA Signature Insights -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-        <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/40 flex flex-col gap-1">
-          <span class="text-[11px] text-[#c0c9c0] flex items-center gap-1.5">
-            <Compass class="h-3.5 w-3.5 text-[#b7c4ff]" /> Loyalty Rate
-          </span>
-          <span class="text-lg font-mono tabular-nums font-bold text-[#e2e3df]">
-            {data.musicSignature.loyaltyRate}%
-          </span>
-        </div>
+    <!-- Listening Signature Insights -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+      <M3Card variant="filled" radius="lg" padding="sm" class="bg-surface-container-high flex flex-col gap-1.5">
+        <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+          <Compass class="h-3.5 w-3.5 text-secondary shrink-0" />
+          <span>Loyalty Rate</span>
+        </span>
+        <span class="type-headline-small tabular-nums text-on-surface">
+          {data.musicSignature.loyaltyRate}%
+        </span>
+      </M3Card>
 
-        <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/40 flex flex-col gap-1">
-          <span class="text-[11px] text-[#c0c9c0] flex items-center gap-1.5">
-            <Moon class="h-3.5 w-3.5 text-[#ffb599]" /> Night Hours
-          </span>
-          <span class="text-lg font-mono tabular-nums font-bold text-[#e2e3df]">
-            {data.musicSignature.nocturnalRatio}%
-          </span>
-        </div>
+      <M3Card variant="filled" radius="lg" padding="sm" class="bg-surface-container-high flex flex-col gap-1.5">
+        <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+          <Moon class="h-3.5 w-3.5 text-tertiary shrink-0" />
+          <span>Night Hours</span>
+        </span>
+        <span class="type-headline-small tabular-nums text-on-surface">
+          {data.musicSignature.nocturnalRatio}%
+        </span>
+      </M3Card>
 
-        <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/40 flex flex-col gap-1">
-          <span class="text-[11px] text-[#c0c9c0] flex items-center gap-1.5">
-            <Clock class="h-3.5 w-3.5 text-[#ffd97d]" /> Avg Session
-          </span>
-          <span class="text-lg font-mono tabular-nums font-bold text-[#e2e3df]">
-            {data.musicSignature.sessionEnduranceMins}m
-          </span>
-        </div>
+      <M3Card variant="filled" radius="lg" padding="sm" class="bg-surface-container-high flex flex-col gap-1.5">
+        <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+          <Clock class="h-3.5 w-3.5 text-chart-4 shrink-0" />
+          <span>Avg Session</span>
+        </span>
+        <span class="type-headline-small tabular-nums text-on-surface">
+          {data.musicSignature.sessionEnduranceMins}m
+        </span>
+      </M3Card>
 
-        <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/40 flex flex-col gap-1">
-          <span class="text-[11px] text-[#c0c9c0] flex items-center gap-1.5">
-            <Sparkles class="h-3.5 w-3.5 text-[#6de09f]" /> Completion
-          </span>
-          <span class="text-lg font-mono tabular-nums font-bold text-[#e2e3df]">
-            {data.musicSignature.skipTolerance}%
-          </span>
-        </div>
-      </div>
-    {/if}
-  </div>
-</GlassCard>
+      <M3Card variant="filled" radius="lg" padding="sm" class="bg-surface-container-high flex flex-col gap-1.5">
+        <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+          <Sparkles class="h-3.5 w-3.5 text-primary shrink-0" />
+          <span>Completion</span>
+        </span>
+        <span class="type-headline-small tabular-nums text-on-surface">
+          {data.musicSignature.skipTolerance}%
+        </span>
+      </M3Card>
+    </div>
+  {/if}
+</M3Card>

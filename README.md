@@ -25,7 +25,7 @@ The application runs as a split edge architecture across two Cloudflare Workers 
 │               BACKEND WORKER (`backend-rs/` -> `spotify-vault-worker`)    │
 │  • Rust `workers-rs` 0.5 + `wasm-bindgen` (`wasm32-unknown-unknown`)      │
 │  • Auth: `sv_session` HMAC-SHA256 JWT (strict 24h / 86400s expiry)        │
-│  • Compute Engine: `spotify-vault-compute` (`crates/compute/` — 9 ML)     │
+│  • Compute Engine: `spotify-vault-compute` (`crates/compute/` — 8 ML)     │
 │  • D1 SQL Pushdown + 10k-row Batched Loader + Authenticated D1 Gateway    │
 └─────────────────────┬─────────────────────────────────▲───────────────────┘
                       │                                 │
@@ -42,7 +42,7 @@ The application runs as a split edge architecture across two Cloudflare Workers 
 
 * **Frontend Presentation & Proxy (`frontend-svelte/`):** SvelteKit 2 + Svelte 5 compiled with `@sveltejs/adapter-cloudflare`. `src/hooks.server.ts` proxies `/api/*` through `event.platform?.env?.BACKEND` in production (or `http://127.0.0.1:8787` locally) with `redirect: 'manual'`, preserving `302` OAuth redirects and `Set-Cookie` headers.
 * **Rust Edge Backend (`backend-rs/`):** `spotify-vault-worker` built via `node build-worker.mjs` (`cargo build --target wasm32-unknown-unknown` + `wasm-bindgen` + `WorkerEntrypoint` ES module `build/worker/shim.mjs`).
-* **Pure-Rust Compute Crate (`backend-rs/crates/compute/`):** `spotify-vault-compute` implements all Vault analytics aggregators and all 9 statistical/machine learning models in target-independent Rust.
+* **Pure-Rust Compute Crate (`backend-rs/crates/compute/`):** `spotify-vault-compute` implements all Vault analytics aggregators and all 8 statistical/machine learning models in target-independent Rust.
 * **Database & Storage (Cloudflare D1 + R2):** Relational SQLite (`backend-rs/schema.sql`) with `PRAGMA foreign_keys = ON` and composite covering index (`idx_plays_user_timestamp_ms`), paired with Cloudflare R2 (`spotify-vault-storage`) for ZIP archives and serialized ML model caches.
 
 ---
@@ -55,7 +55,7 @@ The application runs as a split edge architecture across two Cloudflare Workers 
 | **Styling & Icons** | Tailwind CSS v4 (`@tailwindcss/vite`), `lucide-svelte` | [`frontend-svelte/src/app.css`](file:///frontend-svelte/src/app.css) |
 | **Frontend Runtime** | `@sveltejs/adapter-cloudflare` (`BACKEND` Service Binding) | [`frontend-svelte/wrangler.toml`](file:///frontend-svelte/wrangler.toml) |
 | **Backend Worker** | Rust `workers-rs` 0.5 (`worker` crate), `wasm-bindgen` 0.2 | [`backend-rs/Cargo.toml`](file:///backend-rs/Cargo.toml) |
-| **Analytics & ML** | Pure-Rust `spotify-vault-compute` crate (9 ML models) | [`backend-rs/crates/compute/`](file:///backend-rs/crates/compute) |
+| **Analytics & ML** | Pure-Rust `spotify-vault-compute` crate (8 ML models) | [`backend-rs/crates/compute/`](file:///backend-rs/crates/compute) |
 | **Database** | Cloudflare D1 Serverless SQLite | [`backend-rs/schema.sql`](file:///backend-rs/schema.sql) |
 | **Object Storage** | Cloudflare R2 (`spotify-vault-storage`) | [`backend-rs/wrangler.toml`](file:///backend-rs/wrangler.toml) |
 | **Testing** | `cargo test --workspace`, `svelte-check`, Playwright E2E | [`e2e/`](file:///e2e) |
@@ -185,7 +185,7 @@ The Rust Worker registers routes under both `/api/...` (proxied from SvelteKit) 
 | `/api/vault/top-tracks` | `GET` | Ranked top tracks (`sortBy=ms\|plays`, `limit`) |
 | `/api/vault/analytics/:chart` | `GET` | Dedicated chart endpoints: `albums`, `genres`, `velocity`, `calendar`, `discovery`, `duration`, `sessions`, `golden-hour`, `behavior` |
 | `/api/vault/analytics` | `GET` | Composite analytics endpoint (`?chart=...` or full payload) |
-| `/api/vault/ml` | `GET` | Runs 1 of 9 Rust ML models (`?model=...`) with R2 read-through caching |
+| `/api/vault/ml` | `GET` | Runs 1 of 8 Rust ML models (`?model=...`) with R2 read-through caching |
 | `/api/vault/artist-dive` (`/artist`) | `GET` | Artist deep dive, top tracks, albums, and obsession timeline |
 | `/api/vault/track-dive` (`/track`) | `GET` | Track deep dive, skip/completion stats, and monthly timeline |
 | `/api/vault/album-dive` (`/album`) | `GET` | Album deep dive and full ranked tracklist breakdown |
@@ -224,16 +224,16 @@ The Rust Worker registers routes under both `/api/...` (proxied from SvelteKit) 
 
 ## 6. Pure-Rust Machine Learning Intelligence Suite (`spotify-vault-compute`)
 
-All 9 models live in [`backend-rs/crates/compute/src/ml/`](file:///backend-rs/crates/compute/src/ml):
-1. **Musical Personality & MBTI Profiler (`personality` / `personality-profiler`)**
-2. **Time-Travel Sound Capsule Generator (`capsule` / `sound-capsule`)**
-3. **Anomaly Rediscovery Engine (`anomaly` / `anomaly-rediscovery`)**
-4. **Obsession Lifecycle & Burnout Predictor (`obsession` / `obsession-lifecycle`)**
-5. **Markov Chain Next-Track Recommender (`markov` / `next-track`)**
-6. **Deep Skip & Fatigue Classifier (`skip` / `skip-classifier`)**
-7. **Musical DNA & Genre Migration Flow (`migration` / `genre-migration`)**
-8. **Context Lifestyle Clusterer (`kmeans` / `context-clusterer`)**
-9. **Taste Evolution Galaxy (`taste` / `taste-evolution`)**
+All 8 models live in [`backend-rs/crates/compute/src/ml/`](file:///backend-rs/crates/compute/src/ml) and execute across your complete listening history with local timezone awareness (`tzOffset`) and R2 read-through caching (`models-v2/`). See [`docs/ML_MODELS.md`](file:///docs/ML_MODELS.md) for full mathematical formulas, architectural rationale ("the Why"), imbalance & overfitting mitigations, evaluation metrics, and error analysis.
+
+1. **Musical Personality & Archetype (`personality` / `personality-profiler`)** — 4-axis local-time profiler with real 30-minute session endurance and top decade detection.
+2. **Artist Similarity Graph (`similarity` / `artist-similarity`)** — Session-based PPMI + Cosine Similarity network with weighted Label Propagation listening orbits.
+3. **Taste Drift & Change-Point Detection (`drift` / `taste-drift`)** — Quarterly Jensen-Shannon Divergence (JSD) + Z-score taste pivot attribution.
+4. **Forgotten Gems / Anomaly Rediscovery (`anomaly` / `anomaly-rediscovery`)** — Historical drop-off detector with impact-weighted ranking and Spotify playlist export.
+5. **Obsession Half-Life & Burnout (`obsession` / `obsession-lifecycle`)** — Post-peak OLS exponential decay half-life estimator with calendar recency tracking.
+6. **Next-Track Sequence Predictor (`markov` / `next-track`)** — 1st-order Laplace-smoothed Markov chain with data-driven session co-occurrence fallback.
+7. **Skip & Fatigue Insights (`skip` / `skip-classifier`)** — Empirical Bayes Beta-Binomial smoothed skip/fatigue scoring and local time-of-day skip risk.
+8. **Era Drift & Shannon Diversity (`migration` / `genre-migration`)** — Multi-year artist migration ribbons paired with Pielou normalized Shannon evenness.
 
 ---
 

@@ -8,7 +8,26 @@ struct YearAcc {
     total_plays: u64,
 }
 
-/// Server-Side Tectonic Shift & Music Identity Migration analysis.
+/// Pielou's normalized Shannon Evenness (`H / ln(K)`) in `0..=100`, staying informative
+/// across both high-volume and low-volume eras without saturating at 100%.
+fn shannon_diversity_index(artist_counts: &HashMap<String, u64>, total_plays: u64) -> u64 {
+    let k = artist_counts.len();
+    if total_plays <= 1 || k <= 1 {
+        return 0;
+    }
+    let total_f = total_plays as f64;
+    let mut entropy = 0.0f64;
+    for &cnt in artist_counts.values() {
+        if cnt > 0 {
+            let p = cnt as f64 / total_f;
+            entropy -= p * p.ln();
+        }
+    }
+    let max_ref = (k as f64).ln().max(1.0);
+    ((entropy / max_ref) * 100.0).round().clamp(0.0, 100.0) as u64
+}
+
+/// Multi-Year Era Migration & Shannon Entropy Diversity analysis.
 pub fn run_genre_migration(
     all_plays: &[PlayRecord],
     date_range: Option<DateRangeFilter>,
@@ -43,7 +62,7 @@ pub fn run_genre_migration(
             continue;
         }
 
-        let unique_artists = entry.artist_counts.len();
+        let diversity_index = shannon_diversity_index(&entry.artist_counts, entry.total_plays);
         let mut sorted_artists: Vec<EraArtistShare> = entry
             .artist_counts
             .into_iter()
@@ -56,9 +75,6 @@ pub fn run_genre_migration(
         sorted_artists.sort_by(|a, b| b.plays.cmp(&a.plays).then_with(|| a.name.cmp(&b.name)));
         sorted_artists.truncate(4);
 
-        let diversity_index =
-            (((unique_artists as f64 / entry.total_plays as f64) * 100.0 * 2.5).round() as u64)
-                .min(100);
         let sound_dominance = sorted_artists
             .first()
             .map(|a| format!("{}-dominant Era", a.name))

@@ -30,7 +30,7 @@
   class={cn('w-full bg-surface-container-highest rounded-full overflow-hidden', heightClass, className)}
 >
   <div
-    class={cn('h-full rounded-full transition-all duration-300 ease-[var(--md-sys-motion-emphasized)]', colorClass)}
+    class={cn('h-full rounded-full transition-all duration-300 ease-[var(--md-sys-motion-spring-effects)]', colorClass)}
     style:width="{pct}%"
   ></div>
 </div>

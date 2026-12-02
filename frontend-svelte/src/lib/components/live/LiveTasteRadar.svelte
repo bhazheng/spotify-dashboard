@@ -1,14 +1,23 @@
 <script lang="ts">
-  import { Activity, Compass, Heart, Loader2, Music, Sparkles, Zap } from 'lucide-svelte';
+  import { untrack } from 'svelte';
+  import { Activity, Compass, Heart, Music, Sparkles, Zap } from 'lucide-svelte';
   import { ApiError, spotifyApi } from '$lib/api/client';
   import { authStore } from '$lib/stores/auth.svelte';
-  import { ApiErrorCard, Badge, GlassCard, Tabs } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Badge,
+    M3ButtonGroup,
+    M3Card,
+    M3LoadingIndicator,
+    M3Shape,
+    type M3ButtonGroupOption
+  } from '$lib/components/ui';
   import type { LiveTelemetryResponse, TimeRange } from '$lib/types';
 
-  const TIME_RANGES: Array<{ id: TimeRange; label: string }> = [
-    { id: 'short_term', label: '4 Weeks' },
-    { id: 'medium_term', label: '6 Months' },
-    { id: 'long_term', label: 'All Time' }
+  const TIME_RANGES: M3ButtonGroupOption[] = [
+    { value: 'short_term', label: '4 Weeks' },
+    { value: 'medium_term', label: '6 Months' },
+    { value: 'long_term', label: 'All Time' }
   ];
 
   const CENTER = 160;
@@ -21,12 +30,12 @@
   let errorObj = $state<{ statusCode: number; error: string; message: string } | null>(null);
   let hoveredIdx = $state<number | null>(null);
 
-  async function loadTelemetry() {
+  async function loadTelemetry(range: TimeRange) {
     if (!authStore.authenticated) return;
     isLoading = true;
     errorObj = null;
     try {
-      telemetry = await spotifyApi.getTelemetry(timeRange, authStore.accessToken);
+      telemetry = await spotifyApi.getTelemetry(range, authStore.accessToken);
     } catch (err) {
       if (err instanceof ApiError) {
         errorObj = {
@@ -47,9 +56,12 @@
   }
 
   $effect(() => {
-    void timeRange;
-    void authStore.authenticated;
-    loadTelemetry();
+    const activeRange = timeRange;
+    const isAuthenticated = authStore.authenticated;
+    if (!isAuthenticated) return;
+    untrack(() => {
+      void loadTelemetry(activeRange);
+    });
   });
 
   let radarData = $derived(telemetry?.radarData || []);
@@ -75,58 +87,56 @@
   );
 </script>
 
-<GlassCard padding="lg" class="overflow-hidden h-full">
-  <div class="pb-4 border-b border-outline-variant/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <div class="h-10 w-10 rounded-2xl bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
-        <Activity class="h-4.5 w-4.5" />
-      </div>
+<M3Card variant="filled" radius="2xl" padding="lg" class="overflow-hidden h-full flex flex-col justify-between gap-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex items-center gap-3.5">
+      <M3Shape shape="softBurst" size={44} tone="primary">
+        <Activity class="h-5 w-5" />
+      </M3Shape>
       <div>
-        <h3 class="text-base sm:text-lg font-heading font-bold tracking-[-0.025em] flex items-center gap-2 text-on-surface">
-          <span>Live Audio Taste Radar &amp; Telemetry</span>
-          {#if isLoading}
-            <Loader2 class="h-3.5 w-3.5 animate-spin text-on-surface-variant" />
-          {/if}
+        <h3 class="type-title-large text-on-surface">
+          Live Audio Taste Radar
         </h3>
-        <p class="text-xs font-sans text-on-surface-variant mt-0.5">
-          6-Point acoustic character polygon modeled on server in real-time.
+        <p class="type-body-medium text-on-surface-variant text-xs mt-0.5">
+          6-point acoustic character polygon modeled in real time
         </p>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
       {#if dominantVector}
-        <Badge variant="primary" class="hidden md:inline-flex px-3 py-1 font-mono tabular-nums">
+        <Badge variant="primary" class="hidden md:inline-flex px-3 py-1">
           <Sparkles class="h-3 w-3" />
-          Dominant: {dominantVector.subject} ({dominantVector.value}%)
+          <span>{dominantVector.subject}</span>
+          <span class="font-mono tabular-nums">{dominantVector.value}%</span>
         </Badge>
       {/if}
-      <Tabs
-        items={TIME_RANGES}
+      <M3ButtonGroup
+        options={TIME_RANGES}
         value={timeRange}
         onchange={(v) => (timeRange = v as TimeRange)}
+        size="sm"
+        variant="tonal"
+        ariaLabel="Taste radar time range"
       />
     </div>
   </div>
 
-  <div class="pt-6">
+  <div>
     {#if errorObj}
       <ApiErrorCard
         statusCode={errorObj.statusCode}
         error={errorObj.error}
         message={errorObj.message}
         endpoint={`/api/spotify/telemetry?time_range=${timeRange}`}
-        onRetry={loadTelemetry}
+        onRetry={() => loadTelemetry(timeRange)}
       />
     {:else}
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         <!-- SVG Radar Polygon Visualizer -->
         <div class="lg:col-span-7 h-[280px] w-full min-w-0 flex items-center justify-center relative">
           {#if isLoading}
-            <div class="flex flex-col items-center justify-center gap-2.5 text-xs font-sans text-on-surface-variant animate-pulse">
-              <Loader2 class="h-6 w-6 animate-spin text-primary" />
-              <span>Computing server acoustic polygon telemetry...</span>
-            </div>
+            <M3LoadingIndicator size="md" label="Modeling acoustic radar..." />
           {:else if radarData.length > 0}
             <svg viewBox="0 0 320 320" class="w-full h-full max-h-[280px] select-none" role="img" aria-label="6-point acoustic radar chart">
               <!-- Concentric Grid Polygons -->
@@ -140,7 +150,8 @@
                 <polygon
                   points={ringPoints}
                   fill="none"
-                  stroke="rgba(192, 201, 192, 0.16)"
+                  stroke="var(--md-sys-color-outline-variant)"
+                  stroke-opacity="0.45"
                   stroke-width="1"
                 />
               {/each}
@@ -154,7 +165,8 @@
                   y1={CENTER}
                   x2={outer.x}
                   y2={outer.y}
-                  stroke="rgba(192, 201, 192, 0.16)"
+                  stroke="var(--md-sys-color-outline-variant)"
+                  stroke-opacity="0.45"
                   stroke-width="1"
                 />
                 <text
@@ -162,10 +174,10 @@
                   y={labelPt.y}
                   text-anchor={labelPt.x < CENTER - 10 ? 'end' : labelPt.x > CENTER + 10 ? 'start' : 'middle'}
                   dominant-baseline="middle"
-                  fill="#6de09f"
-                  font-size="10"
-                  font-family="Plus Jakarta Sans, sans-serif"
-                  font-weight="700"
+                  fill={hoveredIdx === idx ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-on-surface-variant)'}
+                  font-size="10.5"
+                  font-family="var(--font-heading)"
+                  font-weight="600"
                 >
                   {datum.subject}
                 </text>
@@ -174,10 +186,10 @@
               <!-- Acoustic Data Polygon -->
               <polygon
                 points={polygonPoints}
-                fill="#6de09f"
-                fill-opacity="0.28"
-                stroke="#6de09f"
-                stroke-width="2.2"
+                fill="var(--chart-1)"
+                fill-opacity="0.26"
+                stroke="var(--chart-1)"
+                stroke-width="2.4"
                 stroke-linejoin="round"
               />
 
@@ -187,10 +199,10 @@
                 <circle
                   cx={pt.x}
                   cy={pt.y}
-                  r={hoveredIdx === idx ? 6 : 4}
-                  fill="#6de09f"
-                  stroke="#1d211e"
-                  stroke-width="2"
+                  r={hoveredIdx === idx ? 6.5 : 4.5}
+                  fill="var(--chart-1)"
+                  stroke="var(--md-sys-color-surface-container)"
+                  stroke-width="2.5"
                   class="cursor-pointer transition-all duration-200"
                   role="button"
                   tabindex="0"
@@ -205,13 +217,14 @@
 
             {#if hoveredIdx !== null && radarData[hoveredIdx]}
               <div
-                class="absolute bottom-2 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-surface-container-highest border border-primary/40 text-xs font-sans text-on-surface pointer-events-none shadow-lg"
+                class="absolute bottom-2 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-surface-container-highest text-xs font-sans text-on-surface pointer-events-none shadow-lg flex items-center gap-1.5"
               >
-                {radarData[hoveredIdx].subject}: <strong class="font-mono tabular-nums text-primary">{radarData[hoveredIdx].value}%</strong>
+                <span class="font-medium">{radarData[hoveredIdx].subject}</span>
+                <strong class="font-mono tabular-nums text-primary">{radarData[hoveredIdx].value}%</strong>
               </div>
             {/if}
           {:else}
-            <div class="text-xs font-sans text-on-surface-variant text-center">
+            <div class="type-body-medium text-on-surface-variant text-center max-w-xs">
               No playback recorded for this timeframe. Stream a few tracks to build your acoustic radar.
             </div>
           {/if}
@@ -219,44 +232,44 @@
 
         <!-- Telemetry Metric Cards -->
         <div class="lg:col-span-5 space-y-3">
-          <h4 class="text-xs font-sans font-bold text-on-surface-variant uppercase tracking-wider">
-            Server Acoustic Profile Index
+          <h4 class="type-label-medium text-on-surface-variant uppercase tracking-wider">
+            Acoustic Profile Index
           </h4>
 
           {#if acousticDNA}
             <div class="grid grid-cols-2 gap-3">
-              <div class="p-3.5 rounded-2xl bg-surface-container-high/80 border border-outline-variant/30 space-y-1">
-                <span class="text-[11px] font-sans text-on-surface-variant flex items-center gap-1.5">
-                  <Zap class="h-3.5 w-3.5 text-primary" /> Energy Index
+              <div class="p-4 rounded-[20px] bg-surface-container-high space-y-1.5">
+                <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+                  <Zap class="h-3.5 w-3.5" style="color: var(--chart-1)" /> Energy
                 </span>
-                <p class="text-lg font-mono tabular-nums font-bold text-primary">
+                <p class="text-xl font-mono tabular-nums font-bold" style="color: var(--chart-1)">
                   {acousticDNA.energyScore}%
                 </p>
               </div>
 
-              <div class="p-3.5 rounded-2xl bg-surface-container-high/80 border border-outline-variant/30 space-y-1">
-                <span class="text-[11px] font-sans text-on-surface-variant flex items-center gap-1.5">
-                  <Music class="h-3.5 w-3.5 text-secondary" /> Danceability
+              <div class="p-4 rounded-[20px] bg-surface-container-high space-y-1.5">
+                <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+                  <Music class="h-3.5 w-3.5" style="color: var(--chart-2)" /> Danceability
                 </span>
-                <p class="text-lg font-mono tabular-nums font-bold text-secondary">
+                <p class="text-xl font-mono tabular-nums font-bold" style="color: var(--chart-2)">
                   {acousticDNA.danceabilityScore}%
                 </p>
               </div>
 
-              <div class="p-3.5 rounded-2xl bg-surface-container-high/80 border border-outline-variant/30 space-y-1">
-                <span class="text-[11px] font-sans text-on-surface-variant flex items-center gap-1.5">
-                  <Heart class="h-3.5 w-3.5 text-tertiary" /> Positivity
+              <div class="p-4 rounded-[20px] bg-surface-container-high space-y-1.5">
+                <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+                  <Heart class="h-3.5 w-3.5" style="color: var(--chart-3)" /> Positivity
                 </span>
-                <p class="text-lg font-mono tabular-nums font-bold text-tertiary">
+                <p class="text-xl font-mono tabular-nums font-bold" style="color: var(--chart-3)">
                   {acousticDNA.valenceScore}%
                 </p>
               </div>
 
-              <div class="p-3.5 rounded-2xl bg-surface-container-high/80 border border-outline-variant/30 space-y-1">
-                <span class="text-[11px] font-sans text-on-surface-variant flex items-center gap-1.5">
-                  <Compass class="h-3.5 w-3.5 text-chart-5" /> Mainstream Pop
+              <div class="p-4 rounded-[20px] bg-surface-container-high space-y-1.5">
+                <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+                  <Compass class="h-3.5 w-3.5" style="color: var(--chart-5)" /> Mainstream
                 </span>
-                <p class="text-lg font-mono tabular-nums font-bold text-chart-5">
+                <p class="text-xl font-mono tabular-nums font-bold" style="color: var(--chart-5)">
                   {acousticDNA.popularityScore}%
                 </p>
               </div>
@@ -266,4 +279,4 @@
       </div>
     {/if}
   </div>
-</GlassCard>
+</M3Card>
