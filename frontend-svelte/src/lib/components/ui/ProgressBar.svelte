@@ -27,10 +27,10 @@
   aria-valuenow={value}
   aria-valuemin={0}
   aria-valuemax={max}
-  class={cn('w-full bg-white/10 rounded-full overflow-hidden', heightClass, className)}
+  class={cn('w-full bg-surface-container-highest rounded-full overflow-hidden', heightClass, className)}
 >
   <div
-    class={cn('h-full rounded-full transition-all duration-300', colorClass)}
+    class={cn('h-full rounded-full transition-all duration-300 ease-[var(--md-sys-motion-emphasized)]', colorClass)}
     style:width="{pct}%"
   ></div>
 </div>

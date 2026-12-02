@@ -19,25 +19,25 @@
   }: Props = $props();
 
   const variantClasses: Record<NonNullable<Props['variant']>, string> = {
-    primary: 'bg-primary text-primary-foreground hover:bg-primary/90 font-bold border border-primary',
-    secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/90 font-bold border border-secondary',
-    outline: 'bg-white/5 text-foreground hover:bg-white/10 border border-white/10',
-    ghost: 'bg-transparent text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent',
-    destructive: 'bg-destructive/15 text-destructive hover:bg-destructive/25 border border-destructive/30 font-bold'
+    primary: 'bg-primary text-on-primary hover:brightness-105 font-semibold border border-primary shadow-sm',
+    secondary: 'bg-secondary-container text-on-secondary-container hover:brightness-110 font-semibold border border-secondary/30',
+    outline: 'bg-surface-container-high text-on-surface hover:bg-surface-container-highest border border-outline-variant font-medium',
+    ghost: 'bg-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high border border-transparent font-medium',
+    destructive: 'bg-error-container text-on-error-container hover:brightness-110 border border-error/35 font-semibold'
   };
 
   const sizeClasses: Record<NonNullable<Props['size']>, string> = {
-    sm: 'h-8 px-3 text-xs rounded-lg',
-    md: 'h-9 px-4 text-xs rounded-xl',
-    lg: 'h-12 px-8 text-xs rounded-xl',
-    icon: 'h-8 w-8 p-0 rounded-lg'
+    sm: 'h-8 px-3.5 text-xs rounded-full active:rounded-[12px]',
+    md: 'h-10 px-5 text-xs sm:text-sm rounded-full active:rounded-[14px]',
+    lg: 'h-12 px-7 text-sm rounded-full active:rounded-[16px]',
+    icon: 'h-9 w-9 p-0 rounded-full active:rounded-[12px]'
   };
 </script>
 
 <button
   {type}
   class={cn(
-    'inline-flex items-center justify-center gap-1.5 font-mono transition-all cursor-pointer active:scale-95 disabled:opacity-45 disabled:pointer-events-none',
+    'inline-flex items-center justify-center gap-2 font-sans transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] cursor-pointer active:scale-95 disabled:opacity-45 disabled:pointer-events-none',
     variantClasses[variant],
     sizeClasses[size],
     className

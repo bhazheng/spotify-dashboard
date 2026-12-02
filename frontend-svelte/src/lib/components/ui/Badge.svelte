@@ -16,18 +16,18 @@
   }: Props = $props();
 
   const variantClasses: Record<NonNullable<Props['variant']>, string> = {
-    primary: 'bg-primary text-primary-foreground border border-primary font-bold shadow-sm shadow-primary/20',
-    secondary: 'bg-secondary text-secondary-foreground border border-secondary font-bold',
-    accent: 'bg-accent text-accent-foreground border border-accent font-bold',
-    destructive: 'bg-destructive text-white border border-destructive font-bold',
-    outline: 'bg-primary/10 text-primary border border-primary/40 font-bold',
-    muted: 'bg-white/5 text-muted-foreground border border-white/10 font-medium'
+    primary: 'bg-primary-container text-on-primary-container border border-primary/30 font-semibold',
+    secondary: 'bg-secondary-container text-on-secondary-container border border-secondary/30 font-semibold',
+    accent: 'bg-tertiary-container text-on-tertiary-container border border-tertiary/30 font-semibold',
+    destructive: 'bg-error-container text-on-error-container border border-error/35 font-semibold',
+    outline: 'bg-transparent text-primary border border-outline/60 font-semibold',
+    muted: 'bg-surface-container-high text-on-surface-variant border border-outline-variant/60 font-medium'
   };
 </script>
 
 <span
   class={cn(
-    'inline-flex items-center gap-1 rounded-md font-mono text-[9px] uppercase px-1.5 py-0.5 leading-none shrink-0',
+    'inline-flex items-center gap-1 rounded-full font-sans text-[10px] tracking-wide uppercase px-2 py-0.5 leading-none shrink-0',
     variantClasses[variant],
     className
   )}

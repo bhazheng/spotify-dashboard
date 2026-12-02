@@ -5,6 +5,8 @@
   import { Badge, GlassCard } from '$lib/components/ui';
   import type { LiveTelemetryResponse } from '$lib/types';
 
+  const M3_CHART_COLORS = ['#6de09f', '#b7c4ff', '#ffb599', '#ffd97d', '#f2a2e8', '#7ad4f0'];
+
   let telemetry = $state<LiveTelemetryResponse | null>(null);
   let isLoading = $state(true);
   let hoveredIdx = $state<number | null>(null);
@@ -33,22 +35,26 @@
   let avgPopularity = $derived(matrix?.avgPopularity || 0);
 </script>
 
-<GlassCard padding="lg" class="border border-white/10 shadow-xl overflow-hidden h-full">
-  <div class="pb-4 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div>
-      <h3 class="text-sm sm:text-base font-mono font-bold flex items-center gap-2 text-foreground">
-        <Globe class="h-4 w-4 text-accent" />
-        <span>Mainstream vs. Obscurity Matrix</span>
-        {#if isLoading}
-          <Loader2 class="h-3 w-3 animate-spin text-muted-foreground ml-1" />
-        {/if}
-      </h3>
-      <p class="text-[11px] font-mono text-muted-foreground mt-0.5">
-        Global Spotify popularity score distribution (0-100%) calculated on server.
-      </p>
+<GlassCard padding="lg" class="overflow-hidden h-full">
+  <div class="pb-4 border-b border-outline-variant/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="h-10 w-10 rounded-2xl bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0">
+        <Globe class="h-4.5 w-4.5" />
+      </div>
+      <div>
+        <h3 class="text-base sm:text-lg font-heading font-bold tracking-[-0.025em] flex items-center gap-2 text-on-surface">
+          <span>Mainstream vs. Obscurity Matrix</span>
+          {#if isLoading}
+            <Loader2 class="h-3.5 w-3.5 animate-spin text-on-surface-variant" />
+          {/if}
+        </h3>
+        <p class="text-xs font-sans text-on-surface-variant mt-0.5">
+          Global Spotify popularity score distribution (0–100%) calculated on server.
+        </p>
+      </div>
     </div>
 
-    <Badge variant="primary" class="self-start sm:self-auto px-2 py-0.5">
+    <Badge variant="primary" class="self-start sm:self-auto px-3 py-1 font-mono tabular-nums">
       Avg Popularity: {avgPopularity}%
     </Badge>
   </div>
@@ -57,28 +63,28 @@
     <!-- Highlight Capsules -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       {#if topMainstream}
-        <div class="p-3 rounded-xl bg-black/30 border border-white/5 space-y-1">
-          <span class="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1">
-            <Flame class="h-3 w-3 text-accent" /> Global Giant
+        <div class="p-3.5 rounded-2xl bg-surface-container-high/80 border border-outline-variant/30 space-y-1">
+          <span class="text-[11px] font-sans font-semibold text-on-surface-variant uppercase tracking-wider flex items-center gap-1.5">
+            <Flame class="h-3.5 w-3.5 text-tertiary" /> Global Giant
           </span>
-          <p class="text-xs sm:text-sm font-mono font-bold text-accent truncate">
-            {topMainstream.name} ({topMainstream.popularity}%)
+          <p class="text-sm font-heading font-bold text-tertiary truncate">
+            {topMainstream.name} <span class="font-mono tabular-nums text-xs">({topMainstream.popularity}%)</span>
           </p>
-          <span class="text-[9px] font-mono text-muted-foreground">
+          <span class="text-[11px] font-mono tabular-nums text-on-surface-variant block">
             {(topMainstream.followers || 0).toLocaleString()} followers
           </span>
         </div>
       {/if}
 
       {#if topUnderground}
-        <div class="p-3 rounded-xl bg-black/30 border border-white/5 space-y-1">
-          <span class="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1">
-            <Sparkles class="h-3 w-3 text-secondary" /> Niche Discovery
+        <div class="p-3.5 rounded-2xl bg-surface-container-high/80 border border-outline-variant/30 space-y-1">
+          <span class="text-[11px] font-sans font-semibold text-on-surface-variant uppercase tracking-wider flex items-center gap-1.5">
+            <Sparkles class="h-3.5 w-3.5 text-secondary" /> Niche Discovery
           </span>
-          <p class="text-xs sm:text-sm font-mono font-bold text-secondary truncate">
-            {topUnderground.name} ({topUnderground.popularity}%)
+          <p class="text-sm font-heading font-bold text-secondary truncate">
+            {topUnderground.name} <span class="font-mono tabular-nums text-xs">({topUnderground.popularity}%)</span>
           </p>
-          <span class="text-[9px] font-mono text-muted-foreground">
+          <span class="text-[11px] font-mono tabular-nums text-on-surface-variant block">
             {(topUnderground.followers || 0).toLocaleString()} followers
           </span>
         </div>
@@ -101,16 +107,17 @@
               y1={4}
               x2={xPos}
               y2={chartData.length * 22}
-              stroke="rgba(235, 219, 178, 0.06)"
+              stroke="rgba(192, 201, 192, 0.14)"
               stroke-width="1"
             />
             <text
               x={xPos}
               y={chartData.length * 22 + 16}
               text-anchor="middle"
-              fill="rgba(235, 219, 178, 0.45)"
+              fill="#c0c9c0"
+              opacity="0.7"
               font-size="9"
-              font-family="ui-monospace, monospace"
+              font-family="JetBrains Mono, ui-monospace, monospace"
             >
               {tick}%
             </text>
@@ -118,7 +125,8 @@
 
           {#each chartData as entry, idx (`${entry.name}-${idx}`)}
             {@const y = idx * 22 + 4}
-            {@const barW = Math.max(4, (entry.popularity / 100) * 265)}
+            {@const barW = Math.max(6, (entry.popularity / 100) * 265)}
+            {@const barColor = M3_CHART_COLORS[idx % M3_CHART_COLORS.length]}
             <g
               class="cursor-pointer"
               role="button"
@@ -134,9 +142,10 @@
                 y={y + 10}
                 text-anchor="end"
                 dominant-baseline="middle"
-                fill="rgba(235, 219, 178, 0.8)"
+                fill="#e2e3df"
                 font-size="9.5"
-                font-family="ui-monospace, monospace"
+                font-family="Plus Jakarta Sans, sans-serif"
+                font-weight="600"
               >
                 {entry.name.length > 15 ? `${entry.name.slice(0, 14)}…` : entry.name}
               </text>
@@ -145,25 +154,25 @@
                 y={y + 2}
                 width={265}
                 height={12}
-                rx={3}
-                fill="rgba(255, 255, 255, 0.04)"
+                rx={6}
+                fill="rgba(192, 201, 192, 0.08)"
               />
               <rect
                 x={128}
                 y={y + 2}
                 width={barW}
                 height={12}
-                rx={3}
-                fill={entry.color || '#fabd2f'}
-                opacity={hoveredIdx === null || hoveredIdx === idx ? 0.95 : 0.45}
+                rx={6}
+                fill={barColor}
+                opacity={hoveredIdx === null || hoveredIdx === idx ? 0.95 : 0.4}
               />
               <text
-                x={128 + barW + 5}
+                x={128 + barW + 6}
                 y={y + 9}
                 dominant-baseline="middle"
-                fill="rgba(235, 219, 178, 0.7)"
+                fill="#c0c9c0"
                 font-size="8.5"
-                font-family="ui-monospace, monospace"
+                font-family="JetBrains Mono, ui-monospace, monospace"
               >
                 {entry.popularity}%
               </text>
@@ -173,17 +182,17 @@
 
         {#if hoveredIdx !== null && chartData[hoveredIdx]}
           <div
-            class="mt-1 px-2.5 py-1 rounded-lg bg-black/80 border border-white/10 text-[10px] font-mono text-foreground flex items-center justify-between"
+            class="mt-2 px-3 py-1.5 rounded-full bg-surface-container-highest border border-outline-variant/50 text-[11px] font-sans text-on-surface flex items-center justify-between"
           >
             <span class="font-bold text-primary truncate">{chartData[hoveredIdx].name}</span>
-            <span>
+            <span class="font-mono tabular-nums text-on-surface-variant">
               {chartData[hoveredIdx].popularity}% Popularity •{' '}
               {(chartData[hoveredIdx].followers || 0).toLocaleString()} followers
             </span>
           </div>
         {/if}
       {:else if !isLoading}
-        <div class="py-10 text-center text-xs font-mono text-muted-foreground">
+        <div class="py-10 text-center text-xs font-sans text-on-surface-variant">
           No popularity matrix telemetry available yet.
         </div>
       {/if}

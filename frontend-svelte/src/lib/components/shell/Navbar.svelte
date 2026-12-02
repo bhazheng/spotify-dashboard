@@ -31,45 +31,45 @@
 </script>
 
 <header
-  class="border-b border-[rgba(168,153,132,0.18)] bg-[#282828]/90 backdrop-blur-2xl sticky top-0 z-40 transition-all"
+  class="border-b border-outline-variant/40 bg-surface-container-low/95 sticky top-0 z-40 transition-colors"
 >
   <div
-    class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 min-h-[3.75rem] py-2 flex items-center justify-between gap-2 sm:gap-6"
+    class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 min-h-[4rem] py-2 flex items-center justify-between gap-2 sm:gap-6"
   >
     <!-- Left: Brand Logo & Title -->
-    <a href="/" class="flex items-center gap-2 sm:gap-3 min-w-0 group">
+    <a href="/" class="flex items-center gap-2.5 sm:gap-3 min-w-0 group">
       <div
-        class="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-primary/20 flex items-center justify-center border border-primary/40 text-primary shrink-0"
+        class="h-9 w-9 sm:h-10 sm:w-10 rounded-2xl bg-primary-container flex items-center justify-center border border-primary/25 text-on-primary-container shrink-0 transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] group-hover:rounded-[14px] group-hover:scale-105"
       >
-        <AudioWaveform class="h-4 w-4 sm:h-5 sm:w-5 animate-pulse" />
+        <AudioWaveform class="h-4 w-4 sm:h-5 sm:w-5" />
       </div>
       <div class="min-w-0">
-        <div class="flex items-center gap-1.5 sm:gap-2">
+        <div class="flex items-center gap-2">
           <span
-            class="font-mono font-bold tracking-tight text-xs sm:text-base text-foreground truncate group-hover:text-primary transition-colors"
+            class="font-heading font-extrabold tracking-[-0.025em] text-sm sm:text-base text-on-surface truncate group-hover:text-primary transition-colors"
           >
             spotify://analytics
           </span>
-          <Badge variant="primary" class="hidden sm:inline-flex text-[8px] sm:text-[9px]">
+          <Badge variant="primary" class="hidden sm:inline-flex text-[9px]">
             PRO
           </Badge>
         </div>
-        <p class="text-[10px] text-muted-foreground hidden xl:block font-mono truncate">
-          Liquid Acrylic Audio Telemetry &amp; Listening Engine
+        <p class="text-[11px] text-on-surface-variant hidden xl:block font-sans truncate">
+          Material 3 Expressive Audio OS
         </p>
       </div>
     </a>
 
-    <!-- Center: Navigation Quick Links (Tablet & Desktop >= 640px) -->
+    <!-- Center: Connected Pill Segmented Navigation (Tablet & Desktop >= 640px) -->
     <nav
       aria-label="Primary navigation"
-      class="hidden sm:flex items-center gap-1 p-1 bg-white/5 border border-white/10 rounded-xl shrink-0"
+      class="hidden sm:flex items-center gap-1 p-1 bg-surface-container border border-outline-variant/50 rounded-full shrink-0"
     >
       <a
         href="/"
-        class="px-2.5 sm:px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 {isLiveActive
-          ? 'pill-active shadow-sm shadow-primary/20'
-          : 'text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent'}"
+        class="px-3.5 py-1.5 text-xs font-sans font-semibold transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] flex items-center gap-1.5 active:scale-95 {isLiveActive
+          ? 'pill-active rounded-[14px] shadow-sm'
+          : 'rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high border border-transparent'}"
       >
         <Radio class="h-3.5 w-3.5 shrink-0" />
         <span class="hidden lg:inline">Live API Dashboard</span>
@@ -77,9 +77,9 @@
       </a>
       <a
         href="/vault"
-        class="px-2.5 sm:px-3 py-1.5 text-xs font-mono rounded-lg transition-all flex items-center gap-1.5 {isVaultActive
-          ? 'pill-active shadow-sm shadow-primary/20'
-          : 'text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent'}"
+        class="px-3.5 py-1.5 text-xs font-sans font-semibold transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] flex items-center gap-1.5 active:scale-95 {isVaultActive
+          ? 'pill-active rounded-[14px] shadow-sm'
+          : 'rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high border border-transparent'}"
       >
         <Database class="h-3.5 w-3.5 shrink-0" />
         <span class="hidden lg:inline">Offline Data Vault</span>
@@ -88,32 +88,32 @@
     </nav>
 
     <!-- Right: Desktop & Tablet Controls (>= 640px) -->
-    <div class="hidden sm:flex items-center gap-2.5 shrink-0">
+    <div class="hidden sm:flex items-center gap-3 shrink-0">
       {#if isLoggedIn && currentUser}
         <div
-          class="flex items-center gap-2 sm:gap-2.5 pl-2 sm:pl-2.5 border-l border-[rgba(168,153,132,0.2)]"
+          class="flex items-center gap-2.5 pl-3 border-l border-outline-variant/40"
         >
           <div class="text-right flex flex-col items-end justify-center min-w-0">
             <div class="flex items-center justify-end gap-1.5 flex-wrap">
               <span
-                class="text-xs sm:text-sm font-bold font-mono text-foreground truncate max-w-[100px] md:max-w-[150px] lg:max-w-[180px]"
+                class="text-xs sm:text-sm font-semibold font-sans text-on-surface truncate max-w-[110px] md:max-w-[150px] lg:max-w-[180px]"
               >
                 {displayName}
               </span>
-              <Badge variant="primary" class="text-[8px]">LIVE</Badge>
+              <Badge variant="primary" class="text-[9px]">LIVE</Badge>
             </div>
-            <p class="text-[10px] text-muted-foreground font-mono truncate hidden md:block">
+            <p class="text-[11px] text-on-surface-variant font-sans truncate hidden md:block">
               {product} • {country}
             </p>
           </div>
 
           <div
-            class="h-8 w-8 sm:h-9 sm:w-9 border border-white/15 shadow-sm shrink-0 rounded-xl overflow-hidden bg-muted flex items-center justify-center"
+            class="h-9 w-9 border border-outline-variant/60 shadow-sm shrink-0 rounded-full overflow-hidden bg-surface-container-high flex items-center justify-center"
           >
             {#if avatarUrl}
               <img src={avatarUrl} alt={displayName} class="h-full w-full object-cover" />
             {:else}
-              <span class="font-mono text-xs font-semibold text-muted-foreground">
+              <span class="font-sans text-xs font-bold text-on-surface-variant">
                 {displayName.slice(0, 2).toUpperCase()}
               </span>
             {/if}
@@ -124,7 +124,7 @@
             onclick={() => authStore.logout()}
             title="Sign Out"
             aria-label="Sign Out"
-            class="text-muted-foreground hover:text-destructive h-8 w-8 rounded-lg flex items-center justify-center transition-colors shrink-0 hover:bg-destructive/10 cursor-pointer"
+            class="bg-surface-container-high text-on-surface-variant hover:text-on-error-container hover:bg-error-container h-9 w-9 rounded-full hover:rounded-[12px] flex items-center justify-center transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] shrink-0 cursor-pointer active:scale-95"
           >
             <LogOut class="h-4 w-4" />
           </button>
@@ -138,15 +138,15 @@
     </div>
 
     <!-- Mobile Right Controls (< 640px) -->
-    <div class="flex sm:hidden items-center gap-1.5 shrink-0">
+    <div class="flex sm:hidden items-center gap-2 shrink-0">
       {#if isLoggedIn && currentUser}
         <div
-          class="h-7 w-7 border border-white/15 shadow-sm shrink-0 rounded-lg overflow-hidden bg-muted flex items-center justify-center"
+          class="h-8 w-8 border border-outline-variant/60 shadow-sm shrink-0 rounded-full overflow-hidden bg-surface-container-high flex items-center justify-center"
         >
           {#if avatarUrl}
             <img src={avatarUrl} alt={displayName} class="h-full w-full object-cover" />
           {:else}
-            <span class="font-mono text-[9px] font-semibold text-muted-foreground">
+            <span class="font-sans text-[10px] font-bold text-on-surface-variant">
               {displayName.slice(0, 2).toUpperCase()}
             </span>
           {/if}
@@ -158,12 +158,12 @@
         size="icon"
         onclick={() => (mobileMenuOpen = !mobileMenuOpen)}
         aria-label="Toggle navigation menu"
-        class="h-7 w-7"
+        class="h-8 w-8"
       >
         {#if mobileMenuOpen}
-          <X class="h-3.5 w-3.5" />
+          <X class="h-4 w-4" />
         {:else}
-          <Menu class="h-3.5 w-3.5" />
+          <Menu class="h-4 w-4" />
         {/if}
       </Button>
     </div>
@@ -172,32 +172,32 @@
   <!-- Mobile Dropdown Drawer -->
   {#if mobileMenuOpen}
     <div
-      class="sm:hidden border-t border-white/10 bg-[#282828]/95 backdrop-blur-3xl px-4 py-3.5 space-y-3.5 shadow-2xl"
+      class="sm:hidden border-t border-outline-variant/40 bg-surface-container px-4 py-4 space-y-3.5 shadow-xl"
     >
       {#if isLoggedIn && currentUser}
-        <div class="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-3">
+        <div class="p-3 rounded-2xl bg-surface-container-high border border-outline-variant/40 flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
             <div
-              class="h-9 w-9 border border-white/15 shadow-sm shrink-0 rounded-xl overflow-hidden bg-muted flex items-center justify-center"
+              class="h-9 w-9 border border-outline-variant/60 shadow-sm shrink-0 rounded-full overflow-hidden bg-surface-container-highest flex items-center justify-center"
             >
               {#if avatarUrl}
                 <img src={avatarUrl} alt={displayName} class="h-full w-full object-cover" />
               {:else}
-                <span class="font-mono text-xs font-semibold text-muted-foreground">
+                <span class="font-sans text-xs font-bold text-on-surface-variant">
                   {displayName.slice(0, 2).toUpperCase()}
                 </span>
               {/if}
             </div>
             <div class="min-w-0">
-              <span class="text-xs font-mono font-bold text-foreground block truncate">
+              <span class="text-xs font-sans font-bold text-on-surface block truncate">
                 {displayName}
               </span>
-              <span class="text-[10px] font-mono text-muted-foreground block">
+              <span class="text-[11px] font-sans text-on-surface-variant block">
                 {product} • {country}
               </span>
             </div>
           </div>
-          <Badge variant="primary" class="text-[8px]">LIVE</Badge>
+          <Badge variant="primary" class="text-[9px]">LIVE</Badge>
         </div>
       {/if}
 
@@ -205,9 +205,9 @@
         <a
           href="/"
           onclick={() => (mobileMenuOpen = false)}
-          class="p-2.5 rounded-lg text-xs font-mono transition-all flex items-center justify-center gap-1.5 {isLiveActive
-            ? 'pill-active'
-            : 'bg-white/5 text-muted-foreground hover:text-foreground border border-white/5'}"
+          class="p-2.5 text-xs font-sans font-semibold transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] flex items-center justify-center gap-1.5 {isLiveActive
+            ? 'pill-active rounded-[14px]'
+            : 'rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface border border-outline-variant/40'}"
         >
           <Radio class="h-3.5 w-3.5" />
           Live Dashboard
@@ -215,9 +215,9 @@
         <a
           href="/vault"
           onclick={() => (mobileMenuOpen = false)}
-          class="p-2.5 rounded-lg text-xs font-mono transition-all flex items-center justify-center gap-1.5 {isVaultActive
-            ? 'pill-active'
-            : 'bg-white/5 text-muted-foreground hover:text-foreground border border-white/5'}"
+          class="p-2.5 text-xs font-sans font-semibold transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] flex items-center justify-center gap-1.5 {isVaultActive
+            ? 'pill-active rounded-[14px]'
+            : 'rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface border border-outline-variant/40'}"
         >
           <Database class="h-3.5 w-3.5" />
           Offline Vault
@@ -225,7 +225,7 @@
       </div>
 
       {#if isLoggedIn}
-        <div class="pt-2 border-t border-white/5 flex justify-end">
+        <div class="pt-2 border-t border-outline-variant/30 flex justify-end">
           <Button
             variant="ghost"
             size="sm"
@@ -233,14 +233,14 @@
               mobileMenuOpen = false;
               authStore.logout();
             }}
-            class="hover:text-destructive"
+            class="hover:text-error"
           >
             <LogOut class="h-3.5 w-3.5" />
             <span>Sign Out</span>
           </Button>
         </div>
       {:else}
-        <div class="pt-2 border-t border-white/5 flex justify-end">
+        <div class="pt-2 border-t border-outline-variant/30 flex justify-end">
           <Button
             variant="primary"
             size="sm"

@@ -52,19 +52,23 @@
   });
 </script>
 
-<GlassCard padding="sm" class="h-full relative overflow-hidden">
-  <div class="pb-2.5 border-b border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-    <div>
-      <h3 class="text-sm sm:text-base font-mono font-bold flex items-center gap-2 text-foreground">
-        <Disc3 class="h-4 w-4 text-primary" />
-        <span>Top Tracks</span>
-        {#if isLoading}
-          <Loader2 class="h-3 w-3 animate-spin text-muted-foreground ml-1" />
-        {/if}
-      </h3>
-      <p class="text-[11px] font-mono text-muted-foreground mt-0.5">
-        Most frequently played tracks (Click art to preview audio)
-      </p>
+<GlassCard padding="md" class="h-full relative overflow-hidden">
+  <div class="pb-3.5 border-b border-outline-variant/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="h-10 w-10 rounded-2xl bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+        <Disc3 class="h-4.5 w-4.5" />
+      </div>
+      <div>
+        <h3 class="text-base sm:text-lg font-heading font-bold tracking-[-0.025em] flex items-center gap-2 text-on-surface">
+          <span>Top Tracks</span>
+          {#if isLoading}
+            <Loader2 class="h-3.5 w-3.5 animate-spin text-on-surface-variant" />
+          {/if}
+        </h3>
+        <p class="text-xs font-sans text-on-surface-variant mt-0.5">
+          Most frequently played tracks (click art to preview audio)
+        </p>
+      </div>
     </div>
 
     <Tabs
@@ -75,7 +79,7 @@
     />
   </div>
 
-  <div class="pt-3">
+  <div class="pt-3.5">
     {#if errorObj}
       <ApiErrorCard
         statusCode={errorObj.statusCode}
@@ -85,15 +89,15 @@
         onRetry={loadTracks}
       />
     {:else}
-      <div class="flex items-center justify-between gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
-        <span class="w-4 text-center">#</span>
+      <div class="flex items-center justify-between gap-3 px-2.5 pb-2 text-[11px] font-sans font-semibold text-on-surface-variant uppercase tracking-wider border-b border-outline-variant/30">
+        <span class="w-5 text-center">#</span>
         <span class="flex-1 min-w-0">Track &amp; Artist</span>
         <span class="w-12 text-right shrink-0">Time</span>
       </div>
 
-      <div class="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
+      <div class="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1.5 space-y-1">
         {#if !isLoading && tracks.length === 0}
-          <div class="py-12 text-center text-xs font-mono text-muted-foreground">
+          <div class="py-12 text-center text-xs font-sans text-on-surface-variant">
             No top tracks recorded for this timeframe.
           </div>
         {/if}
@@ -101,11 +105,11 @@
           {@const isThisPlaying = audioStore.isPlaying && audioStore.playingTrackId === track.id}
           {@const coverUrl = track.album?.images?.[0]?.url || FALLBACK_ART}
           <div
-            class="flex items-center gap-3 py-2 px-2 rounded-xl liquid-glass-row group {isThisPlaying
-              ? 'bg-primary/15 border border-primary/40'
-              : ''}"
+            class="flex items-center gap-3 py-2 px-2.5 rounded-2xl liquid-glass-row group {isThisPlaying
+              ? 'bg-primary-container/45 border border-primary/45'
+              : 'border border-transparent'}"
           >
-            <div class="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-primary transition-colors shrink-0">
+            <div class="w-5 text-center font-mono tabular-nums text-xs text-on-surface-variant group-hover:text-primary transition-colors shrink-0">
               {idx + 1}
             </div>
 
@@ -113,12 +117,12 @@
               type="button"
               onclick={() => audioStore.toggleTrack(track.id, track.preview_url)}
               aria-label="Preview {track.name}"
-              class="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 relative rounded-lg border border-white/10 shadow-sm cursor-pointer"
+              class="h-10 w-10 overflow-hidden shrink-0 bg-surface-container-high relative rounded-xl border border-outline-variant/50 shadow-sm cursor-pointer"
             >
               <img
                 src={coverUrl}
                 alt={track.name}
-                class="h-full w-full object-cover group-hover:scale-105 transition-all duration-300"
+                class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
               <div
                 class="absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity {isThisPlaying
@@ -142,13 +146,13 @@
                 <button
                   type="button"
                   onclick={() => audioStore.toggleTrack(track.id, track.preview_url)}
-                  class="font-mono text-xs sm:text-sm font-medium truncate cursor-pointer transition-colors text-left {isThisPlaying
+                  class="font-sans text-xs sm:text-sm font-semibold truncate cursor-pointer transition-colors text-left {isThisPlaying
                     ? 'text-primary font-bold'
-                    : 'text-foreground group-hover:text-primary'}"
+                    : 'text-on-surface group-hover:text-primary'}"
                 >
                   {track.name}
                 </button>
-                <p class="text-[10px] text-muted-foreground truncate font-mono mt-0.5">
+                <p class="text-[11px] text-on-surface-variant truncate font-sans mt-0.5">
                   {track.artists?.map((a) => a.name).join(', ')}
                 </p>
               </div>
@@ -159,11 +163,11 @@
                   target="_blank"
                   rel="noreferrer"
                   title="Play on Spotify"
-                  class="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                  class="text-on-surface-variant hover:text-on-surface opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-full hover:bg-surface-container-highest"
                 >
                   <ExternalLink class="h-3.5 w-3.5" />
                 </a>
-                <span class="text-[10px] sm:text-xs font-mono text-muted-foreground w-12 text-right">
+                <span class="text-xs font-mono tabular-nums text-on-surface-variant w-12 text-right">
                   {formatDuration(track.duration_ms)}
                 </span>
               </div>

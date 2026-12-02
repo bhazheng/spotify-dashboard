@@ -50,19 +50,23 @@
   });
 </script>
 
-<GlassCard padding="sm" class="h-full relative overflow-hidden">
-  <div class="pb-2.5 border-b border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-    <div>
-      <h3 class="text-sm sm:text-base font-mono font-bold flex items-center gap-2 text-secondary">
-        <User class="h-4 w-4" />
-        <span>Top Artists</span>
-        {#if isLoading}
-          <Loader2 class="h-3 w-3 animate-spin text-muted-foreground ml-1" />
-        {/if}
-      </h3>
-      <p class="text-[11px] font-mono text-muted-foreground mt-0.5">
-        Most listened musical creators and bands
-      </p>
+<GlassCard padding="md" class="h-full relative overflow-hidden">
+  <div class="pb-3.5 border-b border-outline-variant/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="h-10 w-10 rounded-2xl bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+        <User class="h-4.5 w-4.5" />
+      </div>
+      <div>
+        <h3 class="text-base sm:text-lg font-heading font-bold tracking-[-0.025em] flex items-center gap-2 text-on-surface">
+          <span>Top Artists</span>
+          {#if isLoading}
+            <Loader2 class="h-3.5 w-3.5 animate-spin text-on-surface-variant" />
+          {/if}
+        </h3>
+        <p class="text-xs font-sans text-on-surface-variant mt-0.5">
+          Most listened musical creators and bands
+        </p>
+      </div>
     </div>
 
     <Tabs
@@ -73,7 +77,7 @@
     />
   </div>
 
-  <div class="pt-3">
+  <div class="pt-3.5">
     {#if errorObj}
       <ApiErrorCard
         statusCode={errorObj.statusCode}
@@ -83,39 +87,39 @@
         onRetry={loadArtists}
       />
     {:else}
-      <div class="flex items-center justify-between gap-2 sm:gap-3 px-2 pb-2 text-[10px] font-mono text-muted-foreground/70 uppercase border-b border-white/5">
-        <span class="w-4 text-center">#</span>
+      <div class="flex items-center justify-between gap-3 px-2.5 pb-2 text-[11px] font-sans font-semibold text-on-surface-variant uppercase tracking-wider border-b border-outline-variant/30">
+        <span class="w-5 text-center">#</span>
         <span class="flex-1 min-w-0">Artist &amp; Genre</span>
         <span class="w-16 text-right shrink-0">Popularity</span>
       </div>
 
-      <div class="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1 space-y-1">
+      <div class="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1.5 space-y-1">
         {#if !isLoading && artists.length === 0}
-          <div class="py-12 text-center text-xs font-mono text-muted-foreground">
+          <div class="py-12 text-center text-xs font-sans text-on-surface-variant">
             No top artists recorded for this timeframe.
           </div>
         {/if}
         {#each artists as artist, idx (artist.id)}
           {@const coverUrl = artist.images?.[0]?.url || FALLBACK_ART}
-          <div class="flex items-center gap-2 sm:gap-3 py-2 px-2 rounded-xl liquid-glass-row group">
-            <div class="w-4 text-center font-mono text-xs text-muted-foreground group-hover:text-secondary transition-colors shrink-0">
+          <div class="flex items-center gap-3 py-2 px-2.5 rounded-2xl liquid-glass-row group">
+            <div class="w-5 text-center font-mono tabular-nums text-xs text-on-surface-variant group-hover:text-secondary transition-colors shrink-0">
               {idx + 1}
             </div>
 
-            <div class="h-10 w-10 overflow-hidden shrink-0 bg-muted/80 rounded-full border border-white/10 shadow-sm">
+            <div class="h-10 w-10 overflow-hidden shrink-0 bg-surface-container-high rounded-full border border-outline-variant/50 shadow-sm">
               <img
                 src={coverUrl}
                 alt={artist.name}
-                class="h-full w-full object-cover group-hover:scale-105 transition-all duration-300"
+                class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
             </div>
 
             <div class="flex-1 min-w-0 flex items-center justify-between gap-3">
               <div class="flex flex-col min-w-0">
-                <h4 class="font-mono text-xs sm:text-sm font-medium truncate text-foreground group-hover:text-secondary transition-colors">
+                <h4 class="font-sans text-xs sm:text-sm font-semibold truncate text-on-surface group-hover:text-secondary transition-colors">
                   {artist.name}
                 </h4>
-                <p class="text-[10px] text-muted-foreground truncate font-mono mt-0.5 capitalize">
+                <p class="text-[11px] text-on-surface-variant truncate font-sans mt-0.5 capitalize">
                   {artist.genres?.slice(0, 2).join(', ') || 'Artist'}
                 </p>
               </div>
@@ -126,12 +130,12 @@
                   target="_blank"
                   rel="noreferrer"
                   title="View on Spotify"
-                  class="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                  class="text-on-surface-variant hover:text-on-surface opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-full hover:bg-surface-container-highest"
                 >
                   <ExternalLink class="h-3.5 w-3.5" />
                 </a>
-                <span class="text-[10px] sm:text-xs font-mono font-bold text-secondary flex items-center gap-1 w-16 justify-end">
-                  <Flame class="h-3 w-3 text-secondary" />
+                <span class="text-xs font-mono tabular-nums font-bold text-secondary flex items-center gap-1 w-16 justify-end">
+                  <Flame class="h-3.5 w-3.5 text-secondary" />
                   {artist.popularity ?? 0}%
                 </span>
               </div>
