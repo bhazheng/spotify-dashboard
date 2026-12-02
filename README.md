@@ -224,16 +224,17 @@ The Rust Worker registers routes under both `/api/...` (proxied from SvelteKit) 
 
 ## 6. Pure-Rust Machine Learning Intelligence Suite (`spotify-vault-compute`)
 
-All 9 models live in [`backend-rs/crates/compute/src/ml/`](file:///backend-rs/crates/compute/src/ml):
-1. **Musical Personality & MBTI Profiler (`personality` / `personality-profiler`)**
-2. **Time-Travel Sound Capsule Generator (`capsule` / `sound-capsule`)**
-3. **Anomaly Rediscovery Engine (`anomaly` / `anomaly-rediscovery`)**
-4. **Obsession Lifecycle & Burnout Predictor (`obsession` / `obsession-lifecycle`)**
-5. **Markov Chain Next-Track Recommender (`markov` / `next-track`)**
-6. **Deep Skip & Fatigue Classifier (`skip` / `skip-classifier`)**
-7. **Musical DNA & Genre Migration Flow (`migration` / `genre-migration`)**
-8. **Context Lifestyle Clusterer (`kmeans` / `context-clusterer`)**
-9. **Taste Evolution Galaxy (`taste` / `taste-evolution`)**
+All 9 models live in [`backend-rs/crates/compute/src/ml/`](file:///backend-rs/crates/compute/src/ml) and execute across your complete listening history with local timezone awareness (`tzOffset`) and R2 read-through caching (`models-v2/`). See [`docs/ML_MODELS.md`](file:///docs/ML_MODELS.md) for full mathematical formulas, thresholds, parameters, and output schemas.
+
+1. **Musical Personality & Archetype (`personality` / `personality-profiler`)** — 4-axis local-time profiler with real 30-minute session endurance and top decade detection.
+2. **Artist Similarity Graph (`similarity` / `artist-similarity`)** — Session-based PPMI + Cosine Similarity network with weighted Label Propagation listening orbits.
+3. **Taste Drift & Change-Point Detection (`drift` / `taste-drift`)** — Quarterly Jensen-Shannon Divergence (JSD) + Z-score taste pivot attribution.
+4. **Forgotten Gems / Anomaly Rediscovery (`anomaly` / `anomaly-rediscovery`)** — Historical drop-off detector with impact-weighted ranking and Spotify playlist export.
+5. **Obsession Half-Life & Burnout (`obsession` / `obsession-lifecycle`)** — Post-peak OLS exponential decay half-life estimator with calendar recency tracking.
+6. **Next-Track Sequence Predictor (`markov` / `next-track`)** — 1st-order Laplace-smoothed Markov chain with data-driven session co-occurrence fallback.
+7. **Skip & Fatigue Insights (`skip` / `skip-classifier`)** — Empirical Bayes Beta-Binomial smoothed skip/fatigue scoring and local time-of-day skip risk.
+8. **Era Drift & Shannon Diversity (`migration` / `genre-migration`)** — Multi-year artist migration ribbons paired with Pielou normalized Shannon evenness.
+9. **Listening Contexts (`kmeans` / `context-clusterer`)** — 7D circular-time K-Means++ clustering with dynamic centroid-based semantic labeling.
 
 ---
 
