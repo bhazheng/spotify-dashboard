@@ -59,6 +59,22 @@
     return result;
   });
 
+  // Compute exact starting week column for each calendar month so labels align 1:1 with grid columns
+  let monthMarkers = $derived.by(() => {
+    const seen = new Set<number>();
+    const markers: Array<{ label: string; colStart: number }> = [];
+    weeks.forEach((weekDays, weekIdx) => {
+      const firstReal = weekDays.find((d) => !d.dateStr.startsWith('pad-') && d.dateStr.length >= 7);
+      if (!firstReal) return;
+      const monthIdx = Number(firstReal.dateStr.slice(5, 7)) - 1;
+      if (monthIdx >= 0 && monthIdx < 12 && !seen.has(monthIdx)) {
+        seen.add(monthIdx);
+        markers.push({ label: MONTH_LABELS[monthIdx], colStart: weekIdx + 1 });
+      }
+    });
+    return markers;
+  });
+
   function getHeatmapStyle(ms: number): string {
     if (ms <= 0) return M3E_HEATMAP_SCALE[0];
     const ratio = ms / (maxMs || 1);
@@ -144,20 +160,33 @@
       <Skeleton class="h-36 w-full rounded-[20px]" />
     {:else if weeks.length > 0}
       <div class="space-y-4">
-        <div class="w-full overflow-x-auto custom-scrollbar p-4 rounded-[24px] bg-surface-container-lowest">
-          <div class="min-w-[720px] space-y-1.5">
-            <div class="flex justify-between text-[10px] tabular-nums text-outline px-1">
-              {#each MONTH_LABELS as m (m)}
-                <span>{m}</span>
+        <div class="w-full overflow-x-auto custom-scrollbar p-4 sm:p-5 rounded-[24px] bg-surface-container-lowest">
+          <div class="min-w-[740px] w-full space-y-2">
+            <!-- Month Labels aligned 1:1 to exact week columns -->
+            <div
+              class="grid gap-1 text-[10px] tabular-nums text-outline h-4 items-center"
+              style:grid-template-columns="repeat({weeks.length}, minmax(0, 1fr))"
+            >
+              {#each monthMarkers as marker (marker.label)}
+                <span
+                  class="whitespace-nowrap overflow-visible font-medium"
+                  style:grid-column="{marker.colStart} / span 3"
+                >
+                  {marker.label}
+                </span>
               {/each}
             </div>
 
-            <div class="flex gap-1">
+            <!-- 53-Week Matrix filling full container width cleanly -->
+            <div
+              class="grid gap-1"
+              style:grid-template-columns="repeat({weeks.length}, minmax(0, 1fr))"
+            >
               {#each weeks as weekDays, weekIdx (weekIdx)}
                 <div class="flex flex-col gap-1">
                   {#each weekDays as d, dIdx (`${weekIdx}-${dIdx}-${d.dateStr}`)}
                     {#if d.dateStr.startsWith('pad-')}
-                      <div class="w-3 h-3 rounded-[4px] opacity-0" aria-hidden="true"></div>
+                      <div class="w-full aspect-square rounded-[4px] opacity-0" aria-hidden="true"></div>
                     {:else}
                       <button
                         type="button"
@@ -168,7 +197,7 @@
                         onfocus={() => (hoveredDay = d)}
                         onblur={() => (hoveredDay = null)}
                         style:background-color={getHeatmapStyle(d.ms)}
-                        class="w-3 h-3 rounded-[4px] transition-all duration-150 hover:scale-150 hover:z-20 cursor-pointer"
+                        class="w-full aspect-square rounded-[4px] transition-transform duration-150 hover:scale-125 hover:z-20 cursor-pointer"
                       ></button>
                     {/if}
                   {/each}

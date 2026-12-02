@@ -215,20 +215,20 @@
       {/if}
 
       <!-- SVG Horizontal Distribution Bar Chart -->
-      <div class="relative w-full min-w-0 p-3 sm:p-4 rounded-[24px] bg-surface-container-low">
+      <div class="relative w-full min-w-0 p-3.5 sm:p-5 rounded-[24px] bg-surface-container-low">
         <svg
-          viewBox="0 0 600 {Math.max(160, topEight.length * 28 + 24)}"
-          class="w-full h-auto max-h-[240px] select-none"
+          viewBox="0 0 960 {Math.max(190, topEight.length * 32 + 28)}"
+          class="w-full h-auto select-none"
           role="img"
           aria-label="Top genres volume distribution"
         >
           {#each [0, 0.25, 0.5, 0.75, 1] as ratio (ratio)}
-            {@const xPos = 155 + ratio * 370}
+            {@const xPos = 220 + ratio * 645}
             <line
               x1={xPos}
-              y1={4}
+              y1={6}
               x2={xPos}
-              y2={topEight.length * 28}
+              y2={topEight.length * 32}
               stroke="var(--md-sys-color-outline-variant)"
               stroke-opacity="0.45"
               stroke-dasharray="3 3"
@@ -236,10 +236,10 @@
             />
             <text
               x={xPos}
-              y={topEight.length * 28 + 16}
+              y={topEight.length * 32 + 18}
               text-anchor="middle"
               fill="var(--md-sys-color-outline)"
-              font-size="9"
+              font-size="10.5"
               font-family="var(--font-mono)"
             >
               {metricMode === 'hours'
@@ -250,8 +250,8 @@
 
           {#each topEight as genre, idx (genre.name)}
             {@const val = metricMode === 'hours' ? genre.hours : genre.plays}
-            {@const barW = Math.max(12, (val / maxBarVal) * 370)}
-            {@const y = idx * 28 + 4}
+            {@const barW = Math.max(14, (val / maxBarVal) * 645)}
+            {@const y = idx * 32 + 6}
             {@const color = GENRE_PALETTE[idx % GENRE_PALETTE.length]}
             <g
               class="cursor-pointer"
@@ -264,42 +264,43 @@
               onblur={() => (hoveredIdx = null)}
             >
               <text
-                x={145}
+                x={206}
                 y={y + 11}
                 text-anchor="end"
                 dominant-baseline="middle"
                 fill="var(--md-sys-color-on-surface)"
-                font-size="10.5"
+                font-size="12"
                 font-weight="500"
                 font-family="var(--font-sans)"
               >
-                {genre.name.length > 18 ? `${genre.name.slice(0, 17)}...` : genre.name}
+                {genre.name.length > 26 ? `${genre.name.slice(0, 25)}...` : genre.name}
               </text>
 
               <rect
-                x={155}
+                x={220}
                 y={y + 3}
-                width={370}
-                height={15}
-                rx={7.5}
+                width={645}
+                height={16}
+                rx={8}
                 fill="var(--md-sys-color-surface-container-high)"
               />
               <rect
-                x={155}
+                x={220}
                 y={y + 3}
                 width={barW}
-                height={15}
-                rx={7.5}
+                height={16}
+                rx={8}
                 fill={color}
-                opacity={hoveredIdx === null || hoveredIdx === idx ? 0.95 : 0.45}
+                opacity={hoveredIdx === null || hoveredIdx === idx ? 0.95 : 0.42}
               />
               <text
-                x={155 + barW + 8}
+                x={877}
                 y={y + 11}
                 dominant-baseline="middle"
                 fill="var(--md-sys-color-on-surface-variant)"
-                font-size="9.5"
+                font-size="11"
                 font-family="var(--font-mono)"
+                font-weight="600"
               >
                 {metricMode === 'hours' ? `${genre.hours}h` : formatNumber(genre.plays)}
               </text>
@@ -329,24 +330,28 @@
       </div>
 
       <!-- Genre Pills Cloud -->
-      <div class="flex flex-wrap gap-2 pt-2">
+      <div class="flex flex-wrap gap-2 pt-1">
         {#each genresList as item, idx (item.name)}
           {@const color = GENRE_PALETTE[idx % GENRE_PALETTE.length]}
           {@const isTopThree = idx < 3}
           <span
-            class="transition-all cursor-default text-xs py-1.5 px-3 rounded-full inline-flex items-center gap-2 font-semibold {isTopThree
-              ? ''
-              : 'opacity-90'}"
-            style:background-color={color}
-            style:color="var(--md-sys-color-surface-container-lowest)"
+            class="transition-colors cursor-default text-xs py-1.5 px-3 rounded-full inline-flex items-center gap-2 font-medium bg-surface-container-high text-on-surface"
           >
             {#if isTopThree}
-              <span class="text-[10px] tabular-nums font-bold px-1.5 py-0.5 rounded-full bg-surface-container-lowest text-on-surface">
+              <span
+                class="text-[10px] tabular-nums font-bold px-1.5 py-0.5 rounded-full text-surface-container-lowest"
+                style:background-color={color}
+              >
                 #{idx + 1}
               </span>
+            {:else}
+              <span
+                class="h-2.5 w-2.5 rounded-full shrink-0"
+                style:background-color={color}
+              ></span>
             {/if}
             <span class="capitalize">{item.name}</span>
-            <span class="text-[10px] tabular-nums font-bold bg-black/15 px-2 py-0.5 rounded-full">
+            <span class="text-[10px] tabular-nums font-semibold text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-full">
               {metricMode === 'hours' ? `${item.hours}h` : `${formatNumber(item.plays)}x`} • {item.percentage}%
             </span>
           </span>

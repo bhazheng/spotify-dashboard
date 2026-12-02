@@ -8,9 +8,9 @@ export const M3E_CHART_PALETTE = [
 ] as const;
 
 export const M3E_SESSION_PALETTE = [
-  'var(--chart-1)', // Micro Bursts
-  'var(--chart-2)', // Commute Flow
-  'var(--chart-4)', // Deep Work
+  'var(--chart-6)', // Micro Bursts
+  'var(--chart-4)', // Commute Flow
+  'var(--chart-2)', // Deep Work
   'var(--chart-3)' // Marathons
 ] as const;
 
@@ -80,7 +80,19 @@ export function resolveM3EColor(
     if (lower.includes('paused') || lower.includes('endplay')) {
       return 'var(--chart-4)';
     }
-    if (lower.includes('back') || lower.includes('marathon')) {
+    if (lower.includes('back')) {
+      return 'var(--chart-5)';
+    }
+    if (lower.includes('micro')) {
+      return 'var(--chart-6)';
+    }
+    if (lower.includes('commute')) {
+      return 'var(--chart-4)';
+    }
+    if (lower.includes('deep')) {
+      return 'var(--chart-2)';
+    }
+    if (lower.includes('marathon')) {
       return 'var(--chart-3)';
     }
   }

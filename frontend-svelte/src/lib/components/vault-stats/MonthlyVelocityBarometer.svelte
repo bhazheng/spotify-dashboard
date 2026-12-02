@@ -72,11 +72,11 @@
     { value: 'plays', label: 'Plays', icon: Disc3 as unknown as M3ButtonGroupOption['icon'] }
   ];
 
-  const SVG_W = 760;
+  const SVG_W = 1040;
   const SVG_H = 260;
-  const PAD_L = 44;
-  const PAD_R = 16;
-  const PAD_T = 20;
+  const PAD_L = 48;
+  const PAD_R = 18;
+  const PAD_T = 22;
   const PAD_B = 34;
   const PLOT_W = SVG_W - PAD_L - PAD_R;
   const PLOT_H = SVG_H - PAD_T - PAD_B;
@@ -183,10 +183,10 @@
     {:else if effectiveLoading}
       <Skeleton class="h-[260px] w-full rounded-[20px]" />
     {:else if bars.length > 0}
-      <div class="relative w-full min-w-0 p-3 sm:p-4 rounded-[24px] bg-surface-container-low">
+      <div class="relative w-full min-w-0 p-3.5 sm:p-5 rounded-[24px] bg-surface-container-low">
         <svg
           viewBox="0 0 {SVG_W} {SVG_H}"
-          class="w-full h-[260px] select-none"
+          class="w-full h-auto select-none"
           role="img"
           aria-label="Monthly listening velocity barometer chart"
         >
@@ -296,18 +296,31 @@
             stroke-dasharray="4 4"
             pointer-events="none"
           />
-          <text
-            x={SVG_W - PAD_R - 4}
-            y={Math.max(PAD_T + 10, avgY - 6)}
-            text-anchor="end"
-            fill="var(--chart-4)"
-            font-size="9.5"
-            font-family="var(--font-mono)"
-            font-weight="bold"
-            pointer-events="none"
-          >
-            Avg: {avgValue}{metricMode === 'ms' ? 'h' : 'p'}
-          </text>
+          <g pointer-events="none">
+            <rect
+              x={PAD_L + 8}
+              y={Math.max(PAD_T + 2, avgY - 22)}
+              width={92}
+              height={18}
+              rx={9}
+              fill="var(--md-sys-color-surface-container-highest)"
+              stroke="var(--chart-4)"
+              stroke-opacity="0.55"
+              stroke-width="1"
+            />
+            <text
+              x={PAD_L + 54}
+              y={Math.max(PAD_T + 11, avgY - 13)}
+              text-anchor="middle"
+              dominant-baseline="middle"
+              fill="var(--chart-4)"
+              font-size="9.5"
+              font-family="var(--font-mono)"
+              font-weight="bold"
+            >
+              Avg: {avgValue}{metricMode === 'ms' ? 'h' : 'p'}
+            </text>
+          </g>
         </svg>
 
         {#if hoveredIdx !== null && bars[hoveredIdx]}

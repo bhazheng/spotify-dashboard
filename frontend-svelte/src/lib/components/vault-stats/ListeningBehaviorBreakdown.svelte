@@ -74,6 +74,24 @@
     });
   }
 
+  function cleanLegendLabel(raw: string): string {
+    return raw.replace(/\s*\([^)]*\)\s*/g, '').trim();
+  }
+
+  function shortDonutLabel(raw: string): string {
+    const clean = cleanLegendLabel(raw);
+    const lower = clean.toLowerCase();
+    if (lower.includes('windows')) return 'Windows';
+    if (lower.includes('macos')) return 'macOS';
+    if (lower.includes('android')) return 'Android';
+    if (lower.includes('ios')) return 'iOS';
+    if (lower.includes('web')) return 'Web';
+    if (lower.includes('smart tv')) return 'Cast / TV';
+    if (lower.includes('paused')) return 'Paused';
+    if (lower.includes('other')) return 'Other';
+    return clean.split(' ')[0] || clean;
+  }
+
   let reasonSegments = $derived(buildDonutSegments(reasonData));
   let platformSegments = $derived(buildDonutSegments(platformData));
 
@@ -152,7 +170,7 @@
             <span>End Reasons (Skip Rate)</span>
           </span>
 
-          <div class="relative w-32 h-32 flex items-center justify-center">
+          <div class="relative w-36 h-36 flex items-center justify-center">
             <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90" role="img" aria-label="Track end reasons distribution">
               <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="var(--md-sys-color-surface-container-highest)" stroke-width="14" />
               {#each reasonSegments as seg, idx (seg.name)}
@@ -176,15 +194,15 @@
                 />
               {/each}
             </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
               {#if hoveredReason !== null && reasonSegments[hoveredReason]}
-                <span class="text-sm font-bold tabular-nums text-on-surface">{reasonSegments[hoveredReason].pct}%</span>
-                <span class="text-[9px] text-on-surface-variant max-w-[68px] truncate">
-                  {reasonSegments[hoveredReason].name}
+                <span class="text-base font-bold tabular-nums text-on-surface leading-tight">{reasonSegments[hoveredReason].pct}%</span>
+                <span class="text-[10px] text-on-surface-variant truncate max-w-[78px]">
+                  {shortDonutLabel(reasonSegments[hoveredReason].name)}
                 </span>
               {:else}
-                <span class="text-sm font-bold tabular-nums text-primary">{completionRate.toFixed(0)}%</span>
-                <span class="text-[9px] text-on-surface-variant">Done</span>
+                <span class="text-base font-bold tabular-nums text-primary leading-tight">{completionRate.toFixed(0)}%</span>
+                <span class="text-[10px] text-on-surface-variant">Completed</span>
               {/if}
             </div>
           </div>
@@ -192,9 +210,9 @@
           <div class="w-full space-y-1.5 text-[11px]">
             {#each reasonSegments as seg, idx (seg.name)}
               <div class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-full transition-colors {hoveredReason === idx ? 'bg-surface-container-highest text-on-surface' : 'text-on-surface-variant'}">
-                <span class="flex items-center gap-1.5 truncate">
-                  <span class="w-2 h-2 rounded-full shrink-0" style:background-color={seg.color}></span>
-                  <span class="truncate">{seg.name}</span>
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style:background-color={seg.color}></span>
+                  <span class="truncate" title={seg.name}>{cleanLegendLabel(seg.name)}</span>
                 </span>
                 <span class="tabular-nums font-bold shrink-0 text-on-surface">{seg.pct}% ({formatNumber(seg.value)})</span>
               </div>
@@ -209,7 +227,7 @@
             <span>Hardware &amp; Platform</span>
           </span>
 
-          <div class="relative w-32 h-32 flex items-center justify-center">
+          <div class="relative w-36 h-36 flex items-center justify-center">
             <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90" role="img" aria-label="Listening platform distribution">
               <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="var(--md-sys-color-surface-container-highest)" stroke-width="14" />
               {#each platformSegments as seg, idx (seg.name)}
@@ -233,16 +251,16 @@
                 />
               {/each}
             </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
               {#if hoveredPlatform !== null && platformSegments[hoveredPlatform]}
-                <span class="text-sm font-bold tabular-nums text-on-surface">{platformSegments[hoveredPlatform].pct}%</span>
-                <span class="text-[9px] text-on-surface-variant max-w-[68px] truncate">
-                  {platformSegments[hoveredPlatform].name}
+                <span class="text-base font-bold tabular-nums text-on-surface leading-tight">{platformSegments[hoveredPlatform].pct}%</span>
+                <span class="text-[10px] text-on-surface-variant truncate max-w-[78px]">
+                  {shortDonutLabel(platformSegments[hoveredPlatform].name)}
                 </span>
               {:else if platformSegments[0]}
-                <span class="text-sm font-bold tabular-nums text-secondary">{platformSegments[0].pct}%</span>
-                <span class="text-[9px] text-on-surface-variant max-w-[68px] truncate">
-                  {platformSegments[0].name}
+                <span class="text-base font-bold tabular-nums text-secondary leading-tight">{platformSegments[0].pct}%</span>
+                <span class="text-[10px] text-on-surface-variant truncate max-w-[78px]">
+                  {shortDonutLabel(platformSegments[0].name)}
                 </span>
               {/if}
             </div>
@@ -251,9 +269,9 @@
           <div class="w-full space-y-1.5 text-[11px]">
             {#each platformSegments as seg, idx (seg.name)}
               <div class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-full transition-colors {hoveredPlatform === idx ? 'bg-surface-container-highest text-on-surface' : 'text-on-surface-variant'}">
-                <span class="flex items-center gap-1.5 truncate">
-                  <span class="w-2 h-2 rounded-full shrink-0" style:background-color={seg.color}></span>
-                  <span class="truncate">{seg.name}</span>
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style:background-color={seg.color}></span>
+                  <span class="truncate" title={seg.name}>{seg.name}</span>
                 </span>
                 <span class="tabular-nums font-bold shrink-0 text-on-surface">{seg.pct}% ({formatNumber(seg.value)})</span>
               </div>

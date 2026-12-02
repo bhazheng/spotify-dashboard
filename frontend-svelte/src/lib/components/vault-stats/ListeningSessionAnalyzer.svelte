@@ -100,7 +100,11 @@
     {#if longestMarathon}
       <Badge variant="tertiary" class="px-3 py-1 text-[11px] tabular-nums">
         <Flame class="h-3.5 w-3.5" />
-        <span>Marathon: {longestMarathon.duration} ({longestMarathon.trackCount} tracks)</span>
+        <span>
+          Marathon: {longestMarathon.duration.toLowerCase().includes('track')
+            ? longestMarathon.duration
+            : `${longestMarathon.duration} (${longestMarathon.trackCount} tracks)`}
+        </span>
       </Badge>
     {/if}
   </div>

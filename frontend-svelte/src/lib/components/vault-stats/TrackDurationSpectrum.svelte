@@ -5,6 +5,8 @@
     ApiErrorCard,
     M3ButtonGroup,
     M3Card,
+    M3ListGroup,
+    M3ListItem,
     M3Shape,
     Skeleton,
     type M3ButtonGroupOption
@@ -55,6 +57,20 @@
       ...chartData.map((d) => (metricMode === 'plays' ? d.count : d.hours))
     )
   );
+
+  let totalPlays = $derived(chartData.reduce((acc, d) => acc + d.count, 0));
+  let totalHours = $derived(
+    Number(chartData.reduce((acc, d) => acc + d.hours, 0).toFixed(1))
+  );
+  let dominantBucket = $derived.by(() => {
+    if (chartData.length === 0) return null;
+    let best = chartData[0];
+    for (const d of chartData) {
+      if (d.count > best.count) best = d;
+    }
+    const pct = totalPlays > 0 ? Math.round((best.count / totalPlays) * 100) : 0;
+    return { ...best, pct };
+  });
 
   const metricOptions: M3ButtonGroupOption[] = [
     { value: 'plays', label: 'Plays', icon: Disc3 as unknown as M3ButtonGroupOption['icon'] },
@@ -135,100 +151,125 @@
     {:else if effectiveLoading}
       <Skeleton class="h-52 w-full rounded-[20px]" />
     {:else if chartData.length > 0}
-      <div class="relative w-full min-w-0 p-3 rounded-[24px] bg-surface-container-low">
-        <svg
-          viewBox="0 0 460 190"
-          class="w-full h-[195px] select-none"
-          role="img"
-          aria-label="Track duration buckets bar chart"
-        >
-          {#each [0, 0.25, 0.5, 0.75, 1] as ratio (ratio)}
-            {@const yPos = 18 + (1 - ratio) * 132}
-            <line
-              x1={42}
-              y1={yPos}
-              x2={446}
-              y2={yPos}
-              stroke="var(--md-sys-color-outline-variant)"
-              stroke-opacity="0.45"
-              stroke-dasharray="3 3"
-            />
-            <text
-              x={36}
-              y={yPos}
-              text-anchor="end"
-              dominant-baseline="middle"
-              fill="var(--md-sys-color-outline)"
-              font-size="8.5"
-              font-family="var(--font-mono)"
-            >
-              {metricMode === 'plays'
-                ? formatNumber(Math.round(maxBucketVal * ratio))
-                : `${Math.round(maxBucketVal * ratio)}h`}
-            </text>
-          {/each}
-
-          {#each chartData as entry, idx (entry.name)}
-            {@const val = metricMode === 'plays' ? entry.count : entry.hours}
-            {@const slotW = 400 / Math.max(1, chartData.length)}
-            {@const barW = Math.min(48, slotW * 0.62)}
-            {@const barH = Math.max(6, (val / maxBucketVal) * 132)}
-            {@const x = 44 + idx * slotW + (slotW - barW) / 2}
-            {@const y = 18 + 132 - barH}
-            {@const barColor = resolveM3EColor(entry.color, idx, entry.name)}
-            <g
-              class="cursor-pointer"
-              role="button"
-              tabindex="0"
-              aria-label="{entry.name}: {val}"
-              onmouseenter={() => (hoveredIdx = idx)}
-              onmouseleave={() => (hoveredIdx = null)}
-              onfocus={() => (hoveredIdx = idx)}
-              onblur={() => (hoveredIdx = null)}
-            >
-              <path
-                d={roundedTopBarPath(x, y, barW, barH, 8)}
-                fill={barColor}
-                opacity={hoveredIdx === null || hoveredIdx === idx ? 0.95 : 0.4}
+      <div class="space-y-3.5">
+        <div class="relative w-full min-w-0 p-3 rounded-[24px] bg-surface-container-low">
+          <svg
+            viewBox="0 0 460 190"
+            class="w-full h-[195px] select-none"
+            role="img"
+            aria-label="Track duration buckets bar chart"
+          >
+            {#each [0, 0.25, 0.5, 0.75, 1] as ratio (ratio)}
+              {@const yPos = 18 + (1 - ratio) * 132}
+              <line
+                x1={42}
+                y1={yPos}
+                x2={446}
+                y2={yPos}
+                stroke="var(--md-sys-color-outline-variant)"
+                stroke-opacity="0.45"
+                stroke-dasharray="3 3"
               />
               <text
-                x={x + barW / 2}
-                y={y - 6}
-                text-anchor="middle"
-                fill="var(--md-sys-color-on-surface)"
+                x={36}
+                y={yPos}
+                text-anchor="end"
+                dominant-baseline="middle"
+                fill="var(--md-sys-color-outline)"
                 font-size="8.5"
                 font-family="var(--font-mono)"
-                font-weight="bold"
               >
-                {metricMode === 'plays' ? formatNumber(entry.count) : `${entry.hours}h`}
+                {metricMode === 'plays'
+                  ? formatNumber(Math.round(maxBucketVal * ratio))
+                  : `${Math.round(maxBucketVal * ratio)}h`}
               </text>
-              <text
-                x={x + barW / 2}
-                y={170}
-                text-anchor="middle"
-                fill="var(--md-sys-color-on-surface-variant)"
-                font-size="9"
-                font-family="var(--font-sans)"
-              >
-                {entry.name}
-              </text>
-            </g>
-          {/each}
-        </svg>
+            {/each}
 
-        {#if hoveredIdx !== null && chartData[hoveredIdx]}
-          {@const active = chartData[hoveredIdx]}
-          <div class="mt-2 px-4 py-2 rounded-full bg-surface-container-high text-xs flex items-center justify-between">
-            <span class="font-bold text-secondary">{active.name}</span>
-            <span class="tabular-nums text-on-surface text-[11px]">{formatNumber(active.count)} plays • {active.hours} hrs</span>
-          </div>
-        {/if}
+            {#each chartData as entry, idx (entry.name)}
+              {@const val = metricMode === 'plays' ? entry.count : entry.hours}
+              {@const slotW = 400 / Math.max(1, chartData.length)}
+              {@const barW = Math.min(48, slotW * 0.62)}
+              {@const barH = Math.max(6, (val / maxBucketVal) * 132)}
+              {@const x = 44 + idx * slotW + (slotW - barW) / 2}
+              {@const y = 18 + 132 - barH}
+              {@const barColor = resolveM3EColor(entry.color, idx, entry.name)}
+              <g
+                class="cursor-pointer"
+                role="button"
+                tabindex="0"
+                aria-label="{entry.name}: {val}"
+                onmouseenter={() => (hoveredIdx = idx)}
+                onmouseleave={() => (hoveredIdx = null)}
+                onfocus={() => (hoveredIdx = idx)}
+                onblur={() => (hoveredIdx = null)}
+              >
+                <path
+                  d={roundedTopBarPath(x, y, barW, barH, 8)}
+                  fill={barColor}
+                  opacity={hoveredIdx === null || hoveredIdx === idx ? 0.95 : 0.4}
+                />
+                <text
+                  x={x + barW / 2}
+                  y={y - 6}
+                  text-anchor="middle"
+                  fill="var(--md-sys-color-on-surface)"
+                  font-size="8.5"
+                  font-family="var(--font-mono)"
+                  font-weight="bold"
+                >
+                  {metricMode === 'plays' ? formatNumber(entry.count) : `${entry.hours}h`}
+                </text>
+                <text
+                  x={x + barW / 2}
+                  y={170}
+                  text-anchor="middle"
+                  fill="var(--md-sys-color-on-surface-variant)"
+                  font-size="9"
+                  font-family="var(--font-sans)"
+                >
+                  {entry.name}
+                </text>
+              </g>
+            {/each}
+          </svg>
+
+          {#if hoveredIdx !== null && chartData[hoveredIdx]}
+            {@const active = chartData[hoveredIdx]}
+            <div class="mt-2 px-4 py-2 rounded-full bg-surface-container-high text-xs flex items-center justify-between">
+              <span class="font-bold text-secondary">{active.name}</span>
+              <span class="tabular-nums text-on-surface text-[11px]">{formatNumber(active.count)} plays • {active.hours} hrs</span>
+            </div>
+          {/if}
+        </div>
+
+        <!-- Compact Bucket Share Breakdown (balances adjacent Sessions list) -->
+        <M3ListGroup gap="tight">
+          {#each chartData.slice(0, 4) as entry, idx (entry.name)}
+            {@const dotColor = resolveM3EColor(entry.color, idx, entry.name)}
+            {@const sharePct = totalPlays > 0 ? Math.round((entry.count / totalPlays) * 100) : 0}
+            <M3ListItem
+              active={hoveredIdx === idx}
+              class="py-2 bg-surface-container-high"
+            >
+              {#snippet leading()}
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style:background-color={dotColor}></span>
+              {/snippet}
+              <span class="text-xs font-medium truncate block">{entry.name}</span>
+              {#snippet trailing()}
+                <div class="flex items-center gap-3 tabular-nums text-xs">
+                  <span class="text-[11px] opacity-75">{entry.hours}h</span>
+                  <span class="font-bold">{sharePct}%</span>
+                </div>
+              {/snippet}
+            </M3ListItem>
+          {/each}
+        </M3ListGroup>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
         <M3Card variant="tonal-primary" radius="lg" padding="sm">
           <span class="type-label-medium text-on-primary-container/80 block">Average Length</span>
-          <strong class="type-title-medium text-on-primary-container tabular-nums mt-0.5 block">{formatAvg(avgDurationSec)}</strong>
+          <strong class="type-title-large text-on-primary-container tabular-nums mt-0.5 block">{formatAvg(avgDurationSec)}</strong>
         </M3Card>
         {#if shortestTrack}
           <M3Card variant="elevated" radius="lg" padding="sm" class="truncate">
@@ -237,6 +278,11 @@
               {shortestTrack.name}
             </strong>
           </M3Card>
+        {:else if dominantBucket}
+          <M3Card variant="elevated" radius="lg" padding="sm">
+            <span class="type-label-medium text-on-surface-variant block">Sweet Spot</span>
+            <strong class="type-title-large text-on-surface tabular-nums mt-0.5 block">{dominantBucket.name}</strong>
+          </M3Card>
         {/if}
         {#if longestTrack}
           <M3Card variant="elevated" radius="lg" padding="sm" class="truncate">
@@ -244,6 +290,11 @@
             <strong class="text-on-surface text-xs font-semibold truncate block mt-0.5" title="{longestTrack.name} — {longestTrack.artist}">
               {longestTrack.name}
             </strong>
+          </M3Card>
+        {:else}
+          <M3Card variant="elevated" radius="lg" padding="sm">
+            <span class="type-label-medium text-on-surface-variant block">Evaluated Time</span>
+            <strong class="type-title-large text-on-surface tabular-nums mt-0.5 block">{formatNumber(Math.round(totalHours))}h</strong>
           </M3Card>
         {/if}
       </div>

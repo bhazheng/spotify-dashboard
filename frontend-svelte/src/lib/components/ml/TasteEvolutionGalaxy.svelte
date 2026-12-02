@@ -52,24 +52,78 @@
     nodes.filter((n) => (activeYear ? n.year === activeYear : true))
   );
 
-  let bounds = $derived.by(() => {
-    if (nodes.length === 0) return { minX: -220, minY: -220, width: 440, height: 440, maxR: 180 };
-    let maxCoord = 160;
-    for (const n of nodes) {
-      maxCoord = Math.max(maxCoord, Math.abs(n.x) + n.radius + 32, Math.abs(n.y) + n.radius + 32);
-    }
-    return {
-      minX: -maxCoord,
-      minY: -maxCoord,
-      width: maxCoord * 2,
-      height: maxCoord * 2,
-      maxR: maxCoord - 24
-    };
-  });
+  interface PositionedStar extends GalaxyNode {
+    px: number;
+    py: number;
+    pr: number;
+    labelX: number;
+    labelY: number;
+    labelAnchor: 'start' | 'middle' | 'end';
+  }
 
-  let eraPaths = $derived.by(() => {
+  // Distribute each era's stars across its own angular sector & staggered orbital radii so circles and labels never pile up
+  let positionedNodes = $derived.by<PositionedStar[]>(() => {
+    if (nodes.length === 0) return [];
     const byYear = new Map<string, GalaxyNode[]>();
     for (const n of nodes) {
+      const list = byYear.get(n.year) ?? [];
+      list.push(n);
+      byYear.set(n.year, list);
+    }
+
+    const eraCount = Math.max(1, yearEras.length);
+    const sectorSpan = (Math.PI * 2) / eraCount;
+    const out: PositionedStar[] = [];
+
+    for (const [year, list] of byYear.entries()) {
+      const eraIdx = Math.max(0, yearEras.indexOf(year));
+      const sorted = [...list].sort((a, b) => b.plays - a.plays);
+      const count = sorted.length;
+      const sectorCenter = -Math.PI / 2 + eraIdx * sectorSpan;
+      const usableSpread = Math.min(sectorSpan * 0.72, Math.PI * 0.65);
+
+      sorted.forEach((node, rankIdx) => {
+        const frac = count === 1 ? 0.5 : rankIdx / (count - 1);
+        const angle = sectorCenter - usableSpread / 2 + frac * usableSpread;
+        // Monotonic outward spiral within each era wedge guarantees zero label-over-star collisions
+        const dist = count === 1 ? 120 : 68 + frac * 112;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const px = Number((cosA * dist).toFixed(1));
+        const py = Number((sinA * dist).toFixed(1));
+        const pr = Math.max(7, Math.min(14, node.radius * 0.8));
+        const labelOffset = pr + 10;
+        const labelX = Number((px + cosA * labelOffset).toFixed(1));
+        const labelY = Number((py + sinA * labelOffset + (sinA > 0.55 ? 5 : sinA < -0.55 ? -2 : 3)).toFixed(1));
+        const labelAnchor: 'start' | 'middle' | 'end' =
+          cosA > 0.25 ? 'start' : cosA < -0.25 ? 'end' : 'middle';
+        out.push({ ...node, px, py, pr, labelX, labelY, labelAnchor });
+      });
+    }
+    return out;
+  });
+
+  let eraLabels = $derived.by(() => {
+    const eraCount = Math.max(1, yearEras.length);
+    const sectorSpan = (Math.PI * 2) / eraCount;
+    return yearEras.map((year, idx) => {
+      // Place era label at the leading edge of each sector outside the outermost ring
+      const angle = -Math.PI / 2 + idx * sectorSpan - sectorSpan * 0.42;
+      const r = 212;
+      return {
+        year,
+        color: yearColor(year),
+        x: Number((Math.cos(angle) * r).toFixed(1)),
+        y: Number((Math.sin(angle) * r).toFixed(1))
+      };
+    });
+  });
+
+  const bounds = { minX: -360, minY: -242, width: 720, height: 484, maxR: 192 };
+
+  let eraPaths = $derived.by(() => {
+    const byYear = new Map<string, PositionedStar[]>();
+    for (const n of positionedNodes) {
       const list = byYear.get(n.year) ?? [];
       list.push(n);
       byYear.set(n.year, list);
@@ -77,7 +131,7 @@
     const paths: Array<{ year: string; color: string; d: string }> = [];
     for (const [year, list] of byYear.entries()) {
       if (list.length < 2) continue;
-      const d = list.map((n, i) => `${i === 0 ? 'M' : 'L'} ${n.x} ${n.y}`).join(' ');
+      const d = list.map((n, i) => `${i === 0 ? 'M' : 'L'} ${n.px} ${n.py}`).join(' ');
       paths.push({ year, color: yearColor(year), d });
     }
     return paths;
@@ -226,8 +280,26 @@
           />
         {/each}
 
+        <!-- Era Sector Labels on Outer Ring -->
+        {#each eraLabels as era (era.year)}
+          {@const isFocusedEra = selectedYear === 'ALL' || selectedYear === era.year}
+          <text
+            x={era.x}
+            y={era.y}
+            text-anchor="middle"
+            dominant-baseline="middle"
+            fill={era.color}
+            fill-opacity={isFocusedEra ? 0.9 : 0.25}
+            font-size="11"
+            font-weight="700"
+            font-family="var(--font-mono)"
+          >
+            {era.year}
+          </text>
+        {/each}
+
         <!-- Artist Star Nodes -->
-        {#each nodes as node (node.id)}
+        {#each positionedNodes as node (node.id)}
           {@const isFocused = selectedYear === 'ALL' || selectedYear === node.year}
           {@const isHovered = hoveredNode?.id === node.id}
           {@const nodeColor = yearColor(node.year)}
@@ -249,25 +321,25 @@
             }}
           >
             <circle
-              cx={node.x}
-              cy={node.y}
-              r={isHovered ? node.radius + 3 : node.radius}
+              cx={node.px}
+              cy={node.py}
+              r={isHovered ? node.pr + 3 : node.pr}
               fill={nodeColor}
               fill-opacity={isHovered ? 0.98 : isFocused ? 0.88 : 0.18}
               stroke={isHovered ? 'var(--md-sys-color-on-surface)' : 'var(--md-sys-color-surface-container-lowest)'}
-              stroke-width={isHovered ? 2 : 1.4}
+              stroke-width={isHovered ? 2 : 1.5}
             />
-            {#if isFocused && (node.radius >= 8 || isHovered || selectedYear !== 'ALL')}
+            {#if isFocused}
               <text
-                x={node.x}
-                y={node.y - node.radius - 5}
-                text-anchor="middle"
+                x={node.labelX}
+                y={node.labelY}
+                text-anchor={node.labelAnchor}
                 fill={isHovered ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-on-surface)'}
-                font-size="9.5"
+                font-size="10"
                 font-family="var(--font-sans)"
                 font-weight={isHovered ? '700' : '500'}
               >
-                {node.name.length > 14 ? `${node.name.slice(0, 13)}…` : node.name}
+                {node.name.length > 18 ? `${node.name.slice(0, 17)}…` : node.name}
               </text>
             {/if}
           </g>

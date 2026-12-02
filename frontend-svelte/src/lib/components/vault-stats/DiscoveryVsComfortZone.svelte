@@ -75,12 +75,12 @@
     { value: 'artists', label: 'By Artists', icon: User as unknown as M3ButtonGroupOption['icon'] }
   ];
 
-  const SVG_W = 760;
-  const SVG_H = 240;
-  const PAD_L = 42;
-  const PAD_R = 16;
-  const PAD_T = 16;
-  const PAD_B = 32;
+  const SVG_W = 1040;
+  const SVG_H = 250;
+  const PAD_L = 48;
+  const PAD_R = 18;
+  const PAD_T = 18;
+  const PAD_B = 34;
   const PLOT_W = SVG_W - PAD_L - PAD_R;
   const PLOT_H = SVG_H - PAD_T - PAD_B;
 
@@ -234,10 +234,10 @@
       </M3Card>
 
       <!-- Monthly New vs Repeat SVG Area Chart -->
-      <div class="relative w-full min-w-0 p-3 sm:p-4 rounded-[24px] bg-surface-container-low">
+      <div class="relative w-full min-w-0 p-3.5 sm:p-5 rounded-[24px] bg-surface-container-low">
         <svg
           viewBox="0 0 {SVG_W} {SVG_H}"
-          class="w-full h-[240px] select-none"
+          class="w-full h-auto select-none"
           role="img"
           aria-label="Monthly discovery versus comfort zone timeline"
         >
