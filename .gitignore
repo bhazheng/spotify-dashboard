@@ -4,34 +4,28 @@
 # Dependencies & Package Managers
 # ==============================================================================
 /node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
+frontend-svelte/node_modules/
 .pnpm-store
 .npmrc
 
 # ==============================================================================
-# Next.js & Build Outputs
+# SvelteKit & Rust Build Outputs
 # ==============================================================================
-/.next/
-/out/
+frontend-svelte/.svelte-kit/
+frontend-svelte/build/
+backend-rs/target/
+backend-rs/build/
 /build
 /dist
-/.turbo/
 *.tsbuildinfo
-next-env.d.ts
 
 # ==============================================================================
-# Cloudflare Workers & OpenNext Edge Artifacts
+# Cloudflare Workers Artifacts & Local Secrets
 # ==============================================================================
 .wrangler/
-worker/.wrangler/
-.open-next/
-.open-next.output/
+backend-rs/.wrangler/
+frontend-svelte/.wrangler/
+backend-rs/.dev.vars
 .mf/
 .cloudflare/
 /exports/
@@ -48,18 +42,13 @@ playwright/.cache/
 # ==============================================================================
 # Environment Variables & Secrets
 # ==============================================================================
-# Ignore local and actual environment variable files
 .env
 .env.*
+.env.local
 .env*.local
 
 # Opt-in to commit template / example environment configurations
 !.env.example
-
-# ==============================================================================
-# Cloudflare / Vercel Deployments
-# ==============================================================================
-.vercel
 
 # ==============================================================================
 # Large Raw Spotify History Datasets & Extracts
