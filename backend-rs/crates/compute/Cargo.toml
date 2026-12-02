@@ -1,0 +1,10 @@
+[package]
+name = "spotify-vault-compute"
+version = "0.1.0"
+edition = "2021"
+description = "Pure-Rust statistical analytics and 9 ML models for Spotify Lifetime Audio Vault"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
