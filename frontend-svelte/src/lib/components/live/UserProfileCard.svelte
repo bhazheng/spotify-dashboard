@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { CreditCard, ExternalLink, Mail, MapPin, User, Users } from 'lucide-svelte';
-  import { Badge, GlassCard } from '$lib/components/ui';
+  import { Crown, ExternalLink, MapPin, User, Users } from 'lucide-svelte';
+  import { M3Card, M3Shape } from '$lib/components/ui';
   import type { SpotifyUserProfile } from '$lib/types';
 
   interface Props {
@@ -9,99 +9,78 @@
 
   let { user }: Props = $props();
 
-  let displayName = $derived(user?.display_name || user?.name || 'Spotify User');
+  let displayName = $derived(user?.display_name || user?.name || 'Spotify Listener');
   let avatarUrl = $derived(user?.images?.[0]?.url || user?.image || '');
   let followers = $derived(user?.followers?.total || 0);
-  let product = $derived(user?.product || 'unknown');
-  let country = $derived(user?.country || 'Unknown');
+  let product = $derived(user?.product ? `${user.product.charAt(0).toUpperCase()}${user.product.slice(1)}` : 'Standard');
+  let country = $derived(user?.country || 'Global');
   let profileUrl = $derived(user?.external_urls?.spotify || '#');
-  let email = $derived(user?.email || null);
-  let userId = $derived(user?.id || 'unknown');
+  let userId = $derived(user?.id || 'listener');
 </script>
 
 {#if user}
-  <GlassCard padding="lg">
-    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-      <div class="flex items-center gap-4 sm:gap-6 w-full md:w-auto">
-        <!-- Avatar Section -->
-        <div class="relative shrink-0">
-          <div
-            class="h-16 w-16 sm:h-20 sm:w-20 border-2 border-outline-variant/60 shadow-md rounded-[22px] overflow-hidden bg-surface-container-high flex items-center justify-center"
-          >
-            {#if avatarUrl}
-              <img src={avatarUrl} alt={displayName} class="h-full w-full object-cover" />
-            {:else}
-              <span class="font-heading text-xl sm:text-2xl font-bold text-on-surface-variant">
-                {displayName.slice(0, 2).toUpperCase()}
-              </span>
-            {/if}
-          </div>
-          {#if product === 'premium'}
-            <div
-              class="absolute -bottom-2 -right-2 bg-primary text-on-primary text-[9px] font-bold font-sans px-2 py-0.5 rounded-full shadow-md border border-surface"
-            >
-              PRO
-            </div>
+  <M3Card variant="tonal-primary" radius="2xl" padding="lg" class="h-full flex flex-col justify-between gap-6">
+    <div class="flex items-start justify-between gap-4">
+      <div class="flex items-center gap-4 sm:gap-5 min-w-0">
+        <M3Shape
+          shape="cookie9"
+          size={84}
+          src={avatarUrl || undefined}
+          alt={displayName}
+          tone="surface"
+          class="shrink-0 shadow-md"
+        >
+          {#if !avatarUrl}
+            <span class="type-headline-small font-bold">
+              {displayName.slice(0, 2).toUpperCase()}
+            </span>
           {/if}
-        </div>
+        </M3Shape>
 
-        <!-- User Details -->
-        <div class="space-y-1.5 min-w-0 flex-1">
+        <div class="min-w-0 space-y-1">
           <div class="flex items-center gap-2">
-            <h2 class="text-xl sm:text-2xl font-extrabold font-heading tracking-[-0.025em] text-on-surface truncate">
-              {displayName}
-            </h2>
-            <a
-              href={profileUrl}
-              target="_blank"
-              rel="noreferrer"
-              class="text-on-surface-variant hover:text-primary transition-colors shrink-0 p-1 rounded-full hover:bg-surface-container-high"
-              title="Open Spotify Profile"
-            >
-              <ExternalLink class="h-4 w-4" />
-            </a>
+            <span class="type-label-medium uppercase tracking-wider text-on-primary-container/75">
+              Connected Account
+            </span>
           </div>
-
-          <div class="flex flex-wrap items-center gap-3 text-xs font-sans text-on-surface-variant">
-            <div class="flex items-center gap-1.5">
-              <User class="h-3.5 w-3.5 text-secondary" />
-              <span class="truncate font-mono text-[11px]">id: {userId}</span>
-            </div>
-            {#if email}
-              <div class="hidden sm:flex items-center gap-1.5">
-                <Mail class="h-3.5 w-3.5 text-tertiary" />
-                <span class="truncate">{email}</span>
-              </div>
-            {/if}
+          <h2 class="type-headline-medium text-on-primary-container truncate">
+            {displayName}
+          </h2>
+          <div class="flex items-center gap-1.5 text-on-primary-container/80 type-body-medium">
+            <User class="h-3.5 w-3.5 shrink-0" />
+            <span class="truncate">@{userId}</span>
           </div>
         </div>
       </div>
 
-      <!-- Stats & Tags Section -->
-      <div
-        class="flex flex-wrap md:flex-col items-center md:items-end gap-2.5 w-full md:w-auto bg-surface-container-high/60 md:bg-transparent p-3.5 md:p-0 rounded-2xl md:rounded-none border border-outline-variant/30 md:border-none"
+      <a
+        href={profileUrl}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Open Spotify Profile"
+        title="Open Spotify Profile"
+        class="m3-state-layer h-10 w-10 rounded-full bg-on-primary-container/10 text-on-primary-container flex items-center justify-center shrink-0 transition-transform duration-300 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105"
       >
-        <div class="flex items-center gap-2 px-3 py-1.5 bg-surface-container-high rounded-full border border-outline-variant/40">
-          <Users class="h-3.5 w-3.5 text-primary" />
-          <span class="text-xs font-mono tabular-nums font-bold text-on-surface">
-            {followers.toLocaleString()}
-          </span>
-          <span class="text-[10px] font-sans font-semibold text-on-surface-variant uppercase tracking-wide">
-            Followers
-          </span>
-        </div>
+        <ExternalLink class="h-4 w-4" />
+      </a>
+    </div>
 
-        <div class="flex items-center gap-2">
-          <Badge variant="primary" class="text-[9px] px-2.5 py-1">
-            <CreditCard class="h-3 w-3" />
-            {product.toUpperCase()}
-          </Badge>
-          <Badge variant="secondary" class="text-[9px] px-2.5 py-1">
-            <MapPin class="h-3 w-3" />
-            {country}
-          </Badge>
-        </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <div class="inline-flex items-center gap-2 rounded-full bg-on-primary-container/12 text-on-primary-container px-3.5 py-1.5">
+        <Users class="h-3.5 w-3.5 shrink-0" />
+        <span class="font-mono tabular-nums text-xs font-bold">{followers.toLocaleString()}</span>
+        <span class="type-label-medium">Followers</span>
+      </div>
+
+      <div class="inline-flex items-center gap-1.5 rounded-full bg-on-primary-container/12 text-on-primary-container px-3.5 py-1.5 type-label-medium">
+        <Crown class="h-3.5 w-3.5 shrink-0" />
+        <span>Spotify {product}</span>
+      </div>
+
+      <div class="inline-flex items-center gap-1.5 rounded-full bg-on-primary-container/12 text-on-primary-container px-3.5 py-1.5 type-label-medium">
+        <MapPin class="h-3.5 w-3.5 shrink-0" />
+        <span>{country}</span>
       </div>
     </div>
-  </GlassCard>
+  </M3Card>
 {/if}

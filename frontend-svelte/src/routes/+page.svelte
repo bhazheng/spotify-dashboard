@@ -1,8 +1,20 @@
 <script lang="ts">
-  import { AudioWaveform, LogIn, ShieldCheck } from 'lucide-svelte';
+  import {
+    Activity,
+    ArrowUpRight,
+    AudioWaveform,
+    BrainCircuit,
+    Database,
+    Disc3,
+    Headphones,
+    LogIn,
+    Radio,
+    ShieldCheck,
+    Sparkles
+  } from 'lucide-svelte';
   import { authStore } from '$lib/stores/auth.svelte';
-  import { Badge, Button, GlassCard } from '$lib/components/ui';
-  import { SectionDock } from '$lib/components/shell';
+  import { audioStore } from '$lib/stores/audio.svelte';
+  import { Button, M3Card, M3Chip, M3Shape } from '$lib/components/ui';
   import {
     GenreCloud,
     HistoryAndPlaylists,
@@ -16,60 +28,97 @@
     UserProfileCard
   } from '$lib/components/live';
 
-  const AUTH_SCOPES = ['/v1/me/top/*', '/v1/me/player', '/v1/me/tracks', '/v1/search'];
+  const HERO_FEATURES = [
+    { label: 'Live Audio Telemetry', icon: Activity },
+    { label: '10-Year D1 Vault', icon: Database },
+    { label: '9 ML Insights', icon: BrainCircuit }
+  ];
 </script>
 
 {#if authStore.authenticated}
-  <SectionDock />
-
-  <div class="space-y-6 sm:space-y-8">
-    <!-- Hero Overview Header -->
-    <section id="section-overview" class="flex flex-col gap-5 sm:gap-6">
-      <GlassCard
-        padding="lg"
-        class="flex flex-col md:flex-row md:items-center justify-between gap-5"
-      >
-        <div class="space-y-1.5">
-          <div class="flex items-center gap-2">
-            <span class="font-sans text-xs text-primary font-bold uppercase tracking-wider">
-              Live Telemetry Deck
-            </span>
-            <Badge variant="primary" class="text-[9px]">Audio OS</Badge>
-          </div>
-          <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-[-0.025em] text-on-surface font-heading">
-            Spotify Listening Analytics
+  <div class="space-y-8 sm:space-y-10">
+    <!-- Editorial M3 Header & Asymmetric Color-Blocked Hero Bento -->
+    <section id="section-overview" class="space-y-6">
+      <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="space-y-2">
+          <M3Chip selected={true} size="sm">
+            <AudioWaveform class="h-3.5 w-3.5 shrink-0" />
+            <span>Live Studio</span>
+          </M3Chip>
+          <h1 class="type-display-small sm:type-headline-large text-on-surface">
+            Live Listening Studio
           </h1>
-          <p class="text-xs sm:text-sm font-sans text-on-surface-variant">
-            Real-time top charts, sound spectrum distribution, and listening history.
+          <p class="type-body-large text-on-surface-variant max-w-2xl">
+            Real-time top charts, acoustic radar, catalog discovery, and your recent playback timeline.
           </p>
         </div>
+      </header>
 
-        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div class="bg-surface-container-high rounded-2xl px-4 py-2.5 border border-outline-variant/40 text-right">
-            <span class="text-[10px] font-sans font-semibold text-on-surface-variant uppercase tracking-wide block">
-              Audio Engine
-            </span>
-            <span class="text-xs font-mono tabular-nums font-bold text-primary flex items-center gap-1.5 justify-end mt-0.5">
-              <span class="h-2 w-2 rounded-full bg-primary animate-pulse"></span>
-              Ready (30s)
-            </span>
-          </div>
-          <div class="bg-surface-container-high rounded-2xl px-4 py-2.5 border border-outline-variant/40 text-right">
-            <span class="text-[10px] font-sans font-semibold text-on-surface-variant uppercase tracking-wide block">
-              Data Mode
-            </span>
-            <span class="text-xs font-mono font-bold text-on-surface block mt-0.5">
-              Live PKCE
-            </span>
-          </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+        <div class="lg:col-span-7">
+          <UserProfileCard user={authStore.user} />
         </div>
-      </GlassCard>
 
-      <UserProfileCard user={authStore.user} />
+        <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+          <M3Card
+            variant="tonal-secondary"
+            radius="2xl"
+            padding="md"
+            class="flex items-center justify-between gap-4"
+          >
+            <div class="space-y-1 min-w-0">
+              <span class="type-label-medium uppercase tracking-wider text-on-secondary-container/75 block">
+                Audio Engine
+              </span>
+              <p class="type-title-large text-on-secondary-container truncate">
+                {audioStore.isPlaying ? 'Preview Playing' : '30s Preview Ready'}
+              </p>
+              <p class="type-body-medium text-on-secondary-container/80 text-xs">
+                Tap any track cover or title below to audition
+              </p>
+            </div>
+            <M3Shape
+              shape="clover4"
+              size={56}
+              tone="surface"
+              spin={audioStore.isPlaying}
+              class="shrink-0"
+            >
+              <Headphones class="h-6 w-6" />
+            </M3Shape>
+          </M3Card>
+
+          <a href="/vault" class="block group">
+            <M3Card
+              variant="tonal-tertiary"
+              radius="2xl"
+              padding="md"
+              interactive={true}
+              class="flex items-center justify-between gap-4 h-full"
+            >
+              <div class="space-y-1 min-w-0">
+                <span class="type-label-medium uppercase tracking-wider text-on-tertiary-container/75 block">
+                  Lifetime Archive
+                </span>
+                <p class="type-title-large text-on-tertiary-container flex items-center gap-1.5">
+                  <span>Open Audio Vault</span>
+                  <ArrowUpRight class="h-4 w-4 transition-transform duration-300 ease-[var(--md-sys-motion-spring-spatial)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </p>
+                <p class="type-body-medium text-on-tertiary-container/80 text-xs">
+                  Multi-year history &amp; 9 behavioral ML models
+                </p>
+              </div>
+              <M3Shape shape="sunny" size={56} tone="surface" class="shrink-0">
+                <Database class="h-6 w-6" />
+              </M3Shape>
+            </M3Card>
+          </a>
+        </div>
+      </div>
     </section>
 
     <!-- 1. Live Telemetry Studio (Taste Radar & Popularity Matrix) -->
-    <section id="section-telemetry" class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7">
+    <section id="section-telemetry" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div class="lg:col-span-7">
         <LiveTasteRadar />
       </div>
@@ -89,7 +138,7 @@
     </section>
 
     <!-- 4. Top Items Sections -->
-    <section id="section-top-items" class="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
+    <section id="section-top-items" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <TopTracks />
       <TopArtists />
     </section>
@@ -110,57 +159,96 @@
     </section>
   </div>
 {:else}
-  <!-- Spotify OAuth Login Hero Gate -->
-  <div class="py-12 sm:py-20 max-w-xl mx-auto space-y-6">
-    <GlassCard
-      padding="none"
-      class="border border-outline-variant/50 rounded-[28px] shadow-2xl overflow-hidden"
-    >
-      <div class="pt-10 pb-10 px-6 sm:px-12 text-center space-y-6">
-        <div
-          class="h-16 w-16 mx-auto rounded-[22px] bg-primary-container flex items-center justify-center border border-primary/30 text-on-primary-container shadow-sm"
-        >
-          <AudioWaveform class="h-8 w-8" />
-        </div>
+  <!-- Material 3 Expressive Asymmetric Editorial Split Hero -->
+  <section class="py-8 sm:py-16 lg:py-20">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+      <!-- Left Editorial Column -->
+      <div class="lg:col-span-7 space-y-7">
+        <M3Chip selected={true} size="md">
+          <Sparkles class="h-3.5 w-3.5 shrink-0" />
+          <span>Personal Spotify Studio</span>
+        </M3Chip>
 
-        <div class="space-y-2.5">
-          <h1 class="text-2xl sm:text-3xl font-extrabold font-heading tracking-[-0.025em] text-on-surface">
-            spotify://analytics
+        <div class="space-y-4">
+          <h1 class="type-display-medium text-on-surface">
+            Your listening, expressed.
           </h1>
-          <p class="text-sm font-sans text-on-surface-variant max-w-md mx-auto leading-relaxed">
-            A Material 3 Expressive audio dashboard for your personal Spotify listening history, acoustic telemetry, and lifetime vault analytics.
+          <p class="type-body-large text-on-surface-variant max-w-xl">
+            Explore your live Spotify rotation, acoustic taste polygon, and multi-year listening archive in a tactile Material 3 Expressive studio.
           </p>
         </div>
 
-        <!-- API Telemetry Scope Badges (Tonal M3 Expressive Chips) -->
-        <div class="flex flex-wrap justify-center gap-2 pt-1">
-          {#each AUTH_SCOPES as scope (scope)}
-            <Badge variant="primary" class="font-mono px-2.5 py-1">{scope}</Badge>
-          {/each}
-        </div>
-
-        <div class="pt-4 flex items-center justify-center">
+        <div class="flex flex-wrap items-center gap-4 pt-1">
           <Button
-            size="lg"
-            variant="primary"
+            size="xl"
+            variant="filled"
             disabled={authStore.loading}
             onclick={() => authStore.login('/')}
-            class="w-full sm:w-auto shadow-md"
           >
-            <LogIn class="h-4 w-4" />
+            <LogIn class="h-5 w-5" />
             <span>{authStore.loading ? 'Checking session...' : 'Connect with Spotify'}</span>
           </Button>
+
+          <div class="flex items-center gap-2 text-on-surface-variant type-body-medium text-xs">
+            <ShieldCheck class="h-4 w-4 text-primary shrink-0" />
+            <span>OAuth 2.0 PKCE • Read-only tokens</span>
+          </div>
         </div>
 
         {#if authStore.error}
-          <p class="text-xs font-sans font-medium text-error">{authStore.error}</p>
+          <p class="type-body-medium font-medium text-error">{authStore.error}</p>
         {/if}
 
-        <div class="flex items-center justify-center gap-2 text-xs font-sans text-on-surface-variant pt-2">
-          <ShieldCheck class="h-4 w-4 text-primary" />
-          <span>OAuth 2.0 PKCE • Strict read-only tokens</span>
+        <div class="flex flex-wrap gap-2.5 pt-2">
+          {#each HERO_FEATURES as feat (feat.label)}
+            {@const Icon = feat.icon}
+            <M3Chip variant="suggestion" size="sm">
+              <Icon class="h-3.5 w-3.5 shrink-0" />
+              <span>{feat.label}</span>
+            </M3Chip>
+          {/each}
         </div>
       </div>
-    </GlassCard>
-  </div>
+
+      <!-- Right Sculptural M3Shape Composition -->
+      <div class="lg:col-span-5">
+        <M3Card
+          variant="filled"
+          radius="2xl"
+          padding="lg"
+          class="min-h-[340px] sm:min-h-[400px] flex items-center justify-center overflow-hidden"
+        >
+          <div class="relative w-full max-w-[320px] h-[300px] sm:h-[330px]" aria-hidden="true">
+            <!-- Primary Soft Burst -->
+            <div class="absolute left-2 top-6 transition-transform duration-500 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105">
+              <M3Shape shape="softBurst" size={168} tone="primary" spin={true} class="shadow-lg">
+                <AudioWaveform class="h-12 w-12" />
+              </M3Shape>
+            </div>
+
+            <!-- Secondary Cookie-9 -->
+            <div class="absolute right-2 top-2 transition-transform duration-500 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105">
+              <M3Shape shape="cookie9" size={126} tone="secondary" class="shadow-lg">
+                <Disc3 class="h-10 w-10" />
+              </M3Shape>
+            </div>
+
+            <!-- Surface Sunny -->
+            <div class="absolute left-8 bottom-2 transition-transform duration-500 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105">
+              <M3Shape shape="sunny" size={118} tone="surface" class="shadow-lg">
+                <Radio class="h-9 w-9" />
+              </M3Shape>
+            </div>
+
+            <!-- Tertiary Clover-4 -->
+            <div class="absolute right-4 bottom-6 transition-transform duration-500 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105">
+              <M3Shape shape="clover4" size={136} tone="tertiary" class="shadow-lg">
+                <Sparkles class="h-10 w-10" />
+              </M3Shape>
+            </div>
+          </div>
+        </M3Card>
+      </div>
+    </div>
+  </section>
 {/if}
