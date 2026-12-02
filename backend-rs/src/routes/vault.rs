@@ -336,12 +336,16 @@ pub async fn handle_stats(req: Request, ctx: RouteContext<()>) -> worker::Result
                 "source": "d1-rust-native",
             });
 
-            edge_cache_put(&cache_url, &payload.to_string(), 1800).await;
-            json_with_cache(
-                &payload,
-                200,
-                "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
-            )
+            if total_plays > 0 {
+                edge_cache_put(&cache_url, &payload.to_string(), 1800).await;
+                json_with_cache(
+                    &payload,
+                    200,
+                    "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
+                )
+            } else {
+                json_with_cache(&payload, 200, "no-cache")
+            }
         }
         Err(_) => Response::from_json(&json!({
             "totalPlays": 0,
@@ -419,13 +423,18 @@ pub async fn handle_top_artists(req: Request, ctx: RouteContext<()>) -> worker::
 
     match d1_query::<TopArtistRow>(&db, &sql, &params).await {
         Ok(rows) => {
+            let has_rows = !rows.is_empty();
             let payload = serde_json::to_value(&rows).unwrap_or_else(|_| json!([]));
-            edge_cache_put(&cache_url, &payload.to_string(), 1800).await;
-            json_with_cache(
-                &payload,
-                200,
-                "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
-            )
+            if has_rows {
+                edge_cache_put(&cache_url, &payload.to_string(), 1800).await;
+                json_with_cache(
+                    &payload,
+                    200,
+                    "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
+                )
+            } else {
+                json_with_cache(&payload, 200, "no-cache")
+            }
         }
         Err(_) => Response::from_json(&json!([])),
     }
@@ -499,13 +508,18 @@ pub async fn handle_top_tracks(req: Request, ctx: RouteContext<()>) -> worker::R
 
     match d1_query::<TopTrackRow>(&db, &sql, &params).await {
         Ok(rows) => {
+            let has_rows = !rows.is_empty();
             let payload = serde_json::to_value(&rows).unwrap_or_else(|_| json!([]));
-            edge_cache_put(&cache_url, &payload.to_string(), 1800).await;
-            json_with_cache(
-                &payload,
-                200,
-                "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
-            )
+            if has_rows {
+                edge_cache_put(&cache_url, &payload.to_string(), 1800).await;
+                json_with_cache(
+                    &payload,
+                    200,
+                    "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
+                )
+            } else {
+                json_with_cache(&payload, 200, "no-cache")
+            }
         }
         Err(_) => Response::from_json(&json!([])),
     }
@@ -666,12 +680,24 @@ pub async fn handle_analytics(req: Request, ctx: RouteContext<()>) -> worker::Re
     };
 
     if let Some(payload) = sql_fast_result {
-        edge_cache_put(&cache_url, &payload.to_string(), 86400).await;
-        return json_with_cache(
-            &payload,
-            200,
-            "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
-        );
+        let should_cache = match &payload {
+            Value::Array(arr) => !arr.is_empty(),
+            Value::Object(map) => {
+                map.get("totalPlays").and_then(|v| v.as_i64()).unwrap_or(1) > 0
+                    && map.get("totalSessions").and_then(|v| v.as_i64()).unwrap_or(1) > 0
+                    && map.get("activeDaysCount").and_then(|v| v.as_i64()).unwrap_or(1) > 0
+            }
+            _ => false,
+        };
+        if should_cache {
+            edge_cache_put(&cache_url, &payload.to_string(), 86400).await;
+            return json_with_cache(
+                &payload,
+                200,
+                "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
+            );
+        }
+        return json_with_cache(&payload, 200, "no-cache");
     }
 
     // Batched D1 play loading -> compute_bridge::compute_analytics
@@ -3060,6 +3086,7 @@ pub async fn handle_batch_ingest(
     } else {
         let arr = body
             .get("records")
+            .or_else(|| body.get("plays"))
             .and_then(|r| r.as_array())
             .cloned()
             .unwrap_or_default();
