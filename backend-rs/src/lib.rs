@@ -139,6 +139,9 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> worker::Result<Respo
         .get_async("/api/auth/callback", |req, ctx| async move {
             auth::handle_callback(req, ctx.env).await
         })
+        .get_async("/api/auth/callback/spotify", |req, ctx| async move {
+            auth::handle_callback(req, ctx.env).await
+        })
         .get_async("/api/auth/session", |req, ctx| async move {
             auth::handle_session(req, ctx.env).await
         })

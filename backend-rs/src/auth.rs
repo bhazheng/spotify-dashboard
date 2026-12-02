@@ -222,6 +222,39 @@ fn resolve_redirect_uri(req: &Request, env: &Env) -> String {
             return s;
         }
     }
+
+    // Prefer forwarded browser origin (from SvelteKit proxy / Cloudflare edge)
+    let forwarded_host = req
+        .headers()
+        .get("X-Forwarded-Host")
+        .ok()
+        .flatten()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let forwarded_proto = req
+        .headers()
+        .get("X-Forwarded-Proto")
+        .ok()
+        .flatten()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    if let Some(host) = forwarded_host {
+        let proto = forwarded_proto.unwrap_or_else(|| "http".to_string());
+        let canonical = format!("{proto}://{host}").replace("localhost", "127.0.0.1");
+        return format!("{canonical}/api/auth/callback/spotify");
+    }
+
+    if let Ok(auth_url) = env
+        .var("AUTH_URL")
+        .or_else(|_| env.var("NEXTAUTH_URL"))
+    {
+        let base = auth_url.to_string().trim_end_matches('/').replace("localhost", "127.0.0.1");
+        if !base.is_empty() {
+            return format!("{base}/api/auth/callback/spotify");
+        }
+    }
+
     if let Ok(req_url) = req.url() {
         let mut origin = format!(
             "{}://{}",
@@ -234,9 +267,9 @@ fn resolve_redirect_uri(req: &Request, env: &Env) -> String {
         }
         // Normalize localhost -> 127.0.0.1 to match Spotify OAuth redirect policy
         let canonical = origin.replace("localhost", "127.0.0.1");
-        return format!("{canonical}/api/auth/callback");
+        return format!("{canonical}/api/auth/callback/spotify");
     }
-    "http://127.0.0.1:8787/api/auth/callback".to_string()
+    "http://127.0.0.1:3000/api/auth/callback/spotify".to_string()
 }
 
 fn is_https_request(req: &Request) -> bool {
