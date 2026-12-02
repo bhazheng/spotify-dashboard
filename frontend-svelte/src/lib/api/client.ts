@@ -207,29 +207,18 @@ export const authApi = {
   },
 
   getSignInUrl(callbackUrl = '/'): string {
-    return `/api/auth/signin/spotify?callbackUrl=${encodeURIComponent(callbackUrl)}`;
+    return `/api/auth/login?callbackUrl=${encodeURIComponent(callbackUrl)}`;
   },
 
   async signOut(): Promise<void> {
     try {
-      const csrfRes = await fetch('/api/auth/csrf', { credentials: 'include' });
-      const csrfData = (await csrfRes.json().catch(() => ({}))) as { csrfToken?: string };
-      if (csrfData.csrfToken) {
-        await fetch('/api/auth/signout', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            csrfToken: csrfData.csrfToken,
-            callbackUrl: '/'
-          })
-        });
-        return;
-      }
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include'
+      });
     } catch {
-      // fall through to GET signout
+      // ignore network error on signout
     }
-    window.location.href = '/api/auth/signout';
   }
 };
 

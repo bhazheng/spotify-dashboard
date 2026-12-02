@@ -133,6 +133,9 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> worker::Result<Respo
         .get_async("/api/auth/login", |req, ctx| async move {
             auth::handle_login(req, ctx.env).await
         })
+        .get_async("/api/auth/signin/spotify", |req, ctx| async move {
+            auth::handle_login(req, ctx.env).await
+        })
         .get_async("/api/auth/callback", |req, ctx| async move {
             auth::handle_callback(req, ctx.env).await
         })
@@ -140,6 +143,12 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> worker::Result<Respo
             auth::handle_session(req, ctx.env).await
         })
         .post_async("/api/auth/logout", |req, ctx| async move {
+            auth::handle_logout(req, ctx.env).await
+        })
+        .post_async("/api/auth/signout", |req, ctx| async move {
+            auth::handle_logout(req, ctx.env).await
+        })
+        .get_async("/api/auth/signout", |req, ctx| async move {
             auth::handle_logout(req, ctx.env).await
         })
         // Direct SQL query routes
