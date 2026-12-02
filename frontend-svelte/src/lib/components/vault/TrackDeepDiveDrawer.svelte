@@ -6,7 +6,6 @@
     Disc3,
     ExternalLink,
     FastForward,
-    Loader2,
     Pause,
     Play,
     Trophy,
@@ -16,7 +15,15 @@
   import { audioStore } from '$lib/stores/audio.svelte';
   import { authStore } from '$lib/stores/auth.svelte';
   import { formatHours, formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Button, Drawer, Skeleton } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Button,
+    Drawer,
+    M3Card,
+    M3LoadingIndicator,
+    M3Shape,
+    Skeleton
+  } from '$lib/components/ui';
   import type { DateRangeFilter, TrackDiveResult } from '$lib/types';
   import ProgressionTimelineChart from './ProgressionTimelineChart.svelte';
 
@@ -141,18 +148,22 @@
 <Drawer open={isOpen} widthClass="max-w-3xl" onclose={() => onclose?.()}>
   {#snippet header()}
     <div class="flex items-center gap-4 min-w-0">
-      <div class="relative h-14 w-14 sm:h-16 sm:w-16 rounded-2xl overflow-hidden bg-[#272c28] border border-[#404942]/50 shrink-0 flex items-center justify-center group">
-        {#if data?.albumImageUrl}
-          <img src={data.albumImageUrl} alt={selectedTrack?.name || 'Track'} class="h-full w-full object-cover" />
-        {:else}
-          <Disc3 class="h-7 w-7 text-[#ffb599]/70" />
-        {/if}
+      <div class="relative shrink-0 group">
+        <M3Shape
+          shape="squircle"
+          src={data?.albumImageUrl || undefined}
+          alt={selectedTrack?.name || 'Track'}
+          size={60}
+          tone="tertiary"
+        >
+          <Disc3 class="h-7 w-7" />
+        </M3Shape>
 
         <button
           type="button"
           onclick={() => audioStore.toggleTrack(audioKey, data?.audioPreviewUrl)}
           aria-label={isPlayingThis ? 'Pause preview' : 'Play preview'}
-          class="absolute inset-0 bg-[#0c0f0d]/60 hover:bg-[#0c0f0d]/75 transition-colors flex items-center justify-center text-[#6de09f] cursor-pointer"
+          class="absolute inset-0 rounded-2xl bg-surface-container-lowest/60 hover:bg-surface-container-lowest/75 transition-colors flex items-center justify-center text-primary cursor-pointer"
         >
           {#if isPlayingThis}
             <Pause class="h-6 w-6" />
@@ -164,14 +175,14 @@
 
       <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <h2 class="text-lg sm:text-xl font-bold tracking-tight text-[#e2e3df] truncate">
+          <h2 class="type-headline-small text-on-surface truncate">
             {selectedTrack?.name}
           </h2>
           {#if isLoading}
-            <Loader2 class="h-4 w-4 animate-spin text-[#8a938b]" />
+            <M3LoadingIndicator size="sm" contained={false} />
           {/if}
         </div>
-        <p class="text-xs sm:text-sm text-[#c0c9c0] truncate mt-0.5">
+        <p class="type-body-medium text-xs sm:text-sm text-on-surface-variant truncate mt-0.5">
           {selectedTrack?.artist} {data?.albumName ? `• ${data.albumName}` : ''}
         </p>
 
@@ -180,10 +191,10 @@
             href="https://open.spotify.com/track/{spotifyTrackId}"
             target="_blank"
             rel="noreferrer"
-            class="inline-flex items-center gap-1.5 text-[10px] bg-[#6de09f] text-[#00391f] font-semibold px-3 py-1 rounded-full mt-2 hover:bg-[#8afdb9] transition-colors"
+            class="inline-flex items-center gap-1.5 text-[11px] bg-primary text-on-primary font-semibold px-3 py-1 rounded-full mt-2 hover:opacity-90 transition-opacity"
           >
             <span>Open in Spotify</span>
-            <ExternalLink class="h-2.5 w-2.5" />
+            <ExternalLink class="h-3 w-3" />
           </a>
         {/if}
       </div>
@@ -192,7 +203,7 @@
 
   <div class="space-y-6">
     {#if spotifyTrackId}
-      <div class="rounded-[20px] overflow-hidden border border-[#404942]/40 bg-[#0c0f0d]">
+      <div class="rounded-[24px] overflow-hidden bg-surface-container-lowest">
         <iframe
           src="https://open.spotify.com/embed/track/{spotifyTrackId}?utm_source=generator&theme=0"
           width="100%"
@@ -205,15 +216,14 @@
         ></iframe>
       </div>
     {:else}
-      <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/40 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2 text-xs text-[#c0c9c0]">
-          <Volume2 class="h-4 w-4 text-[#6de09f]" />
-          <span>{data?.audioPreviewUrl ? '30-second Official Spotify Audio Snippet' : 'Audio Preview Deck'}</span>
+      <M3Card variant="elevated" radius="lg" padding="sm" class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+          <Volume2 class="h-4 w-4 text-primary" />
+          <span>{data?.audioPreviewUrl ? '30-second Spotify Audio Preview' : 'Audio Preview'}</span>
         </div>
         <Button
           size="sm"
-          variant="primary"
-          class="rounded-full bg-[#6de09f] text-[#00391f] border-[#6de09f] hover:bg-[#8afdb9] font-semibold px-4"
+          variant="filled"
           onclick={() => audioStore.toggleTrack(audioKey, data?.audioPreviewUrl)}
         >
           {#if isPlayingThis}
@@ -224,7 +234,7 @@
             <span>Play Preview</span>
           {/if}
         </Button>
-      </div>
+      </M3Card>
     {/if}
 
     {#if errorObj}
@@ -245,65 +255,65 @@
       <Skeleton class="h-48 w-full rounded-[20px]" />
     {:else if data}
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-          <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-            <Trophy class="h-3.5 w-3.5 text-[#b7c4ff]" /> Total Streams
+        <M3Card variant="tonal-secondary" radius="lg" padding="sm" class="space-y-1">
+          <span class="type-label-medium text-on-secondary-container/80 flex items-center gap-1.5">
+            <Trophy class="h-3.5 w-3.5" /> Total Streams
           </span>
-          <p class="text-base sm:text-xl font-bold tracking-tight tabular-nums text-[#b7c4ff]">
+          <p class="type-title-large tabular-nums text-on-secondary-container">
             {formatNumber(data.totalPlays)} plays
           </p>
-        </div>
+        </M3Card>
 
-        <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-          <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-            <Clock class="h-3.5 w-3.5 text-[#ffb599]" /> Total Time
+        <M3Card variant="tonal-tertiary" radius="lg" padding="sm" class="space-y-1">
+          <span class="type-label-medium text-on-tertiary-container/80 flex items-center gap-1.5">
+            <Clock class="h-3.5 w-3.5" /> Total Time
           </span>
-          <p class="text-base sm:text-xl font-bold tracking-tight tabular-nums text-[#ffb599]">
+          <p class="type-title-large tabular-nums text-on-tertiary-container">
             {formatHours(data.totalMs)} Hours
           </p>
-        </div>
+        </M3Card>
 
-        <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-          <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-            <CheckCircle2 class="h-3.5 w-3.5 text-[#6de09f]" /> Completion Rate
+        <M3Card variant="tonal-primary" radius="lg" padding="sm" class="space-y-1">
+          <span class="type-label-medium text-on-primary-container/80 flex items-center gap-1.5">
+            <CheckCircle2 class="h-3.5 w-3.5" /> Completion
           </span>
-          <p class="text-base sm:text-xl font-bold tracking-tight tabular-nums text-[#6de09f]">
+          <p class="type-title-large tabular-nums text-on-primary-container">
             {data.completionRate ?? Math.max(0, 100 - (data.skipRate || 0))}%
           </p>
-          <span class="text-[10px] font-mono tabular-nums text-[#8a938b]">
+          <span class="text-[10px] tabular-nums text-on-primary-container/80 block">
             {formatNumber(data.completions)} full plays
           </span>
-        </div>
+        </M3Card>
 
-        <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-          <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-            <FastForward class="h-3.5 w-3.5 text-[#ffb4ab]" /> Skip Rate
+        <M3Card variant="elevated" radius="lg" padding="sm" class="space-y-1">
+          <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+            <FastForward class="h-3.5 w-3.5 text-error" /> Skip Rate
           </span>
-          <p class="text-base sm:text-xl font-bold tracking-tight tabular-nums text-[#ffb4ab]">
+          <p class="type-title-large tabular-nums text-error">
             {data.skipRate}%
           </p>
-          <span class="text-[10px] font-mono tabular-nums text-[#8a938b]">
+          <span class="text-[10px] tabular-nums text-on-surface-variant block">
             {formatNumber(data.skips)} skips
           </span>
-        </div>
+        </M3Card>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-        <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/35 flex items-center gap-2.5">
-          <CalendarDays class="h-4 w-4 text-[#b7c4ff] shrink-0" />
-          <span class="text-[#c0c9c0]">First Played: <strong class="text-[#e2e3df] font-mono tabular-nums">{data.firstPlayed}</strong></span>
-        </div>
-        <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/35 flex items-center gap-2.5">
-          <CalendarDays class="h-4 w-4 text-[#ffb599] shrink-0" />
-          <span class="text-[#c0c9c0]">Latest Play: <strong class="text-[#e2e3df] font-mono tabular-nums">{data.lastPlayed}</strong></span>
-        </div>
+        <M3Card variant="elevated" radius="lg" padding="sm" class="flex items-center gap-2.5">
+          <CalendarDays class="h-4 w-4 text-secondary shrink-0" />
+          <span class="text-on-surface-variant">First Played: <strong class="text-on-surface tabular-nums">{data.firstPlayed}</strong></span>
+        </M3Card>
+        <M3Card variant="elevated" radius="lg" padding="sm" class="flex items-center gap-2.5">
+          <CalendarDays class="h-4 w-4 text-tertiary shrink-0" />
+          <span class="text-on-surface-variant">Latest Play: <strong class="text-on-surface tabular-nums">{data.lastPlayed}</strong></span>
+        </M3Card>
       </div>
 
       <ProgressionTimelineChart
         points={data.progressionTimeline || []}
         title="Monthly Listening Progression"
         subtitle="First: {data.firstPlayed} • Latest: {data.lastPlayed}"
-        strokeColor="#6de09f"
+        strokeColor="var(--chart-1)"
         gradientId="trackDiveGrad"
       />
     {/if}

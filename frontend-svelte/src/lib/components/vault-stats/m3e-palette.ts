@@ -1,36 +1,67 @@
 export const M3E_CHART_PALETTE = [
-  '#6de09f', // Spring Mint (Primary)
-  '#b7c4ff', // Periwinkle (Secondary)
-  '#ffb599', // Warm Coral (Tertiary)
-  '#ffd97d', // Marigold
-  '#f2a2e8', // Orchid
-  '#7ad4f0' // Sky
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+  'var(--chart-6)'
 ] as const;
 
 export const M3E_SESSION_PALETTE = [
-  '#6de09f', // Micro Bursts
-  '#b7c4ff', // Commute Flow
-  '#ffd97d', // Deep Work
-  '#ffb599' // Marathons
+  'var(--chart-1)', // Micro Bursts
+  'var(--chart-2)', // Commute Flow
+  'var(--chart-4)', // Deep Work
+  'var(--chart-3)' // Marathons
 ] as const;
 
 export const M3E_HEATMAP_SCALE = [
-  '#191d1a', // 0h (Container Low)
-  '#0d3b26', // Low
-  '#176841', // Medium
-  '#38a86d', // High
-  '#6de09f' // Peak (Spring Mint)
+  'var(--md-sys-color-surface-container-high)', // 0h
+  'color-mix(in srgb, var(--md-sys-color-primary) 26%, var(--md-sys-color-surface-container))', // Low
+  'color-mix(in srgb, var(--md-sys-color-primary) 50%, var(--md-sys-color-surface-container))', // Medium
+  'color-mix(in srgb, var(--md-sys-color-primary) 75%, var(--md-sys-color-surface-container))', // High
+  'var(--md-sys-color-primary)' // Peak
 ] as const;
 
-const M3E_VALID_COLORS = new Set<string>([
-  ...M3E_CHART_PALETTE,
-  '#ffb4ab', // Error
-  '#8a938b' // Outline
-]);
+const LEGACY_HEX_TO_TOKEN: Record<string, string> = {
+  '#6de09f': 'var(--chart-1)',
+  '#72e2a5': 'var(--chart-1)',
+  '#8afdb9': 'var(--chart-1)',
+  '#1db954': 'var(--chart-1)',
+  '#10b981': 'var(--chart-1)',
+  '#22c55e': 'var(--chart-1)',
+  '#b7c4ff': 'var(--chart-2)',
+  '#b5c4ff': 'var(--chart-2)',
+  '#818cf8': 'var(--chart-2)',
+  '#6366f1': 'var(--chart-2)',
+  '#3b82f6': 'var(--chart-2)',
+  '#ffb599': 'var(--chart-3)',
+  '#ffb59a': 'var(--chart-3)',
+  '#fb923c': 'var(--chart-3)',
+  '#f97316': 'var(--chart-3)',
+  '#ffd97d': 'var(--chart-4)',
+  '#fbbf24': 'var(--chart-4)',
+  '#f59e0b': 'var(--chart-4)',
+  '#eab308': 'var(--chart-4)',
+  '#f2a2e8': 'var(--chart-5)',
+  '#d0bcff': 'var(--chart-5)',
+  '#a855f7': 'var(--chart-5)',
+  '#ec4899': 'var(--chart-5)',
+  '#7ad4f0': 'var(--chart-6)',
+  '#38bdf8': 'var(--chart-6)',
+  '#06b6d4': 'var(--chart-6)',
+  '#ffb4ab': 'var(--md-sys-color-error)',
+  '#f2b8b5': 'var(--md-sys-color-error)',
+  '#ef4444': 'var(--md-sys-color-error)',
+  '#f87171': 'var(--md-sys-color-error)',
+  '#8a938b': 'var(--md-sys-color-outline)',
+  '#6b7280': 'var(--md-sys-color-outline)',
+  '#9ca3af': 'var(--md-sys-color-outline)'
+};
 
 /**
- * Maps any legacy palette hex (from cached payloads or older API responses)
- * to the canonical Material Design 3 Expressive chart palette.
+ * Maps any legacy palette hex (from cached payloads or backend responses)
+ * to dynamic Material Design 3 Expressive CSS custom properties so charts
+ * adapt live across all seed palettes.
  */
 export function resolveM3EColor(
   rawColor: string | undefined,
@@ -38,18 +69,29 @@ export function resolveM3EColor(
   label?: string,
   palette: readonly string[] = M3E_CHART_PALETTE
 ): string {
-  const normalized = rawColor?.trim().toLowerCase();
-  if (normalized && M3E_VALID_COLORS.has(normalized)) {
-    return normalized;
-  }
-
   if (label) {
     const lower = label.toLowerCase();
-    if (lower.includes('completed') || lower.includes('trackdone')) return '#6de09f';
-    if (lower.includes('skipped') || lower.includes('fwdbtn')) return '#ffb4ab';
-    if (lower.includes('paused') || lower.includes('endplay')) return '#ffd97d';
-    if (lower.includes('back')) return '#ffb599';
-    if (lower.includes('marathon')) return '#ffb599';
+    if (lower.includes('completed') || lower.includes('trackdone')) {
+      return 'var(--md-sys-color-primary)';
+    }
+    if (lower.includes('skipped') || lower.includes('fwdbtn')) {
+      return 'var(--md-sys-color-error)';
+    }
+    if (lower.includes('paused') || lower.includes('endplay')) {
+      return 'var(--chart-4)';
+    }
+    if (lower.includes('back') || lower.includes('marathon')) {
+      return 'var(--chart-3)';
+    }
+  }
+
+  const normalized = rawColor?.trim().toLowerCase();
+  if (normalized) {
+    if (normalized.startsWith('var(--')) {
+      return rawColor!.trim();
+    }
+    const mapped = LEGACY_HEX_TO_TOKEN[normalized];
+    if (mapped) return mapped;
   }
 
   return palette[index % palette.length];

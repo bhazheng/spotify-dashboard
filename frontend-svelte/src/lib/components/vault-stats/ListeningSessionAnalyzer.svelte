@@ -1,7 +1,15 @@
 <script lang="ts">
   import { Coffee, Flame } from 'lucide-svelte';
   import { formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Badge, GlassCard, Skeleton } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Badge,
+    M3Card,
+    M3ListGroup,
+    M3ListItem,
+    M3Shape,
+    Skeleton
+  } from '$lib/components/ui';
   import type { DateRangeFilter, SessionsAnalytics } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
   import { M3E_SESSION_PALETTE, resolveM3EColor, roundedTopBarPath } from './m3e-palette';
@@ -73,30 +81,24 @@
   }
 </script>
 
-<GlassCard
-  padding="none"
-  class="overflow-hidden h-full flex flex-col justify-between rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
->
-  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-wrap items-center justify-between gap-2.5">
+<M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden h-full flex flex-col justify-between">
+  <div class="p-5 sm:p-6 pb-4 bg-surface-container-low flex flex-wrap items-center justify-between gap-2.5">
     <div class="flex items-start gap-3">
-      <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
+      <M3Shape shape="softBurst" size={42} tone="primary">
         <Coffee class="h-4 w-4" />
-      </div>
+      </M3Shape>
       <div>
-        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
-          Listening Session &amp; Binge Analyzer
+        <h3 class="type-title-large text-on-surface">
+          Listening Sessions &amp; Marathons
         </h3>
-        <p class="text-xs text-[#c0c9c0] mt-0.5">
-          Continuous playback session lengths and binge duration distribution.
+        <p class="type-body-medium text-xs text-on-surface-variant mt-0.5">
+          Continuous playback session lengths and deep-listening runs.
         </p>
       </div>
     </div>
 
     {#if longestMarathon}
-      <Badge
-        variant="primary"
-        class="rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 px-3 py-1 text-[11px] font-semibold"
-      >
+      <Badge variant="tertiary" class="px-3 py-1 text-[11px] tabular-nums">
         <Flame class="h-3.5 w-3.5" />
         <span>Marathon: {longestMarathon.duration} ({longestMarathon.trackCount} tracks)</span>
       </Badge>
@@ -117,7 +119,7 @@
     {:else if sessionCategories.length > 0}
       <!-- Session Depth Histogram (SVG Vertical Bars) -->
       <div class="space-y-3.5">
-        <div class="p-3 rounded-[20px] bg-[#1d211e] border border-[#404942]/35">
+        <div class="p-3 rounded-[24px] bg-surface-container-low">
           <svg
             viewBox="0 0 420 155"
             class="w-full h-[155px] select-none"
@@ -131,7 +133,7 @@
                 y1={yPos}
                 x2={408}
                 y2={yPos}
-                stroke="#404942"
+                stroke="var(--md-sys-color-outline-variant)"
                 stroke-opacity="0.45"
                 stroke-dasharray="3 3"
               />
@@ -140,9 +142,9 @@
                 y={yPos}
                 text-anchor="end"
                 dominant-baseline="middle"
-                fill="#8a938b"
+                fill="var(--md-sys-color-outline)"
                 font-size="8.5"
-                font-family="ui-monospace, monospace"
+                font-family="var(--font-mono)"
               >
                 {Math.round(maxCount * ratio)}
               </text>
@@ -174,9 +176,9 @@
                   x={x + barW / 2}
                   y={y - 6}
                   text-anchor="middle"
-                  fill="#e2e3df"
+                  fill="var(--md-sys-color-on-surface)"
                   font-size="9"
-                  font-family="ui-monospace, monospace"
+                  font-family="var(--font-mono)"
                   font-weight="bold"
                 >
                   {formatNumber(cat.count)}
@@ -185,8 +187,9 @@
                   x={x + barW / 2}
                   y={136}
                   text-anchor="middle"
-                  fill="#c0c9c0"
+                  fill="var(--md-sys-color-on-surface-variant)"
                   font-size="9"
+                  font-family="var(--font-sans)"
                 >
                   {cat.name.split(' ')[0]}
                 </text>
@@ -195,43 +198,44 @@
           </svg>
         </div>
 
-        <!-- Category Breakdown List -->
-        <div class="space-y-2 text-xs">
+        <!-- Category Breakdown Segmented List -->
+        <M3ListGroup gap="tight">
           {#each sessionCategories as cat, idx (cat.name)}
             {@const dotColor = resolveM3EColor(cat.color, idx, cat.name, M3E_SESSION_PALETTE)}
-            <div
-              class="flex items-center justify-between text-xs px-3.5 py-2.5 rounded-2xl border transition-colors {hoveredIdx === idx
-                ? 'bg-[#323733] border-[#6de09f]/50'
-                : 'bg-[#272c28] border-[#404942]/35'}"
+            <M3ListItem
+              active={hoveredIdx === idx}
+              class="py-2.5 bg-surface-container-high"
             >
-              <div class="flex items-center gap-2.5 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style:background-color={dotColor}></span>
-                <span class="text-[#c0c9c0] font-medium truncate">{cat.name}</span>
-              </div>
-              <div class="flex items-center gap-3 shrink-0 font-mono tabular-nums">
-                <span class="text-[11px] text-[#8a938b]">{cat.hours}h</span>
-                <span class="font-bold text-[#e2e3df]">{formatNumber(cat.count)} sessions</span>
-              </div>
-            </div>
+              {#snippet leading()}
+                <span class="w-3 h-3 rounded-full shrink-0" style:background-color={dotColor}></span>
+              {/snippet}
+              <span class="text-xs font-medium truncate block">{cat.name}</span>
+              {#snippet trailing()}
+                <div class="flex items-center gap-3 tabular-nums text-xs">
+                  <span class="text-[11px] opacity-75">{cat.hours}h</span>
+                  <span class="font-bold">{formatNumber(cat.count)} sessions</span>
+                </div>
+              {/snippet}
+            </M3ListItem>
           {/each}
-        </div>
+        </M3ListGroup>
       </div>
 
       <!-- Quick Metrics Bar -->
-      <div class="grid grid-cols-2 gap-3 pt-3 border-t border-[#404942]/35 text-xs">
-        <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/35">
-          <span class="text-[#c0c9c0] text-[11px] block">Total Discrete Sessions</span>
-          <strong class="text-[#e2e3df] text-base font-bold tracking-tight tabular-nums">{formatNumber(totalSessions)}</strong>
-        </div>
-        <div class="p-3.5 rounded-[20px] bg-[#272c28] border border-[#404942]/35">
-          <span class="text-[#c0c9c0] text-[11px] block">Average Session Duration</span>
-          <strong class="text-[#6de09f] text-base font-bold tracking-tight tabular-nums">{avgSessionMins} minutes</strong>
-        </div>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <M3Card variant="elevated" radius="lg" padding="sm">
+          <span class="type-label-medium text-on-surface-variant block">Total Sessions</span>
+          <strong class="type-title-large text-on-surface tabular-nums mt-0.5 block">{formatNumber(totalSessions)}</strong>
+        </M3Card>
+        <M3Card variant="tonal-primary" radius="lg" padding="sm">
+          <span class="type-label-medium text-on-primary-container/80 block">Average Session</span>
+          <strong class="type-title-large text-on-primary-container tabular-nums mt-0.5 block">{avgSessionMins} mins</strong>
+        </M3Card>
       </div>
     {:else}
-      <div class="h-44 flex items-center justify-center text-xs text-[#8a938b]">
+      <div class="h-44 flex items-center justify-center text-xs text-on-surface-variant">
         No listening session data available for this range.
       </div>
     {/if}
   </div>
-</GlassCard>
+</M3Card>

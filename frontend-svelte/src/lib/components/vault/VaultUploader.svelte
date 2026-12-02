@@ -9,7 +9,6 @@
     ExternalLink,
     FileArchive,
     HelpCircle,
-    Loader2,
     Trash2,
     Upload
   } from 'lucide-svelte';
@@ -21,7 +20,15 @@
     preprocessStreamingHistory,
     type RawSpotifyStreamRecord
   } from '$lib/utils/vault-preprocess';
-  import { ApiErrorCard, Badge, Button, GlassCard, ProgressBar } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Badge,
+    Button,
+    M3Card,
+    M3LoadingIndicator,
+    M3Shape,
+    M3WavyProgress
+  } from '$lib/components/ui';
   import { clearAnalyticsCache } from '$lib/components/vault-stats';
   import type { VaultStats } from '$lib/types';
 
@@ -108,18 +115,18 @@
     isProcessing = true;
     uploadProgress = 5;
     errorDetails = null;
-    progressText = 'Reading and extracting Spotify archive...';
+    progressText = 'Reading and extracting your Spotify archive...';
 
     try {
       const rawRecords = await extractWithFallback(files);
       if (rawRecords.length === 0) {
         throw new Error(
-          'No Streaming History Audio JSON records found. Drop your official Spotify Extended Streaming History .zip or Streaming_History_Audio_*.json files.'
+          'No streaming history JSON records found. Drop your official Spotify Extended Streaming History .zip or Streaming_History_Audio_*.json files.'
         );
       }
 
       uploadProgress = 25;
-      progressText = `Sanitizing and deduplicating ${formatNumber(rawRecords.length)} playback events...`;
+      progressText = `Cleaning and deduplicating ${formatNumber(rawRecords.length)} plays...`;
       await new Promise((r) => setTimeout(r, 0));
 
       const processed = preprocessStreamingHistory(rawRecords);
@@ -131,7 +138,7 @@
       }
 
       // Pre-ingestion check against existing D1 vault state
-      progressText = 'Checking existing Cloudflare D1 records to skip redundant uploads...';
+      progressText = 'Checking existing vault records to skip duplicates...';
       let existingCount = 0;
       let latestTimestamp = 0;
       try {
@@ -149,10 +156,10 @@
       if (existingCount > 0 && latestTimestamp > 0) {
         const genuinelyNewPlays = validPlays.filter((p) => p.timestamp > latestTimestamp);
         if (genuinelyNewPlays.length > 0) {
-          progressText = `Found ${formatNumber(genuinelyNewPlays.length)} new plays (skipping ${formatNumber(existingCount)} already in D1)...`;
+          progressText = `Found ${formatNumber(genuinelyNewPlays.length)} new plays (${formatNumber(existingCount)} already saved)...`;
           playsToIngest = genuinelyNewPlays;
         } else if (existingCount >= validPlays.length) {
-          progressText = `All ${formatNumber(validPlays.length)} plays already indexed in Cloudflare D1.`;
+          progressText = `All ${formatNumber(validPlays.length)} plays are already in your vault.`;
           uploadProgress = 90;
           playsToIngest = [];
         }
@@ -164,7 +171,7 @@
         for (let i = 0; i < catalogArtists.length; i += ARTIST_CHUNK) {
           const batch = catalogArtists.slice(i, i + ARTIST_CHUNK);
           const currentCount = Math.min(catalogArtists.length, i + batch.length);
-          progressText = `Phase 1/3: Syncing master artists ${formatNumber(currentCount)} of ${formatNumber(catalogArtists.length)}...`;
+          progressText = `Step 1 of 3: Saving artists ${formatNumber(currentCount)} of ${formatNumber(catalogArtists.length)}...`;
 
           await apiFetch('/api/vault/catalog-sync', {
             method: 'POST',
@@ -182,7 +189,7 @@
         for (let i = 0; i < catalogAlbums.length; i += ALBUM_CHUNK) {
           const batch = catalogAlbums.slice(i, i + ALBUM_CHUNK);
           const currentCount = Math.min(catalogAlbums.length, i + batch.length);
-          progressText = `Phase 2/3: Syncing master albums ${formatNumber(currentCount)} of ${formatNumber(catalogAlbums.length)}...`;
+          progressText = `Step 2 of 3: Saving albums ${formatNumber(currentCount)} of ${formatNumber(catalogAlbums.length)}...`;
 
           await apiFetch('/api/vault/catalog-sync', {
             method: 'POST',
@@ -207,13 +214,13 @@
           await vaultApi.batchIngest({ userId: effectiveUserId, records: chunk });
           completedPlays += chunk.length;
 
-          progressText = `Phase 3/3: Streaming play ${formatNumber(completedPlays)} of ${formatNumber(playsToIngest.length)} into D1 (${b + 1}/${totalBatches})...`;
+          progressText = `Step 3 of 3: Saving play ${formatNumber(completedPlays)} of ${formatNumber(playsToIngest.length)} (${b + 1}/${totalBatches})...`;
           uploadProgress = Math.min(94, 50 + Math.round((completedPlays / playsToIngest.length) * 44));
           await new Promise((r) => setTimeout(r, 0));
         }
       }
 
-      progressText = 'Synchronizing verified telemetry from Cloudflare D1...';
+      progressText = 'Finalizing your listening totals...';
       uploadProgress = 96;
       clearAnalyticsCache();
 
@@ -232,7 +239,7 @@
       });
 
       uploadProgress = 100;
-      progressText = 'Ingestion complete! Mounting telemetry deck...';
+      progressText = 'Import complete! Opening your vault...';
 
       const summary: VaultStats = {
         totalPlays: summaryData?.totalPlays || validPlays.length,
@@ -285,7 +292,7 @@
       errorDetails = {
         statusCode: err instanceof ApiError ? err.statusCode : 500,
         error: 'Vault Reset Failed',
-        message: err instanceof Error ? err.message : 'Failed to delete vault records from D1.'
+        message: err instanceof Error ? err.message : 'Failed to delete vault records.'
       };
     } finally {
       isResetting = false;
@@ -309,30 +316,28 @@
 </script>
 
 <div class="max-w-2xl mx-auto space-y-4">
-  <GlassCard
-    padding="lg"
-    class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none space-y-5"
-  >
-    <div class="text-center space-y-2.5">
-      <div class="mx-auto w-14 h-14 rounded-[20px] bg-[#00522f] border border-[#6de09f]/30 flex items-center justify-center">
-        <Database class="h-6 w-6 text-[#8afdb9]" />
-      </div>
-      <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#e2e3df]">
-        Import Extended Streaming History
+  <M3Card variant="filled" radius="2xl" padding="lg" class="space-y-5">
+    <div class="text-center space-y-3">
+      <M3Shape shape="cookie9" size={60} tone="primary" class="mx-auto">
+        <Database class="h-6 w-6" />
+      </M3Shape>
+
+      <h2 class="type-headline-small text-on-surface">
+        Import Your Listening History
       </h2>
-      <p class="text-xs sm:text-sm text-[#c0c9c0] max-w-lg mx-auto">
-        Drop your official <strong class="text-[#e2e3df]">my_spotify_data.zip</strong> or JSON history files. Preprocessed client-side and chunk-ingested into Cloudflare D1 &amp; R2.
+      <p class="type-body-medium text-on-surface-variant max-w-lg mx-auto">
+        Drop your official <strong class="text-on-surface font-semibold">my_spotify_data.zip</strong> or streaming history JSON files. Everything is cleaned in your browser before saving to your private cloud archive.
       </p>
 
       <div class="pt-1 flex items-center justify-center gap-2 text-xs">
         {#if isCloudAvailable === true}
-          <Badge variant="primary" class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 px-3 py-1">
+          <Badge variant="primary" class="px-3 py-1">
             <Cloud class="h-3 w-3" />
-            <span>Cloudflare D1 (SQL) + R2 Connected</span>
+            <span>Cloud Vault Connected</span>
           </Badge>
         {:else}
-          <Badge variant="muted" class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50 px-3 py-1">
-            Server-Side Ingest Pipeline Ready
+          <Badge variant="muted" class="px-3 py-1">
+            Archive Importer Ready
           </Badge>
         {/if}
       </div>
@@ -356,9 +361,9 @@
           fileInputEl?.click();
         }
       }}
-      class="border-2 border-dashed rounded-[28px] p-8 sm:p-10 text-center cursor-pointer transition-all duration-200 flex flex-col items-center justify-center gap-4 {isDragActive
-        ? 'border-[#6de09f] bg-[#00522f]/30 scale-[0.99]'
-        : 'border-[#6de09f]/40 bg-[#191d1a] hover:border-[#6de09f]/75 hover:bg-[#1d211e]'} {isProcessing
+      class="border-2 border-dashed rounded-[32px] p-8 sm:p-10 text-center cursor-pointer transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] flex flex-col items-center justify-center gap-4 {isDragActive
+        ? 'border-primary bg-primary-container/25 scale-[0.99]'
+        : 'border-outline-variant/60 bg-surface-container-low hover:border-primary/70 hover:bg-surface-container-high'} {isProcessing
         ? 'pointer-events-none'
         : ''}"
     >
@@ -373,75 +378,47 @@
 
       {#if isProcessing}
         <div class="flex flex-col items-center gap-4 w-full max-w-sm mx-auto">
-          <div class="relative h-24 w-24 flex items-center justify-center">
-            <svg class="h-full w-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="#404942"
-                stroke-opacity="0.45"
-                stroke-width="6"
-              />
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke={uploadProgress >= 100 ? '#8afdb9' : '#6de09f'}
-                stroke-width="6"
-                stroke-dasharray="251.2"
-                stroke-dashoffset={251.2 - (251.2 * uploadProgress) / 100}
-                stroke-linecap="round"
-                class="transition-all duration-300 ease-out"
-              />
-            </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center">
-              {#if uploadProgress >= 100}
-                <Loader2 class="h-6 w-6 text-[#8afdb9] animate-spin" />
-              {:else}
-                <span class="font-mono tabular-nums text-sm font-bold text-[#6de09f]">{uploadProgress}%</span>
-              {/if}
-            </div>
-          </div>
+          <M3LoadingIndicator size="lg" contained />
 
-          <ProgressBar
+          <span class="type-display-small tabular-nums text-primary">
+            {uploadProgress}%
+          </span>
+
+          <M3WavyProgress
             value={uploadProgress}
             max={100}
-            colorClass={uploadProgress >= 100 ? 'bg-[#8afdb9]' : 'bg-[#6de09f]'}
-            heightClass="h-2.5"
-            class="bg-[#0c0f0d] rounded-full"
+            animated={true}
+            height={14}
           />
 
           <div class="space-y-1 w-full text-center">
-            <p class="text-xs sm:text-sm font-semibold {uploadProgress >= 100 ? 'text-[#8afdb9]' : 'text-[#ffb599]'}">
+            <p class="type-label-large {uploadProgress >= 100 ? 'text-primary' : 'text-tertiary'}">
               {progressText}
             </p>
-            <p class="text-[11px] font-mono text-[#8a938b] uppercase tracking-wider">
-              {uploadProgress >= 100 ? 'Server-side SQL Execution' : 'Chunked D1 Streaming'}
+            <p class="type-label-medium text-on-surface-variant">
+              {uploadProgress >= 100 ? 'Finalizing vault records' : 'Saving streams to your vault'}
             </p>
           </div>
         </div>
       {:else}
-        <div class="p-4 rounded-full bg-[#272c28] border border-[#404942]/45 text-[#6de09f]">
+        <M3Shape shape="softBurst" size={64} tone={isDragActive ? 'primary' : 'surface'}>
           {#if isDragActive}
-            <Upload class="h-8 w-8 animate-bounce" />
+            <Upload class="h-7 w-7 animate-bounce" />
           {:else}
-            <FileArchive class="h-8 w-8" />
+            <FileArchive class="h-7 w-7" />
           {/if}
-        </div>
+        </M3Shape>
         <div class="space-y-1">
-          <p class="text-sm sm:text-base font-bold tracking-tight text-[#e2e3df]">
-            {isDragActive ? 'Drop your ZIP or JSON files here...' : 'Drag & Drop my_spotify_data.zip or JSON'}
+          <p class="type-title-medium text-on-surface">
+            {isDragActive ? 'Drop your ZIP or JSON files here' : 'Drag & drop my_spotify_data.zip or JSON'}
           </p>
-          <p class="text-xs text-[#c0c9c0]">
+          <p class="type-body-medium text-xs text-on-surface-variant">
             or click to browse from your computer
           </p>
         </div>
-        <div class="text-[11px] font-mono text-[#c0c9c0] border border-[#404942]/45 bg-[#272c28] px-4 py-1.5 rounded-full">
-          Direct Chunked Ingestion to Cloudflare D1
-        </div>
+        <Badge variant="secondary" class="px-4 py-1 text-[11px] normal-case tracking-normal">
+          Supports Extended Streaming History archives
+        </Badge>
       {/if}
     </div>
 
@@ -455,9 +432,9 @@
     {/if}
 
     {#if hasExistingData}
-      <div class="pt-4 border-t border-[#404942]/40 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-xs text-[#c0c9c0]">
-          Need a clean slate? Purge all indexed plays for this account.
+      <div class="pt-4 border-t border-outline-variant/30 flex flex-wrap items-center justify-between gap-3">
+        <span class="type-body-medium text-xs text-on-surface-variant">
+          Need a clean slate? Clear all saved plays for this account.
         </span>
 
         {#if confirmReset}
@@ -465,21 +442,19 @@
             <Button
               variant="destructive"
               size="sm"
-              class="rounded-full bg-[#ffb4ab]/15 text-[#ffb4ab] border-[#ffb4ab]/35 hover:bg-[#ffb4ab]/25"
               disabled={isResetting}
               onclick={handleResetVault}
             >
               {#if isResetting}
-                <Loader2 class="h-3.5 w-3.5 animate-spin" />
+                <M3LoadingIndicator size="sm" contained={false} />
               {:else}
                 <AlertTriangle class="h-3.5 w-3.5" />
               {/if}
-              <span>{isResetting ? 'Purging...' : 'Confirm Reset'}</span>
+              <span>{isResetting ? 'Clearing...' : 'Confirm Reset'}</span>
             </Button>
             <Button
-              variant="outline"
+              variant="tonal"
               size="sm"
-              class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50 hover:bg-[#323733]"
               onclick={() => (confirmReset = false)}
             >
               Cancel
@@ -489,7 +464,6 @@
           <Button
             variant="destructive"
             size="sm"
-            class="rounded-full bg-[#ffb4ab]/15 text-[#ffb4ab] border-[#ffb4ab]/35 hover:bg-[#ffb4ab]/25"
             onclick={() => (confirmReset = true)}
           >
             <Trash2 class="h-3.5 w-3.5" />
@@ -498,47 +472,44 @@
         {/if}
       </div>
     {/if}
-  </GlassCard>
+  </M3Card>
 
   <!-- Interactive Step-by-Step Guide Card -->
-  <GlassCard
-    padding="none"
-    class="overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
-  >
+  <M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden">
     <button
       type="button"
       onclick={() => (showTutorial = !showTutorial)}
-      class="w-full p-4 sm:p-5 flex items-center justify-between cursor-pointer hover:bg-[#272c28] transition-colors text-left"
+      class="m3-state-layer w-full p-4 sm:p-5 flex items-center justify-between cursor-pointer hover:bg-surface-container-high transition-colors text-left"
     >
       <div class="flex items-center gap-2.5">
-        <HelpCircle class="h-4 w-4 text-[#6de09f] shrink-0" />
-        <span class="text-xs sm:text-sm font-bold tracking-tight text-[#e2e3df]">
+        <HelpCircle class="h-4 w-4 text-primary shrink-0" />
+        <span class="type-title-medium text-xs sm:text-sm text-on-surface">
           Don&apos;t have your Spotify Data ZIP yet? (How to download)
         </span>
       </div>
       {#if showTutorial}
-        <ChevronUp class="h-4 w-4 text-[#c0c9c0] shrink-0" />
+        <ChevronUp class="h-4 w-4 text-on-surface-variant shrink-0" />
       {:else}
-        <ChevronDown class="h-4 w-4 text-[#c0c9c0] shrink-0" />
+        <ChevronDown class="h-4 w-4 text-on-surface-variant shrink-0" />
       {/if}
     </button>
 
     {#if showTutorial}
-      <div class="border-t border-[#404942]/40 p-4 sm:p-6 space-y-4 bg-[#1d211e] text-xs">
+      <div class="p-4 sm:p-6 space-y-4 bg-surface-container-low text-xs">
         <div class="flex items-start gap-3">
-          <span class="h-6 w-6 rounded-full bg-[#6de09f] text-[#00391f] font-bold flex items-center justify-center shrink-0 text-xs font-mono tabular-nums">
+          <span class="h-6 w-6 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center shrink-0 text-xs tabular-nums">
             1
           </span>
           <div>
-            <strong class="text-[#e2e3df] block">Open Spotify Privacy Page</strong>
-            <span class="text-[#c0c9c0] text-xs block mt-0.5">
+            <strong class="text-on-surface block">Open Spotify Privacy Page</strong>
+            <span class="text-on-surface-variant text-xs block mt-0.5">
               Log in to your Spotify Account and open the Privacy &amp; Data Request settings.
             </span>
             <a
               href="https://www.spotify.com/account/privacy/"
               target="_blank"
               rel="noreferrer"
-              class="inline-flex items-center gap-1.5 bg-[#6de09f] text-[#00391f] font-semibold px-3.5 py-1.5 rounded-full mt-2.5 text-[11px] hover:bg-[#8afdb9] transition-colors"
+              class="inline-flex items-center gap-1.5 bg-primary text-on-primary font-semibold px-4 py-1.5 rounded-full mt-2.5 text-[11px] hover:opacity-90 transition-opacity"
             >
               <span>Open Spotify Privacy Settings</span>
               <ExternalLink class="h-3 w-3" />
@@ -547,53 +518,53 @@
         </div>
 
         <div class="flex items-start gap-3">
-          <span class="h-6 w-6 rounded-full bg-[#6de09f] text-[#00391f] font-bold flex items-center justify-center shrink-0 text-xs font-mono tabular-nums">
+          <span class="h-6 w-6 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center shrink-0 text-xs tabular-nums">
             2
           </span>
           <div>
-            <strong class="text-[#e2e3df] block">Select &quot;Extended streaming history&quot;</strong>
-            <span class="text-[#c0c9c0] text-xs block mt-0.5">
+            <strong class="text-on-surface block">Select &quot;Extended streaming history&quot;</strong>
+            <span class="text-on-surface-variant text-xs block mt-0.5">
               Scroll down to Download your data and check Extended streaming history for complete timestamped audio logs.
             </span>
           </div>
         </div>
 
         <div class="flex items-start gap-3">
-          <span class="h-6 w-6 rounded-full bg-[#6de09f] text-[#00391f] font-bold flex items-center justify-center shrink-0 text-xs font-mono tabular-nums">
+          <span class="h-6 w-6 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center shrink-0 text-xs tabular-nums">
             3
           </span>
           <div>
-            <strong class="text-[#e2e3df] block">Submit &amp; Confirm Email</strong>
-            <span class="text-[#c0c9c0] text-xs block mt-0.5">
+            <strong class="text-on-surface block">Submit &amp; Confirm Email</strong>
+            <span class="text-on-surface-variant text-xs block mt-0.5">
               Click Request data and confirm the verification link Spotify sends to your inbox.
             </span>
           </div>
         </div>
 
         <div class="flex items-start gap-3">
-          <span class="h-6 w-6 rounded-full bg-[#6de09f] text-[#00391f] font-bold flex items-center justify-center shrink-0 text-xs font-mono tabular-nums">
+          <span class="h-6 w-6 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center shrink-0 text-xs tabular-nums">
             4
           </span>
           <div>
-            <strong class="text-[#e2e3df] block">Download my_spotify_data.zip</strong>
-            <span class="text-[#c0c9c0] text-xs block mt-0.5">
+            <strong class="text-on-surface block">Download my_spotify_data.zip</strong>
+            <span class="text-on-surface-variant text-xs block mt-0.5">
               Download the archive once Spotify finishes preparing your export.
             </span>
           </div>
         </div>
 
         <div class="flex items-start gap-3">
-          <span class="h-6 w-6 rounded-full bg-[#6de09f] text-[#00391f] font-bold flex items-center justify-center shrink-0 text-xs font-mono tabular-nums">
+          <span class="h-6 w-6 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center shrink-0 text-xs tabular-nums">
             5
           </span>
           <div>
-            <strong class="text-[#e2e3df] block">Drop Archive into Vault</strong>
-            <span class="text-[#c0c9c0] text-xs block mt-0.5">
-              Drag and drop the ZIP or JSON files above to generate your staggered analytics and ML intelligence.
+            <strong class="text-on-surface block">Drop Archive into Vault</strong>
+            <span class="text-on-surface-variant text-xs block mt-0.5">
+              Drag and drop the ZIP or JSON files above to explore your charts and personal insights.
             </span>
           </div>
         </div>
       </div>
     {/if}
-  </GlassCard>
+  </M3Card>
 </div>

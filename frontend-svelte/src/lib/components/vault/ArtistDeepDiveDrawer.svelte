@@ -1,10 +1,20 @@
 <script lang="ts">
-  import { Clock, Disc3, ExternalLink, Loader2, Pause, Play, Trophy } from 'lucide-svelte';
+  import { Clock, Disc3, ExternalLink, Pause, Play, Trophy } from 'lucide-svelte';
   import { ApiError, apiFetch, vaultApi } from '$lib/api/client';
   import { audioStore } from '$lib/stores/audio.svelte';
   import { authStore } from '$lib/stores/auth.svelte';
   import { formatHours, formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Badge, Drawer, Skeleton } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Badge,
+    Drawer,
+    M3Card,
+    M3ListGroup,
+    M3ListItem,
+    M3LoadingIndicator,
+    M3Shape,
+    Skeleton
+  } from '$lib/components/ui';
   import type { ArtistDiveResult, DateRangeFilter } from '$lib/types';
   import ProgressionTimelineChart from './ProgressionTimelineChart.svelte';
 
@@ -123,21 +133,23 @@
 <Drawer open={isOpen} widthClass="max-w-3xl" onclose={() => onclose?.()}>
   {#snippet header()}
     <div class="flex items-center gap-4 min-w-0">
-      <div class="h-14 w-14 sm:h-16 sm:w-16 rounded-full overflow-hidden bg-[#272c28] border border-[#404942]/50 shrink-0 flex items-center justify-center">
-        {#if data?.imageUrl}
-          <img src={data.imageUrl} alt={artistName || 'Artist'} class="h-full w-full object-cover" />
-        {:else}
-          <Disc3 class="h-7 w-7 text-[#6de09f]/70" />
-        {/if}
-      </div>
+      <M3Shape
+        shape="cookie7"
+        src={data?.imageUrl || undefined}
+        alt={artistName || 'Artist'}
+        size={60}
+        tone="primary"
+      >
+        <Disc3 class="h-7 w-7" />
+      </M3Shape>
 
       <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <h2 class="text-lg sm:text-xl font-bold tracking-tight text-[#e2e3df] truncate">
+          <h2 class="type-headline-small text-on-surface truncate">
             {artistName}
           </h2>
           {#if isLoading}
-            <Loader2 class="h-4 w-4 animate-spin text-[#8a938b]" />
+            <M3LoadingIndicator size="sm" contained={false} />
           {/if}
           {#if spotifyArtistId}
             <a
@@ -145,7 +157,7 @@
               target="_blank"
               rel="noreferrer"
               aria-label="Open {artistName} in Spotify"
-              class="text-[#c0c9c0] hover:text-[#6de09f] transition-colors inline-flex items-center"
+              class="text-on-surface-variant hover:text-primary transition-colors inline-flex items-center"
             >
               <ExternalLink class="h-4 w-4" />
             </a>
@@ -154,18 +166,12 @@
 
         <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
           {#each (data?.genres || []).slice(0, 3) as genre (genre)}
-            <Badge
-              variant="primary"
-              class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 capitalize text-[10px] px-2.5 py-0.5"
-            >
+            <Badge variant="primary" class="capitalize text-[10px] px-2.5 py-0.5">
               {genre}
             </Badge>
           {/each}
           {#if data?.followers}
-            <Badge
-              variant="muted"
-              class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50 font-mono tabular-nums text-[10px] px-2.5 py-0.5"
-            >
+            <Badge variant="muted" class="tabular-nums text-[10px] px-2.5 py-0.5">
               {formatNumber(data.followers)} Followers
             </Badge>
           {/if}
@@ -176,7 +182,7 @@
 
   <div class="space-y-6">
     {#if spotifyArtistId}
-      <div class="rounded-[20px] overflow-hidden border border-[#404942]/40 bg-[#0c0f0d]">
+      <div class="rounded-[24px] overflow-hidden bg-surface-container-lowest">
         <iframe
           src="https://open.spotify.com/embed/artist/{spotifyArtistId}?utm_source=generator&theme=0"
           width="100%"
@@ -206,42 +212,42 @@
       </div>
       <Skeleton class="h-48 w-full rounded-[20px]" />
     {:else if data}
-      <!-- 3 Aggregate Telemetry Capsules -->
+      <!-- 3 Tonal Metric Tiles -->
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-          <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-            <Trophy class="h-3.5 w-3.5 text-[#6de09f]" /> Total Plays
+        <M3Card variant="tonal-primary" radius="lg" padding="sm" class="space-y-1">
+          <span class="type-label-medium text-on-primary-container/80 flex items-center gap-1.5">
+            <Trophy class="h-3.5 w-3.5" /> Total Plays
           </span>
-          <p class="text-lg sm:text-xl font-bold tracking-tight tabular-nums text-[#6de09f]">
+          <p class="type-title-large tabular-nums text-on-primary-container">
             {formatNumber(data.totalPlays)} plays
           </p>
-        </div>
+        </M3Card>
 
-        <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1">
-          <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-            <Clock class="h-3.5 w-3.5 text-[#ffb599]" /> Time Listened
+        <M3Card variant="tonal-tertiary" radius="lg" padding="sm" class="space-y-1">
+          <span class="type-label-medium text-on-tertiary-container/80 flex items-center gap-1.5">
+            <Clock class="h-3.5 w-3.5" /> Time Listened
           </span>
-          <p class="text-lg sm:text-xl font-bold tracking-tight tabular-nums text-[#ffb599]">
+          <p class="type-title-large tabular-nums text-on-tertiary-container">
             {formatHours(data.totalMs)} Hours
           </p>
-        </div>
+        </M3Card>
 
-        <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-1 col-span-2 sm:col-span-1">
-          <span class="text-[11px] font-medium text-[#c0c9c0] flex items-center gap-1.5">
-            <Disc3 class="h-3.5 w-3.5 text-[#b7c4ff]" /> Unique Tracks
+        <M3Card variant="tonal-secondary" radius="lg" padding="sm" class="space-y-1 col-span-2 sm:col-span-1">
+          <span class="type-label-medium text-on-secondary-container/80 flex items-center gap-1.5">
+            <Disc3 class="h-3.5 w-3.5" /> Unique Tracks
           </span>
-          <p class="text-lg sm:text-xl font-bold tracking-tight tabular-nums text-[#b7c4ff]">
+          <p class="type-title-large tabular-nums text-on-secondary-container">
             {data.topTracks?.length || 0} tracks
           </p>
-        </div>
+        </M3Card>
       </div>
 
       <!-- Obsession Timeline SVG Chart -->
       <ProgressionTimelineChart
         points={data.timeline || []}
-        title="Obsession Velocity"
+        title="Listening Velocity"
         subtitle="Monthly stream frequency curve"
-        strokeColor="#6de09f"
+        strokeColor="var(--chart-1)"
         gradientId="artistObsessionGrad"
         emptyText="No playback events recorded for {artistName} yet."
       />
@@ -250,100 +256,110 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <!-- Top Tracks -->
         <div class="space-y-3">
-          <h4 class="text-sm font-bold tracking-tight text-[#e2e3df] flex items-center gap-2 border-b border-[#404942]/40 pb-2.5">
-            <Disc3 class="h-4 w-4 text-[#b7c4ff]" />
+          <h4 class="type-title-medium text-on-surface flex items-center gap-2 pb-1">
+            <Disc3 class="h-4 w-4 text-secondary" />
             <span>Most Played Tracks</span>
           </h4>
 
-          <div class="flex flex-col gap-2 max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
+          <div class="max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
             {#if !data.topTracks || data.topTracks.length === 0}
-              <p class="text-xs text-[#8a938b] py-4 text-center">
+              <p class="text-xs text-on-surface-variant py-4 text-center">
                 No tracks found for this artist.
               </p>
             {:else}
-              {#each data.topTracks as track, idx (`${track.uri}:::${idx}`)}
-                {@const isPlayingThis = audioStore.isPlaying && audioStore.playingTrackId === (track.uri || track.name)}
-                <div class="p-2.5 rounded-2xl bg-[#272c28]/80 border border-[#404942]/30 flex items-center justify-between hover:bg-[#323733] transition-colors gap-2.5">
-                  <button
-                    type="button"
-                    onclick={() => onselectTrack?.({ name: track.name, artist: data?.name || artistName || '', uri: track.uri })}
-                    class="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
-                  >
-                    <span class="w-6 h-6 rounded-full bg-[#191d1a] font-mono tabular-nums text-[11px] font-bold text-[#c0c9c0] flex items-center justify-center shrink-0">
-                      {idx + 1}
-                    </span>
-                    <div class="min-w-0">
-                      <p class="text-xs font-semibold text-[#e2e3df] truncate hover:text-[#6de09f] transition-colors">
+              <M3ListGroup gap="tight">
+                {#each data.topTracks as track, idx (`${track.uri}:::${idx}`)}
+                  {@const isPlayingThis = audioStore.isPlaying && audioStore.playingTrackId === (track.uri || track.name)}
+                  <M3ListItem active={isPlayingThis} class="py-2.5 px-3">
+                    {#snippet leading()}
+                      <span class="w-6 h-6 rounded-full bg-surface-container-high tabular-nums text-[11px] font-bold text-on-surface-variant flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                    {/snippet}
+
+                    <button
+                      type="button"
+                      onclick={() => onselectTrack?.({ name: track.name, artist: data?.name || artistName || '', uri: track.uri })}
+                      class="w-full text-left min-w-0 cursor-pointer block"
+                    >
+                      <p class="text-xs font-semibold text-on-surface truncate hover:text-primary transition-colors">
                         {track.name}
                       </p>
-                      <p class="font-mono tabular-nums text-[10px] text-[#8a938b]">
+                      <p class="tabular-nums text-[10px] text-on-surface-variant mt-0.5">
                         {track.hours} hrs listened
                       </p>
-                    </div>
-                  </button>
+                    </button>
 
-                  <div class="flex items-center gap-2 shrink-0">
-                    <span class="font-mono tabular-nums text-xs font-bold text-[#6de09f]">
-                      {formatNumber(track.plays)}
-                    </span>
-                    {#if track.audioPreviewUrl}
-                      <button
-                        type="button"
-                        aria-label={isPlayingThis ? `Pause ${track.name}` : `Play preview ${track.name}`}
-                        onclick={() => audioStore.toggleTrack(track.uri || track.name, track.audioPreviewUrl)}
-                        class="w-7 h-7 rounded-full bg-[#6de09f] text-[#00391f] flex items-center justify-center cursor-pointer hover:bg-[#8afdb9] transition-colors"
-                      >
-                        {#if isPlayingThis}
-                          <Pause class="h-3.5 w-3.5" />
-                        {:else}
-                          <Play class="h-3.5 w-3.5 ml-0.5" />
+                    {#snippet trailing()}
+                      <div class="flex items-center gap-2 shrink-0">
+                        <span class="tabular-nums text-xs font-bold text-primary">
+                          {formatNumber(track.plays)}
+                        </span>
+                        {#if track.audioPreviewUrl}
+                          <button
+                            type="button"
+                            aria-label={isPlayingThis ? `Pause ${track.name}` : `Play preview ${track.name}`}
+                            onclick={() => audioStore.toggleTrack(track.uri || track.name, track.audioPreviewUrl)}
+                            class="w-7 h-7 rounded-full bg-primary text-on-primary flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity"
+                          >
+                            {#if isPlayingThis}
+                              <Pause class="h-3.5 w-3.5" />
+                            {:else}
+                              <Play class="h-3.5 w-3.5 ml-0.5" />
+                            {/if}
+                          </button>
                         {/if}
-                      </button>
-                    {/if}
-                  </div>
-                </div>
-              {/each}
+                      </div>
+                    {/snippet}
+                  </M3ListItem>
+                {/each}
+              </M3ListGroup>
             {/if}
           </div>
         </div>
 
         <!-- Top Albums -->
         <div class="space-y-3">
-          <h4 class="text-sm font-bold tracking-tight text-[#e2e3df] flex items-center gap-2 border-b border-[#404942]/40 pb-2.5">
-            <Disc3 class="h-4 w-4 text-[#ffb599]" />
+          <h4 class="type-title-medium text-on-surface flex items-center gap-2 pb-1">
+            <Disc3 class="h-4 w-4 text-tertiary" />
             <span>Top Albums</span>
           </h4>
 
-          <div class="flex flex-col gap-2 max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
+          <div class="max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
             {#if !data.topAlbums || data.topAlbums.length === 0}
-              <p class="text-xs text-[#8a938b] py-4 text-center">
+              <p class="text-xs text-on-surface-variant py-4 text-center">
                 No albums found for this artist.
               </p>
             {:else}
-              {#each data.topAlbums as album, idx (`${album.name}:::${idx}`)}
-                <button
-                  type="button"
-                  onclick={() => onselectAlbum?.({ name: album.name, artist: data?.name || artistName || '' })}
-                  class="p-2.5 rounded-2xl bg-[#272c28]/80 border border-[#404942]/30 flex items-center justify-between hover:bg-[#323733] hover:border-[#ffb599]/40 transition-colors gap-3 text-left cursor-pointer w-full"
-                >
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-6 h-6 rounded-full bg-[#191d1a] font-mono tabular-nums text-[11px] font-bold text-[#c0c9c0] flex items-center justify-center shrink-0">
-                      {idx + 1}
-                    </span>
+              <M3ListGroup gap="tight">
+                {#each data.topAlbums as album, idx (`${album.name}:::${idx}`)}
+                  <M3ListItem
+                    onclick={() => onselectAlbum?.({ name: album.name, artist: data?.name || artistName || '' })}
+                    class="py-2.5 px-3"
+                  >
+                    {#snippet leading()}
+                      <span class="w-6 h-6 rounded-full bg-surface-container-high tabular-nums text-[11px] font-bold text-on-surface-variant flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                    {/snippet}
+
                     <div class="min-w-0">
-                      <p class="text-xs font-semibold text-[#e2e3df] truncate">
+                      <p class="text-xs font-semibold text-on-surface truncate">
                         {album.name}
                       </p>
-                      <p class="font-mono tabular-nums text-[10px] text-[#8a938b]">
+                      <p class="tabular-nums text-[10px] text-on-surface-variant mt-0.5">
                         {album.hours} hrs listened
                       </p>
                     </div>
-                  </div>
-                  <span class="font-mono tabular-nums text-xs font-bold text-[#ffb599] shrink-0">
-                    {formatNumber(album.plays)} plays
-                  </span>
-                </button>
-              {/each}
+
+                    {#snippet trailing()}
+                      <span class="tabular-nums text-xs font-bold text-tertiary shrink-0">
+                        {formatNumber(album.plays)} plays
+                      </span>
+                    {/snippet}
+                  </M3ListItem>
+                {/each}
+              </M3ListGroup>
             {/if}
           </div>
         </div>

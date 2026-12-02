@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Activity, CheckCircle2, FastForward, Laptop } from 'lucide-svelte';
   import { formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Badge, GlassCard, Skeleton } from '$lib/components/ui';
+  import { ApiErrorCard, Badge, M3Card, M3Shape, Skeleton } from '$lib/components/ui';
   import type { BehaviorAnalytics, DateRangeFilter } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
   import { resolveM3EColor } from './m3e-palette';
@@ -107,29 +107,23 @@
   }
 </script>
 
-<GlassCard
-  padding="none"
-  class="overflow-hidden h-full flex flex-col justify-between rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
->
-  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-wrap items-center justify-between gap-2.5">
+<M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden h-full flex flex-col justify-between">
+  <div class="p-5 sm:p-6 pb-4 bg-surface-container-low flex flex-wrap items-center justify-between gap-2.5">
     <div class="flex items-start gap-3">
-      <div class="rounded-2xl p-2.5 bg-[#f2a2e8]/15 text-[#f2a2e8] shrink-0">
+      <M3Shape shape="cookie4" size={42} tone="tertiary">
         <Activity class="h-4 w-4" />
-      </div>
+      </M3Shape>
       <div>
-        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
-          Listening Behavior &amp; Ecosystem
+        <h3 class="type-title-large text-on-surface">
+          Listening Behavior &amp; Devices
         </h3>
-        <p class="text-xs text-[#c0c9c0] mt-0.5">
-          Completion vs skip habits and hardware breakdown.
+        <p class="type-body-medium text-xs text-on-surface-variant mt-0.5">
+          Completion vs. skip habits and device breakdown.
         </p>
       </div>
     </div>
 
-    <Badge
-      variant="outline"
-      class="rounded-full px-3 py-1 text-[11px] font-semibold bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30"
-    >
+    <Badge variant="primary" class="px-3 py-1 text-[11px] tabular-nums">
       <CheckCircle2 class="h-3 w-3" />
       <span>{completionRate.toFixed(1)}% Completed</span>
     </Badge>
@@ -152,15 +146,15 @@
     {:else if reasonSegments.length > 0 || platformSegments.length > 0}
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <!-- Donut 1: End Reasons -->
-        <div class="flex flex-col items-center space-y-3 p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35">
-          <span class="text-xs font-semibold text-[#c0c9c0] flex items-center gap-1.5">
-            <FastForward class="h-3.5 w-3.5 text-[#ffb4ab]" />
+        <M3Card variant="elevated" radius="lg" padding="sm" class="flex flex-col items-center space-y-3">
+          <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+            <FastForward class="h-3.5 w-3.5 text-error" />
             <span>End Reasons (Skip Rate)</span>
           </span>
 
           <div class="relative w-32 h-32 flex items-center justify-center">
             <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90" role="img" aria-label="Track end reasons distribution">
-              <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="#323733" stroke-width="14" />
+              <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="var(--md-sys-color-surface-container-highest)" stroke-width="14" />
               {#each reasonSegments as seg, idx (seg.name)}
                 <circle
                   cx="60"
@@ -184,40 +178,40 @@
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
               {#if hoveredReason !== null && reasonSegments[hoveredReason]}
-                <span class="text-sm font-bold tabular-nums text-[#e2e3df]">{reasonSegments[hoveredReason].pct}%</span>
-                <span class="text-[9px] text-[#c0c9c0] max-w-[68px] truncate">
+                <span class="text-sm font-bold tabular-nums text-on-surface">{reasonSegments[hoveredReason].pct}%</span>
+                <span class="text-[9px] text-on-surface-variant max-w-[68px] truncate">
                   {reasonSegments[hoveredReason].name}
                 </span>
               {:else}
-                <span class="text-sm font-bold tabular-nums text-[#6de09f]">{completionRate.toFixed(0)}%</span>
-                <span class="text-[9px] text-[#c0c9c0]">Done</span>
+                <span class="text-sm font-bold tabular-nums text-primary">{completionRate.toFixed(0)}%</span>
+                <span class="text-[9px] text-on-surface-variant">Done</span>
               {/if}
             </div>
           </div>
 
           <div class="w-full space-y-1.5 text-[11px]">
             {#each reasonSegments as seg, idx (seg.name)}
-              <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-full transition-colors {hoveredReason === idx ? 'bg-[#323733] text-[#e2e3df]' : 'text-[#c0c9c0]'}">
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-full transition-colors {hoveredReason === idx ? 'bg-surface-container-highest text-on-surface' : 'text-on-surface-variant'}">
                 <span class="flex items-center gap-1.5 truncate">
                   <span class="w-2 h-2 rounded-full shrink-0" style:background-color={seg.color}></span>
                   <span class="truncate">{seg.name}</span>
                 </span>
-                <span class="font-mono tabular-nums font-bold shrink-0 text-[#e2e3df]">{seg.pct}% ({formatNumber(seg.value)})</span>
+                <span class="tabular-nums font-bold shrink-0 text-on-surface">{seg.pct}% ({formatNumber(seg.value)})</span>
               </div>
             {/each}
           </div>
-        </div>
+        </M3Card>
 
         <!-- Donut 2: Platform Distribution -->
-        <div class="flex flex-col items-center space-y-3 p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35">
-          <span class="text-xs font-semibold text-[#c0c9c0] flex items-center gap-1.5">
-            <Laptop class="h-3.5 w-3.5 text-[#b7c4ff]" />
+        <M3Card variant="elevated" radius="lg" padding="sm" class="flex flex-col items-center space-y-3">
+          <span class="type-label-medium text-on-surface-variant flex items-center gap-1.5">
+            <Laptop class="h-3.5 w-3.5 text-secondary" />
             <span>Hardware &amp; Platform</span>
           </span>
 
           <div class="relative w-32 h-32 flex items-center justify-center">
             <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90" role="img" aria-label="Listening platform distribution">
-              <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="#323733" stroke-width="14" />
+              <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="var(--md-sys-color-surface-container-highest)" stroke-width="14" />
               {#each platformSegments as seg, idx (seg.name)}
                 <circle
                   cx="60"
@@ -241,13 +235,13 @@
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
               {#if hoveredPlatform !== null && platformSegments[hoveredPlatform]}
-                <span class="text-sm font-bold tabular-nums text-[#e2e3df]">{platformSegments[hoveredPlatform].pct}%</span>
-                <span class="text-[9px] text-[#c0c9c0] max-w-[68px] truncate">
+                <span class="text-sm font-bold tabular-nums text-on-surface">{platformSegments[hoveredPlatform].pct}%</span>
+                <span class="text-[9px] text-on-surface-variant max-w-[68px] truncate">
                   {platformSegments[hoveredPlatform].name}
                 </span>
               {:else if platformSegments[0]}
-                <span class="text-sm font-bold tabular-nums text-[#b7c4ff]">{platformSegments[0].pct}%</span>
-                <span class="text-[9px] text-[#c0c9c0] max-w-[68px] truncate">
+                <span class="text-sm font-bold tabular-nums text-secondary">{platformSegments[0].pct}%</span>
+                <span class="text-[9px] text-on-surface-variant max-w-[68px] truncate">
                   {platformSegments[0].name}
                 </span>
               {/if}
@@ -256,21 +250,21 @@
 
           <div class="w-full space-y-1.5 text-[11px]">
             {#each platformSegments as seg, idx (seg.name)}
-              <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-full transition-colors {hoveredPlatform === idx ? 'bg-[#323733] text-[#e2e3df]' : 'text-[#c0c9c0]'}">
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-full transition-colors {hoveredPlatform === idx ? 'bg-surface-container-highest text-on-surface' : 'text-on-surface-variant'}">
                 <span class="flex items-center gap-1.5 truncate">
                   <span class="w-2 h-2 rounded-full shrink-0" style:background-color={seg.color}></span>
                   <span class="truncate">{seg.name}</span>
                 </span>
-                <span class="font-mono tabular-nums font-bold shrink-0 text-[#e2e3df]">{seg.pct}% ({formatNumber(seg.value)})</span>
+                <span class="tabular-nums font-bold shrink-0 text-on-surface">{seg.pct}% ({formatNumber(seg.value)})</span>
               </div>
             {/each}
           </div>
-        </div>
+        </M3Card>
       </div>
     {:else}
-      <div class="h-44 flex items-center justify-center text-xs text-[#8a938b]">
-        No behavioral telemetry available for this range.
+      <div class="h-44 flex items-center justify-center text-xs text-on-surface-variant">
+        No listening behavior data available for this range.
       </div>
     {/if}
   </div>
-</GlassCard>
+</M3Card>

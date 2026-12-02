@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Activity } from 'lucide-svelte';
   import { formatNumber } from '$lib/utils/format';
+  import { M3Card } from '$lib/components/ui';
   import type { ProgressionPoint } from '$lib/types';
 
   interface Props {
@@ -16,7 +17,7 @@
     points = [],
     title = 'Monthly Progression',
     subtitle = 'Monthly stream frequency curve',
-    strokeColor = '#6de09f',
+    strokeColor = 'var(--chart-1)',
     gradientId = 'diveGrad',
     emptyText = 'No playback timeline recorded yet.'
   }: Props = $props();
@@ -60,18 +61,18 @@
   let labelStep = $derived(Math.max(1, Math.ceil(coords.length / 7)));
 </script>
 
-<div class="rounded-[20px] bg-[#272c28] border border-[#404942]/40 overflow-hidden">
-  <div class="px-4 py-3 border-b border-[#404942]/40 flex flex-wrap items-center justify-between gap-2">
+<M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden bg-surface-container">
+  <div class="px-4 py-3.5 bg-surface-container-high/55 flex flex-wrap items-center justify-between gap-2">
     <div>
-      <h4 class="text-sm font-bold tracking-tight text-[#e2e3df] flex items-center gap-2">
+      <h4 class="type-title-medium text-sm text-on-surface flex items-center gap-2">
         <Activity class="h-4 w-4" style="color: {strokeColor}" />
         <span>{title}</span>
       </h4>
-      <p class="text-[11px] text-[#c0c9c0] mt-0.5">{subtitle}</p>
+      <p class="type-body-medium text-[11px] text-on-surface-variant mt-0.5">{subtitle}</p>
     </div>
     {#if hoveredIdx !== null && coords[hoveredIdx]}
       <span
-        class="text-[11px] font-mono tabular-nums font-bold px-3 py-1 rounded-full bg-[#323733] border border-[#404942]/50"
+        class="text-[11px] tabular-nums font-bold px-3 py-1 rounded-full bg-surface-container-highest"
         style="color: {strokeColor}"
       >
         {coords[hoveredIdx].month}: {formatNumber(coords[hoveredIdx].plays)} plays ({coords[hoveredIdx].hours}h)
@@ -79,9 +80,9 @@
     {/if}
   </div>
 
-  <div class="p-3 sm:p-4 bg-[#1d211e]">
+  <div class="p-3 sm:p-4 bg-surface-container-low">
     {#if coords.length === 0}
-      <div class="h-36 flex items-center justify-center text-xs text-[#8a938b]">
+      <div class="h-36 flex items-center justify-center text-xs text-on-surface-variant">
         {emptyText}
       </div>
     {:else}
@@ -105,7 +106,7 @@
             y1={yPos}
             x2={SVG_W - PAD_R}
             y2={yPos}
-            stroke="#404942"
+            stroke="var(--md-sys-color-outline-variant)"
             stroke-opacity="0.45"
             stroke-dasharray="3 3"
           />
@@ -114,9 +115,9 @@
             y={yPos}
             text-anchor="end"
             dominant-baseline="middle"
-            fill="#8a938b"
+            fill="var(--md-sys-color-outline)"
             font-size="8.5"
-            font-family="ui-monospace, monospace"
+            font-family="var(--font-mono)"
           >
             {formatNumber(Math.round(maxPlays * ratio))}
           </text>
@@ -142,7 +143,7 @@
               cy={pt.y}
               r={isHovered ? 4.5 : 2.5}
               fill={strokeColor}
-              stroke="#191d1a"
+              stroke="var(--md-sys-color-surface-container-low)"
               stroke-width="1.2"
             />
             <rect
@@ -157,9 +158,9 @@
                 x={pt.x}
                 y={SVG_H - 8}
                 text-anchor="middle"
-                fill="#8a938b"
+                fill="var(--md-sys-color-outline)"
                 font-size="8.5"
-                font-family="ui-monospace, monospace"
+                font-family="var(--font-mono)"
               >
                 {pt.month}
               </text>
@@ -169,4 +170,4 @@
       </svg>
     {/if}
   </div>
-</div>
+</M3Card>

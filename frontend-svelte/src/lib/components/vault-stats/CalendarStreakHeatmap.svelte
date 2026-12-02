@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Calendar, Flame, Trophy } from 'lucide-svelte';
   import { formatHours, formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Badge, GlassCard, Skeleton } from '$lib/components/ui';
+  import { ApiErrorCard, Badge, M3Card, M3Shape, Skeleton } from '$lib/components/ui';
   import type { CalendarAnalytics, DateRangeFilter } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
   import { M3E_HEATMAP_SCALE } from './m3e-palette';
@@ -98,41 +98,32 @@
   }
 </script>
 
-<GlassCard
-  padding="none"
-  class="overflow-hidden h-full rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
->
-  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden h-full">
+  <div class="p-5 sm:p-6 pb-4 bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-start gap-3">
-      <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
+      <M3Shape shape="clover4" size={42} tone="primary">
         <Calendar class="h-4 w-4" />
-      </div>
+      </M3Shape>
       <div>
-        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2">
-          <span>365-Day Daily Activity &amp; Streak Matrix</span>
+        <h3 class="type-title-large text-on-surface flex items-center gap-2">
+          <span>365-Day Activity &amp; Streak Matrix</span>
           {#if displayYear}
-            <span class="text-xs font-mono tabular-nums text-[#8a938b] font-medium">({displayYear})</span>
+            <span class="text-xs tabular-nums text-on-surface-variant font-medium">({displayYear})</span>
           {/if}
         </h3>
-        <p class="text-xs text-[#c0c9c0] mt-0.5">
+        <p class="type-body-medium text-xs text-on-surface-variant mt-0.5">
           Daily listening density and long-term consistency streaks.
         </p>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <Badge
-        variant="primary"
-        class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 px-3 py-1 text-[11px] font-semibold"
-      >
+      <Badge variant="primary" class="px-3 py-1 text-[11px] tabular-nums">
         <Flame class="h-3.5 w-3.5" />
         <span>Max Streak: {longestStreak} Days</span>
       </Badge>
       {#if busiestDay}
-        <Badge
-          variant="outline"
-          class="rounded-full bg-[#364379] text-[#dde1ff] border-[#b7c4ff]/30 px-3 py-1 text-[11px] font-semibold"
-        >
+        <Badge variant="secondary" class="px-3 py-1 text-[11px] tabular-nums">
           <Trophy class="h-3.5 w-3.5" />
           <span>Busiest: {busiestDay.dateStr} ({busiestDay.hours}h)</span>
         </Badge>
@@ -153,9 +144,9 @@
       <Skeleton class="h-36 w-full rounded-[20px]" />
     {:else if weeks.length > 0}
       <div class="space-y-4">
-        <div class="w-full overflow-x-auto custom-scrollbar p-3.5 rounded-[20px] bg-[#0c0f0d] border border-[#404942]/40">
+        <div class="w-full overflow-x-auto custom-scrollbar p-4 rounded-[24px] bg-surface-container-lowest">
           <div class="min-w-[720px] space-y-1.5">
-            <div class="flex justify-between text-[10px] font-mono text-[#8a938b] px-1">
+            <div class="flex justify-between text-[10px] tabular-nums text-outline px-1">
               {#each MONTH_LABELS as m (m)}
                 <span>{m}</span>
               {/each}
@@ -166,7 +157,7 @@
                 <div class="flex flex-col gap-1">
                   {#each weekDays as d, dIdx (`${weekIdx}-${dIdx}-${d.dateStr}`)}
                     {#if d.dateStr.startsWith('pad-')}
-                      <div class="w-3 h-3 rounded-[3px] opacity-0" aria-hidden="true"></div>
+                      <div class="w-3 h-3 rounded-[4px] opacity-0" aria-hidden="true"></div>
                     {:else}
                       <button
                         type="button"
@@ -177,7 +168,7 @@
                         onfocus={() => (hoveredDay = d)}
                         onblur={() => (hoveredDay = null)}
                         style:background-color={getHeatmapStyle(d.ms)}
-                        class="w-3 h-3 rounded-[3px] border border-[#404942]/25 transition-all duration-150 hover:scale-150 hover:z-20 cursor-pointer"
+                        class="w-3 h-3 rounded-[4px] transition-all duration-150 hover:scale-150 hover:z-20 cursor-pointer"
                       ></button>
                     {/if}
                   {/each}
@@ -187,27 +178,27 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-[#c0c9c0] pt-3 border-t border-[#404942]/35">
+        <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-on-surface-variant pt-1">
           <div class="flex flex-wrap items-center gap-4">
             <span>
-              Active Days: <strong class="text-[#e2e3df] font-mono tabular-nums">{activeDaysCount}</strong>
-              <span class="font-mono tabular-nums text-[#8a938b]">({((activeDaysCount / Math.max(1, totalDaysCount)) * 100).toFixed(0)}%)</span>
+              Active Days: <strong class="text-on-surface tabular-nums">{activeDaysCount}</strong>
+              <span class="tabular-nums text-outline">({((activeDaysCount / Math.max(1, totalDaysCount)) * 100).toFixed(0)}%)</span>
             </span>
             <span>
-              Rest Days: <strong class="text-[#c0c9c0] font-mono tabular-nums">{Math.max(0, totalDaysCount - activeDaysCount)}</strong>
+              Rest Days: <strong class="text-on-surface-variant tabular-nums">{Math.max(0, totalDaysCount - activeDaysCount)}</strong>
             </span>
             {#if hoveredDay}
-              <span class="px-2.5 py-0.5 rounded-full bg-[#272c28] border border-[#6de09f]/40 text-[#6de09f] font-mono tabular-nums font-semibold text-[11px]">
+              <span class="px-3 py-1 rounded-full bg-primary-container text-on-primary-container tabular-nums font-semibold text-[11px]">
                 {hoveredDay.dateStr}: {formatNumber(hoveredDay.plays)} plays ({formatHours(hoveredDay.ms)}h)
               </span>
             {/if}
           </div>
 
-          <div class="flex items-center gap-1.5 text-[10px] font-mono text-[#8a938b]">
+          <div class="flex items-center gap-1.5 text-[10px] tabular-nums text-outline">
             <span>0h</span>
             {#each M3E_HEATMAP_SCALE as swatch (swatch)}
               <div
-                class="w-3 h-3 rounded-[3px] border border-[#404942]/35"
+                class="w-3 h-3 rounded-[4px]"
                 style:background-color={swatch}
               ></div>
             {/each}
@@ -216,9 +207,9 @@
         </div>
       </div>
     {:else}
-      <div class="h-32 flex items-center justify-center text-xs text-[#8a938b]">
+      <div class="h-32 flex items-center justify-center text-xs text-on-surface-variant">
         No calendar data available for this range.
       </div>
     {/if}
   </div>
-</GlassCard>
+</M3Card>

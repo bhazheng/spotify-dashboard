@@ -1,7 +1,15 @@
 <script lang="ts">
   import { BarChart3, Clock, Disc3, Flame, Trophy } from 'lucide-svelte';
   import { formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Badge, GlassCard, Pill, Skeleton } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Badge,
+    M3ButtonGroup,
+    M3Card,
+    M3Shape,
+    Skeleton,
+    type M3ButtonGroupOption
+  } from '$lib/components/ui';
   import type { DateRangeFilter, VelocityPoint } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
   import { roundedTopBarPath } from './m3e-palette';
@@ -58,6 +66,11 @@
     const sum = series.reduce((acc, item) => acc + item.metricVal, 0);
     return Number((sum / series.length).toFixed(1));
   });
+
+  const metricOptions: M3ButtonGroupOption[] = [
+    { value: 'ms', label: 'Hours', icon: Clock as unknown as M3ButtonGroupOption['icon'] },
+    { value: 'plays', label: 'Plays', icon: Disc3 as unknown as M3ButtonGroupOption['icon'] }
+  ];
 
   const SVG_W = 760;
   const SVG_H = 260;
@@ -124,58 +137,37 @@
   }
 </script>
 
-<GlassCard
-  padding="none"
-  class="overflow-hidden h-full rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
->
-  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden h-full">
+  <div class="p-5 sm:p-6 pb-4 bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-start gap-3">
-      <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
+      <M3Shape shape="cookie9" size={42} tone="primary">
         <BarChart3 class="h-4 w-4" />
-      </div>
+      </M3Shape>
       <div>
-        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
+        <h3 class="type-title-large text-on-surface">
           Listening Velocity &amp; Peak Barometer
         </h3>
-        <p class="text-xs text-[#c0c9c0] mt-0.5">
-          Monthly volume progression, trendline velocity, and all-time peak periods.
+        <p class="type-body-medium text-xs text-on-surface-variant mt-0.5">
+          Monthly volume progression, trendline velocity, and peak listening periods.
         </p>
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2.5">
       {#if peakItem}
-        <Badge
-          variant="primary"
-          class="hidden md:inline-flex rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 px-3 py-1 text-[11px] font-semibold"
-        >
+        <Badge variant="tertiary" class="hidden md:inline-flex px-3 py-1 text-[11px] tabular-nums">
           <Flame class="h-3 w-3" />
           <span>Peak: {peakItem.month} ({formatNumber(peakItem.metricVal)} {metricMode === 'ms' ? 'hrs' : 'plays'})</span>
         </Badge>
       {/if}
 
-      <div class="flex items-center gap-1 bg-[#0c0f0d] border border-[#404942]/40 rounded-full p-1 shrink-0">
-        <Pill
-          active={metricMode === 'ms'}
-          class="rounded-full {metricMode === 'ms'
-            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-            : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-          onclick={() => (metricMode = 'ms')}
-        >
-          <Clock class="h-3 w-3" />
-          <span>Hours</span>
-        </Pill>
-        <Pill
-          active={metricMode === 'plays'}
-          class="rounded-full {metricMode === 'plays'
-            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-            : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-          onclick={() => (metricMode = 'plays')}
-        >
-          <Disc3 class="h-3 w-3" />
-          <span>Plays</span>
-        </Pill>
-      </div>
+      <M3ButtonGroup
+        options={metricOptions}
+        value={metricMode}
+        onchange={(val) => (metricMode = val as 'ms' | 'plays')}
+        size="sm"
+        ariaLabel="Velocity metric"
+      />
     </div>
   </div>
 
@@ -191,7 +183,7 @@
     {:else if effectiveLoading}
       <Skeleton class="h-[260px] w-full rounded-[20px]" />
     {:else if bars.length > 0}
-      <div class="relative w-full min-w-0 p-3 sm:p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/35">
+      <div class="relative w-full min-w-0 p-3 sm:p-4 rounded-[24px] bg-surface-container-low">
         <svg
           viewBox="0 0 {SVG_W} {SVG_H}"
           class="w-full h-[260px] select-none"
@@ -200,12 +192,12 @@
         >
           <defs>
             <linearGradient id="vaultBarRegular" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#6de09f" stop-opacity="0.95" />
-              <stop offset="100%" stop-color="#00522f" stop-opacity="0.65" />
+              <stop offset="0%" stop-color="var(--chart-1)" stop-opacity="0.95" />
+              <stop offset="100%" stop-color="var(--md-sys-color-primary-container)" stop-opacity="0.7" />
             </linearGradient>
             <linearGradient id="vaultBarPeak" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#ffb599" stop-opacity="1" />
-              <stop offset="100%" stop-color="#7d2d0a" stop-opacity="0.7" />
+              <stop offset="0%" stop-color="var(--chart-3)" stop-opacity="1" />
+              <stop offset="100%" stop-color="var(--md-sys-color-tertiary-container)" stop-opacity="0.75" />
             </linearGradient>
           </defs>
 
@@ -217,7 +209,7 @@
               y1={yPos}
               x2={SVG_W - PAD_R}
               y2={yPos}
-              stroke="#404942"
+              stroke="var(--md-sys-color-outline-variant)"
               stroke-opacity="0.45"
               stroke-dasharray="3 3"
               stroke-width="1"
@@ -227,9 +219,9 @@
               y={yPos}
               text-anchor="end"
               dominant-baseline="middle"
-              fill="#8a938b"
+              fill="var(--md-sys-color-outline)"
               font-size="9"
-              font-family="ui-monospace, monospace"
+              font-family="var(--font-mono)"
             >
               {metricMode === 'ms'
                 ? Math.round(maxVal * ratio)
@@ -258,7 +250,6 @@
                 fill={isPeak ? 'url(#vaultBarPeak)' : 'url(#vaultBarRegular)'}
                 opacity={hoveredIdx === null || isHovered ? 1 : 0.4}
               />
-              <!-- Invisible wider hit target for narrow bars -->
               <rect
                 x={bar.cx - Math.max(bar.w / 2, 6)}
                 y={PAD_T}
@@ -271,9 +262,9 @@
                   x={bar.cx}
                   y={SVG_H - 12}
                   text-anchor="middle"
-                  fill="#8a938b"
+                  fill="var(--md-sys-color-outline)"
                   font-size="9"
-                  font-family="ui-monospace, monospace"
+                  font-family="var(--font-mono)"
                 >
                   {bar.month}
                 </text>
@@ -281,12 +272,12 @@
             </g>
           {/each}
 
-          <!-- Periwinkle Trendline Overlay -->
+          <!-- Secondary Trendline Overlay -->
           {#if trendlinePath}
             <path
               d={trendlinePath}
               fill="none"
-              stroke="#b7c4ff"
+              stroke="var(--chart-2)"
               stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
@@ -300,7 +291,7 @@
             y1={avgY}
             x2={SVG_W - PAD_R}
             y2={avgY}
-            stroke="#ffd97d"
+            stroke="var(--chart-4)"
             stroke-width="1.5"
             stroke-dasharray="4 4"
             pointer-events="none"
@@ -309,9 +300,9 @@
             x={SVG_W - PAD_R - 4}
             y={Math.max(PAD_T + 10, avgY - 6)}
             text-anchor="end"
-            fill="#ffd97d"
+            fill="var(--chart-4)"
             font-size="9.5"
-            font-family="ui-monospace, monospace"
+            font-family="var(--font-mono)"
             font-weight="bold"
             pointer-events="none"
           >
@@ -322,32 +313,29 @@
         {#if hoveredIdx !== null && bars[hoveredIdx]}
           {@const active = bars[hoveredIdx]}
           {@const isPeak = peakItem && active.month === peakItem.month}
-          <div class="mt-3 p-3 rounded-[20px] bg-[#272c28] border border-[#404942]/50 text-xs flex flex-wrap items-center justify-between gap-3">
+          <div class="mt-3 px-4 py-2.5 rounded-full bg-surface-container-high text-xs flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
-              <span class="font-mono tabular-nums font-bold text-[#e2e3df]">{active.month}</span>
+              <span class="tabular-nums font-bold text-on-surface">{active.month}</span>
               {#if isPeak}
-                <Badge
-                  variant="accent"
-                  class="rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 px-2.5 py-0.5 text-[10px]"
-                >
+                <Badge variant="tertiary" class="px-2.5 py-0.5 text-[10px]">
                   <Trophy class="h-2.5 w-2.5" />
                   <span>PEAK</span>
                 </Badge>
               {/if}
-              <span class="font-mono tabular-nums text-[#6de09f] font-bold">
+              <span class="tabular-nums text-primary font-bold">
                 {metricMode === 'ms' ? `${active.metricVal} Hours` : `${formatNumber(active.metricVal)} Plays`}
               </span>
             </div>
-            <span class="text-xs text-[#c0c9c0] truncate">
-              Top Anthem: <strong class="text-[#e2e3df]">{active.topTrack}</strong>
+            <span class="text-xs text-on-surface-variant truncate">
+              Top Song: <strong class="text-on-surface">{active.topTrack}</strong>
             </span>
           </div>
         {/if}
       </div>
     {:else}
-      <div class="h-[240px] flex items-center justify-center text-xs text-[#8a938b]">
+      <div class="h-[240px] flex items-center justify-center text-xs text-on-surface-variant">
         No listening data available for this range.
       </div>
     {/if}
   </div>
-</GlassCard>
+</M3Card>

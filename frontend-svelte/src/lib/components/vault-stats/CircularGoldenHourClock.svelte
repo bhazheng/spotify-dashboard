@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Clock, Sparkles } from 'lucide-svelte';
   import { formatHours, formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Badge, GlassCard, Skeleton } from '$lib/components/ui';
+  import { ApiErrorCard, Badge, M3Card, M3Shape, Skeleton } from '$lib/components/ui';
   import type { DateRangeFilter, GoldenHourAnalytics } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
 
@@ -93,30 +93,24 @@
   }
 </script>
 
-<GlassCard
-  padding="none"
-  class="overflow-hidden h-full flex flex-col justify-between rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
->
-  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-wrap items-center justify-between gap-2.5">
+<M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden h-full flex flex-col justify-between">
+  <div class="p-5 sm:p-6 pb-4 bg-surface-container-low flex flex-wrap items-center justify-between gap-2.5">
     <div class="flex items-start gap-3">
-      <div class="rounded-2xl p-2.5 bg-[#7d2d0a] text-[#ffdbce] shrink-0">
+      <M3Shape shape="sunny" size={42} tone="tertiary">
         <Clock class="h-4 w-4" />
-      </div>
+      </M3Shape>
       <div>
-        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
+        <h3 class="type-title-large text-on-surface">
           24-Hour Polar Clock &amp; Golden Hour
         </h3>
-        <p class="text-xs text-[#c0c9c0] mt-0.5">
-          Radial distribution showing your peak musical golden hour.
+        <p class="type-body-medium text-xs text-on-surface-variant mt-0.5">
+          Radial distribution showing your peak listening hour.
         </p>
       </div>
     </div>
 
     {#if goldenHour}
-      <Badge
-        variant="primary"
-        class="rounded-full bg-[#7d2d0a] text-[#ffdbce] border-[#ffb599]/30 px-3 py-1 text-[11px] font-semibold"
-      >
+      <Badge variant="tertiary" class="px-3 py-1 text-[11px] tabular-nums">
         <Sparkles class="h-3 w-3" />
         <span>Golden Hour: {goldenHour.hourLabel} ({goldenHour.pct}%)</span>
       </Badge>
@@ -135,7 +129,7 @@
     {:else if effectiveLoading}
       <Skeleton class="h-56 w-56 rounded-full" />
     {:else if radarData.length > 0}
-      <div class="w-full max-w-[320px] relative p-3 rounded-[24px] bg-[#1d211e] border border-[#404942]/35">
+      <div class="w-full max-w-[320px] relative p-3.5 rounded-[28px] bg-surface-container-low">
         <svg viewBox="0 0 300 300" class="w-full h-auto max-h-[250px] select-none" role="img" aria-label="24-hour polar listening clock">
           <!-- Concentric Polar Rings -->
           {#each RINGS as ratio (ratio)}
@@ -144,7 +138,7 @@
               cy={CY}
               r={MAX_R * ratio}
               fill="none"
-              stroke="#404942"
+              stroke="var(--md-sys-color-outline-variant)"
               stroke-opacity="0.45"
               stroke-width="1"
             />
@@ -161,7 +155,7 @@
               y1={CY}
               x2={outer.x}
               y2={outer.y}
-              stroke="#404942"
+              stroke="var(--md-sys-color-outline-variant)"
               stroke-opacity="0.3"
               stroke-width="1"
             />
@@ -171,7 +165,7 @@
               y1={CY}
               x2={petalPt.x}
               y2={petalPt.y}
-              stroke={isPeak ? '#ffb599' : '#6de09f'}
+              stroke={isPeak ? 'var(--chart-3)' : 'var(--chart-1)'}
               stroke-opacity={isPeak ? 0.95 : 0.35}
               stroke-width={isPeak ? 4 : 2.5}
               stroke-linecap="round"
@@ -182,9 +176,9 @@
                 y={labelPt.y}
                 text-anchor="middle"
                 dominant-baseline="middle"
-                fill={isPeak ? '#ffb599' : '#8a938b'}
+                fill={isPeak ? 'var(--chart-3)' : 'var(--md-sys-color-outline)'}
                 font-size={isPeak ? '9.5' : '8.5'}
-                font-family="ui-monospace, monospace"
+                font-family="var(--font-mono)"
                 font-weight={isPeak ? 'bold' : 'normal'}
               >
                 {datum.hour}
@@ -195,9 +189,9 @@
           <!-- Radial Listening Polygon -->
           <polygon
             points={polygonPoints}
-            fill="#6de09f"
+            fill="var(--chart-1)"
             fill-opacity="0.22"
-            stroke="#6de09f"
+            stroke="var(--chart-1)"
             stroke-width="2"
             stroke-linejoin="round"
           />
@@ -211,8 +205,8 @@
               cx={pt.x}
               cy={pt.y}
               r={hoveredIdx === idx ? 5.5 : isPeak ? 5 : 3}
-              fill={isPeak ? '#ffb599' : '#6de09f'}
-              stroke="#191d1a"
+              fill={isPeak ? 'var(--chart-3)' : 'var(--chart-1)'}
+              stroke="var(--md-sys-color-surface-container)"
               stroke-width="1.5"
               class="cursor-pointer transition-all"
               role="button"
@@ -228,20 +222,20 @@
 
         {#if hoveredIdx !== null && radarData[hoveredIdx]}
           {@const item = radarData[hoveredIdx]}
-          <div class="mt-2.5 px-3 py-2 rounded-full bg-[#272c28] border border-[#6de09f]/40 text-[11px] font-mono tabular-nums text-center text-[#e2e3df]">
-            <span class="text-[#6de09f] font-bold">{item.hour}</span> • {formatNumber(item.plays)} plays • {formatHours(item.ms)} hrs
+          <div class="mt-2.5 px-3.5 py-2 rounded-full bg-surface-container-high text-[11px] tabular-nums text-center text-on-surface">
+            <span class="text-primary font-bold">{item.hour}</span> • {formatNumber(item.plays)} plays • {formatHours(item.ms)} hrs
           </div>
         {:else if goldenHour}
-          <div class="mt-2.5 px-3 py-2 rounded-full bg-[#272c28] border border-[#404942]/40 text-[11px] text-center text-[#c0c9c0]">
-            Peak listening at <strong class="text-[#ffb599] font-mono">{goldenHour.hourLabel}</strong>
-            <span class="font-mono tabular-nums text-[#8a938b]">({formatNumber(goldenHour.plays)} plays • {goldenHour.hours}h)</span>
+          <div class="mt-2.5 px-3.5 py-2 rounded-full bg-surface-container-high text-[11px] text-center text-on-surface-variant">
+            Peak listening at <strong class="text-tertiary tabular-nums">{goldenHour.hourLabel}</strong>
+            <span class="tabular-nums text-outline">({formatNumber(goldenHour.plays)} plays • {goldenHour.hours}h)</span>
           </div>
         {/if}
       </div>
     {:else}
-      <div class="h-44 flex items-center justify-center text-xs text-[#8a938b]">
+      <div class="h-44 flex items-center justify-center text-xs text-on-surface-variant">
         No hourly listening data available for this range.
       </div>
     {/if}
   </div>
-</GlassCard>
+</M3Card>

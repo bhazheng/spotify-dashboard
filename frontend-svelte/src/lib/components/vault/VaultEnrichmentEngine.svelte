@@ -1,9 +1,16 @@
 <script lang="ts">
-  import { CheckCircle2, Loader2, RefreshCw, Sparkles, WifiOff } from 'lucide-svelte';
+  import { CheckCircle2, RefreshCw, Sparkles, WifiOff } from 'lucide-svelte';
   import { ApiError, apiFetch, vaultApi } from '$lib/api/client';
   import { authStore } from '$lib/stores/auth.svelte';
   import { formatNumber } from '$lib/utils/format';
-  import { Badge, Button, GlassCard, ProgressBar } from '$lib/components/ui';
+  import {
+    Badge,
+    Button,
+    M3Card,
+    M3LoadingIndicator,
+    M3Shape,
+    M3WavyProgress
+  } from '$lib/components/ui';
   import type { EnrichedTrackPayload, TrackSummary } from '$lib/types';
 
   interface Props {
@@ -51,6 +58,14 @@
   let statusMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
 
+  export function syncRecent() {
+    return handleSyncRecent();
+  }
+
+  export function enrichMetadata() {
+    return handleEnrichMetadata();
+  }
+
   async function handleSyncRecent() {
     if (isSyncing) return;
     isSyncing = true;
@@ -59,7 +74,7 @@
 
     try {
       const res = await vaultApi.syncRecent(authStore.accessToken);
-      statusMessage = res?.message || `Synchronized ${formatNumber(res?.synced || 0)} recent plays into D1.`;
+      statusMessage = res?.message || `Synchronized ${formatNumber(res?.synced || 0)} recent plays.`;
       onSyncComplete?.();
     } catch (err) {
       errorMessage =
@@ -112,7 +127,7 @@
       const ids = Array.from(candidateIds);
       if (ids.length === 0) {
         enrichProgress = 100;
-        statusMessage = 'Catalog artwork and previews are already enriched.';
+        statusMessage = 'Catalog artwork and previews are already up to date.';
         return;
       }
 
@@ -122,7 +137,7 @@
 
       for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
         const chunk = ids.slice(i, i + CHUNK_SIZE);
-        statusMessage = `Enriching tracks ${i + 1}-${Math.min(ids.length, i + chunk.length)} of ${ids.length} via /api/vault/enrich...`;
+        statusMessage = `Enriching tracks ${i + 1}-${Math.min(ids.length, i + chunk.length)} of ${ids.length}...`;
 
         const resp = await apiFetch<{ tracks?: RawSpotifyTrackResp[] }>('/api/vault/enrich', {
           method: 'POST',
@@ -176,100 +191,91 @@
       errorMessage =
         err instanceof ApiError
           ? err.message
-          : 'Metadata enrichment paused. Connect Spotify to refresh token.';
+          : 'Metadata enrichment paused. Reconnect Spotify to refresh access.';
     } finally {
       isEnriching = false;
     }
   }
 </script>
 
-<GlassCard
-  padding="md"
-  class="rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none space-y-3"
->
+<M3Card variant="filled" radius="xl" padding="md" class="space-y-3">
   <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
     <div class="flex items-start gap-3">
-      <div class="rounded-2xl p-2.5 bg-[#00522f] text-[#8afdb9] shrink-0">
+      <M3Shape shape="sunny" size={42} tone="primary">
         <Sparkles class="h-4 w-4" />
-      </div>
+      </M3Shape>
       <div class="space-y-0.5">
         <div class="flex items-center gap-2 flex-wrap">
-          <h3 class="text-sm sm:text-base font-bold tracking-tight text-[#e2e3df]">
-            Vault Enrichment &amp; Live Sync Engine
+          <h3 class="type-title-medium text-on-surface">
+            Catalog Enrichment &amp; Recent Sync
           </h3>
           {#if userId}
-            <Badge
-              variant="muted"
-              class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/50 font-mono text-[10px] hidden sm:inline-flex px-2.5 py-0.5"
-            >
-              ID: {userId}
+            <Badge variant="muted" class="hidden sm:inline-flex px-2.5 py-0.5 text-[10px] normal-case tracking-normal">
+              {userId}
             </Badge>
           {/if}
         </div>
-        <p class="text-xs text-[#c0c9c0]">
-          Hydrate missing album covers &amp; 30s audio previews or pull your latest Spotify streams into D1.
+        <p class="type-body-medium text-xs text-on-surface-variant">
+          Fetch missing album covers and 30-second previews, or pull your latest Spotify plays.
         </p>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2 shrink-0">
       <Button
-        variant="outline"
+        variant="tonal"
         size="sm"
-        class="rounded-full bg-[#272c28] text-[#e2e3df] border-[#404942]/50 hover:bg-[#323733] px-4"
         disabled={isEnriching || isSyncing}
         onclick={handleEnrichMetadata}
       >
         {#if isEnriching}
-          <Loader2 class="h-3.5 w-3.5 animate-spin text-[#6de09f]" />
+          <M3LoadingIndicator size="sm" contained={false} />
         {:else}
-          <Sparkles class="h-3.5 w-3.5 text-[#6de09f]" />
+          <Sparkles class="h-3.5 w-3.5" />
         {/if}
-        <span>{isEnriching ? `Enriching (${enrichProgress}%)` : 'Enrich Metadata'}</span>
+        <span class="tabular-nums">{isEnriching ? `Enriching (${enrichProgress}%)` : 'Enrich Catalog'}</span>
       </Button>
 
       <Button
-        variant="primary"
+        variant="filled"
         size="sm"
-        class="rounded-full bg-[#6de09f] text-[#00391f] border-[#6de09f] hover:bg-[#8afdb9] font-semibold px-4"
         disabled={isSyncing || isEnriching}
         onclick={handleSyncRecent}
       >
         {#if isSyncing}
-          <Loader2 class="h-3.5 w-3.5 animate-spin" />
+          <M3LoadingIndicator size="sm" contained={false} />
         {:else}
           <RefreshCw class="h-3.5 w-3.5" />
         {/if}
-        <span>{isSyncing ? 'Syncing...' : 'Sync Recent Streams'}</span>
+        <span>{isSyncing ? 'Syncing...' : 'Sync Recent Plays'}</span>
       </Button>
     </div>
   </div>
 
   {#if isEnriching || (enrichProgress > 0 && enrichProgress < 100)}
-    <div class="space-y-1.5 pt-1">
-      <ProgressBar
+    <div class="space-y-2 pt-1">
+      <M3WavyProgress
         value={enrichProgress}
         max={100}
-        colorClass="bg-[#6de09f]"
-        heightClass="h-2"
-        class="bg-[#0c0f0d] rounded-full"
+        animated={true}
+        height={12}
       />
-      <div class="flex items-center justify-between text-[11px] text-[#c0c9c0]">
-        <span>{statusMessage || 'Processing enrichment batch...'}</span>
-        <span class="font-mono tabular-nums">{enrichedCount}/{totalTargetCount} tracks</span>
+      <div class="flex items-center justify-between text-[11px] text-on-surface-variant">
+        <span>{statusMessage || 'Updating track artwork and previews...'}</span>
+        <span class="tabular-nums font-medium">{enrichedCount}/{totalTargetCount} tracks</span>
       </div>
     </div>
   {:else if statusMessage}
-    <div class="flex items-center gap-2 text-xs text-[#8afdb9] bg-[#00522f]/45 border border-[#6de09f]/35 px-3.5 py-2 rounded-2xl">
+    <div class="flex items-center gap-2 text-xs text-on-primary-container bg-primary-container/60 px-3.5 py-2.5 rounded-2xl">
       <CheckCircle2 class="h-4 w-4 shrink-0" />
       <span>{statusMessage}</span>
     </div>
   {/if}
 
   {#if errorMessage}
-    <div class="flex items-center gap-2 text-xs text-[#ffb4ab] bg-[#ffb4ab]/10 border border-[#ffb4ab]/30 px-3.5 py-2 rounded-2xl">
+    <div class="flex items-center gap-2 text-xs text-on-error-container bg-error-container/70 px-3.5 py-2.5 rounded-2xl">
       <WifiOff class="h-4 w-4 shrink-0" />
       <span>{errorMessage}</span>
     </div>
   {/if}
-</GlassCard>
+</M3Card>
