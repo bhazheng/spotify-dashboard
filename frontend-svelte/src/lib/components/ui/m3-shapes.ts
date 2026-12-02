@@ -176,8 +176,8 @@ export const M3_SHAPE_PATHS: Record<M3ShapeKind, string> = Object.fromEntries(
 ) as Record<M3ShapeKind, string>;
 
 export function interpolateM3ShapePath(from: M3ShapeKind, to: M3ShapeKind, progress: number): string {
-  const a = SHAPE_POINTS[from];
-  const b = SHAPE_POINTS[to];
+  const a = SHAPE_POINTS[from] ?? SHAPE_POINTS.softBurst;
+  const b = SHAPE_POINTS[to] ?? SHAPE_POINTS.cookie9;
   const t = Math.max(0, Math.min(1, progress));
   const blended: Point[] = new Array(SAMPLES);
   for (let i = 0; i < SAMPLES; i++) {

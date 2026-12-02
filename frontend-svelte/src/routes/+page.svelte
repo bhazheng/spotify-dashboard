@@ -221,28 +221,28 @@
           <div class="relative w-full max-w-[320px] h-[300px] sm:h-[330px]" aria-hidden="true">
             <!-- Primary Soft Burst -->
             <div class="absolute left-2 top-6 transition-transform duration-500 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105">
-              <M3Shape shape="softBurst" size={168} tone="primary" spin={true} class="shadow-lg">
+              <M3Shape shape="softBurst" size={168} tone="primary" spin={true} class="drop-shadow-[0_14px_24px_rgba(0,0,0,0.38)]">
                 <AudioWaveform class="h-12 w-12" />
               </M3Shape>
             </div>
 
             <!-- Secondary Cookie-9 -->
             <div class="absolute right-2 top-2 transition-transform duration-500 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105">
-              <M3Shape shape="cookie9" size={126} tone="secondary" class="shadow-lg">
+              <M3Shape shape="cookie9" size={126} tone="secondary" class="drop-shadow-[0_14px_24px_rgba(0,0,0,0.38)]">
                 <Disc3 class="h-10 w-10" />
               </M3Shape>
             </div>
 
             <!-- Surface Sunny -->
             <div class="absolute left-8 bottom-2 transition-transform duration-500 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105">
-              <M3Shape shape="sunny" size={118} tone="surface" class="shadow-lg">
+              <M3Shape shape="sunny" size={118} tone="surface" class="drop-shadow-[0_14px_24px_rgba(0,0,0,0.38)]">
                 <Radio class="h-9 w-9" />
               </M3Shape>
             </div>
 
             <!-- Tertiary Clover-4 -->
             <div class="absolute right-4 bottom-6 transition-transform duration-500 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105">
-              <M3Shape shape="clover4" size={136} tone="tertiary" class="shadow-lg">
+              <M3Shape shape="clover4" size={136} tone="tertiary" class="drop-shadow-[0_14px_24px_rgba(0,0,0,0.38)]">
                 <Sparkles class="h-10 w-10" />
               </M3Shape>
             </div>

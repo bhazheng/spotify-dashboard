@@ -56,7 +56,7 @@
     const start = performance.now();
 
     const tick = (now: number) => {
-      const elapsed = now - start;
+      const elapsed = Math.max(0, now - start);
       const totalSteps = elapsed / stepMs;
       const idx = Math.floor(totalSteps) % SEQUENCE.length;
       const nextIdx = (idx + 1) % SEQUENCE.length;
