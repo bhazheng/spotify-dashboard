@@ -15,10 +15,140 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 1. High-Speed Unified Next.js Fullstack Pipeline (OpenNext + D1 + R2 Bindings)
-  deploy-fullstack:
+  # 1. Rust Cloudflare Worker (backend-rs/) - Test, Check, WASM Bundle & Deploy
+  deploy-backend:
     runs-on: ubuntu-latest
-    name: Build & Deploy Next.js (Cloudflare Edge)
+    name: Build, Test & Deploy Rust Worker (backend-rs)
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Rust stable & wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo registry & build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            backend-rs/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('backend-rs/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Install prebuilt wasm-bindgen-cli (0.2.130)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
+
+      - name: Verify wasm-bindgen version
+        run: wasm-bindgen --version
+
+      - name: Run Rust workspace unit & integration tests
+        working-directory: backend-rs
+        run: cargo test --workspace
+
+      - name: Check wasm32-unknown-unknown compilation
+        working-directory: backend-rs
+        run: cargo check --target wasm32-unknown-unknown --workspace
+
+      - name: Build Rust WASM worker bundle
+        working-directory: backend-rs
+        run: node build-worker.mjs
+
+      - name: Provision D1 Database ID & Apply SQL Schema
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CUSTOM_D1_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          D1_REST_SECRET: ${{ secrets.D1_REST_SECRET }}
+          AUTH_URL: ${{ secrets.NEXTAUTH_URL }}
+        run: |
+          echo "Provisioning D1 Database ID for backend-rs/wrangler.toml..."
+          if [ -n "$CUSTOM_D1_ID" ]; then
+            echo "Using CLOUDFLARE_D1_DATABASE_ID secret in backend-rs/wrangler.toml..."
+            sed -i "s/database_id = .*/database_id = \"$CUSTOM_D1_ID\"/" backend-rs/wrangler.toml
+          else
+            echo "CLOUDFLARE_D1_DATABASE_ID not provided, querying Cloudflare API..."
+            D1_OUTPUT=$(npx --yes wrangler d1 list --json 2>/dev/null || true)
+            D1_ID=$(echo "$D1_OUTPUT" | grep -o '"uuid":"[^"]*' | grep -o '[^"]*$' | head -n 1)
+            if [ -n "$D1_ID" ]; then
+              echo "Auto-discovered D1 ID: $D1_ID"
+              sed -i "s/database_id = .*/database_id = \"$D1_ID\"/" backend-rs/wrangler.toml
+            fi
+          fi
+
+          echo "Applying schema to Remote D1 Database..."
+          npx --yes wrangler d1 execute spotify-vault-db --remote --file=backend-rs/schema.sql --config backend-rs/wrangler.toml -y || echo "Schema migration warning (continuing build)..."
+
+          echo "Configuring runtime [vars] in backend-rs/wrangler.toml..."
+          {
+            echo ""
+            echo "[vars]"
+            echo "AUTH_URL = \"${AUTH_URL:-https://spotify-dashboard.bhazheng.workers.dev}\""
+            if [ -n "$SPOTIFY_CLIENT_ID" ]; then echo "SPOTIFY_CLIENT_ID = \"$SPOTIFY_CLIENT_ID\""; fi
+            if [ -n "$SPOTIFY_CLIENT_SECRET" ]; then echo "SPOTIFY_CLIENT_SECRET = \"$SPOTIFY_CLIENT_SECRET\""; fi
+            if [ -n "$AUTH_SECRET" ]; then echo "AUTH_SECRET = \"$AUTH_SECRET\""; fi
+            if [ -n "$D1_REST_SECRET" ]; then
+              echo "D1_REST_SECRET = \"$D1_REST_SECRET\""
+            elif [ -n "$AUTH_SECRET" ]; then
+              echo "D1_REST_SECRET = \"$AUTH_SECRET\""
+            fi
+          } >> backend-rs/wrangler.toml
+
+      - name: Deploy Rust Worker to Cloudflare
+        if: github.ref == 'refs/heads/main'
+        uses: cloudflare/wrangler-action@v3
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: backend-rs
+          command: deploy
+
+      - name: Capture & Display Error Logs on Failure
+        if: failure()
+        shell: bash
+        run: |
+          echo "### Rust Worker Build/Deploy Failed" >> $GITHUB_STEP_SUMMARY
+          echo '```text' >> $GITHUB_STEP_SUMMARY
+          if [ -d "$HOME/.config/.wrangler/logs" ]; then
+            cat "$HOME/.config/.wrangler/logs"/*.log 2>/dev/null | tail -n 100 >> $GITHUB_STEP_SUMMARY
+          fi
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload Error Logs Artifact
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-deploy-error-logs
+          path: |
+            ~/.config/.wrangler/logs/
+            backend-rs/build/
+          retention-days: 7
+
+  # 2. SvelteKit 5 Frontend (frontend-svelte/) - Check, Build & Deploy (binds to BACKEND service)
+  deploy-frontend:
+    needs: deploy-backend
+    runs-on: ubuntu-latest
+    name: Build & Deploy SvelteKit Frontend (frontend-svelte)
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,92 +166,51 @@ jobs:
           run_install: false
 
       - name: Get pnpm store directory
+        working-directory: frontend-svelte
         shell: bash
         run: |
           echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
 
-      # Official Next.js & PNPM Incremental Build Cache Spec
-      - name: Next.js & Package Manager Cache
+      - name: Cache pnpm store
         uses: actions/cache@v4
         with:
-          path: |
-            ${{ env.STORE_PATH }}
-            ${{ github.workspace }}/.next/cache
-          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-svelte-${{ hashFiles('frontend-svelte/pnpm-lock.yaml') }}
           restore-keys: |
-            ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-
-            ${{ runner.os }}-nextjs-
+            ${{ runner.os }}-pnpm-svelte-
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile=false --prefer-offline
+      - name: Install SvelteKit dependencies
+        working-directory: frontend-svelte
+        run: pnpm install --frozen-lockfile
 
-      - name: Run TypeScript Verification
-        run: pnpm exec tsc --noEmit
+      - name: Run SvelteKit type & template verification
+        working-directory: frontend-svelte
+        run: pnpm run check
 
-      - name: Provision D1 Database ID & Apply SQL Schema
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CUSTOM_D1_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
-          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
-          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
-          NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
-        run: |
-          echo "Provisioning D1 Database ID from repository secrets..."
-          if [ -n "$CUSTOM_D1_ID" ]; then
-            echo "Found CLOUDFLARE_D1_DATABASE_ID secret: replacing in wrangler.toml and worker/wrangler.toml..."
-            sed -i "s/database_id = .*/database_id = \"$CUSTOM_D1_ID\"/" wrangler.toml
-            sed -i "s/database_id = .*/database_id = \"$CUSTOM_D1_ID\"/" worker/wrangler.toml
-          else
-            echo "CLOUDFLARE_D1_DATABASE_ID secret not provided, querying Cloudflare API..."
-            D1_OUTPUT=$(npx wrangler d1 list --json 2>/dev/null || true)
-            D1_ID=$(echo "$D1_OUTPUT" | grep -o '"uuid":"[^"]*' | grep -o '[^"]*$' | head -n 1)
-            if [ -n "$D1_ID" ]; then
-              echo "Auto-discovered D1 ID: $D1_ID"
-              sed -i "s/database_id = .*/database_id = \"$D1_ID\"/" wrangler.toml
-              sed -i "s/database_id = .*/database_id = \"$D1_ID\"/" worker/wrangler.toml
-            fi
-          fi
+      - name: Build SvelteKit Cloudflare bundle
+        working-directory: frontend-svelte
+        run: pnpm run build
 
-          echo "Applying schema to Remote D1 Database..."
-          node scripts/apply-d1-schema.mjs || echo "Schema migration warning (continuing build)..."
-
-          echo "Injecting runtime environment variables into wrangler.toml [vars]..."
-          printf '\n[vars]\nNEXTAUTH_URL = "https://spotify-dashboard.bhazheng.workers.dev"\nSPOTIFY_CLIENT_ID = "%s"\nSPOTIFY_CLIENT_SECRET = "%s"\nAUTH_SECRET = "%s"\nD1_REST_SECRET = "%s"\n' \
-            "${SPOTIFY_CLIENT_ID:-${{ secrets.SPOTIFY_CLIENT_ID }}}" \
-            "${SPOTIFY_CLIENT_SECRET:-${{ secrets.SPOTIFY_CLIENT_SECRET }}}" \
-            "${AUTH_SECRET:-${{ secrets.AUTH_SECRET }}}" \
-            "${D1_REST_SECRET:-${{ secrets.AUTH_SECRET }}}" >> wrangler.toml
-
-      - name: Build and Deploy Fullstack Next.js via OpenNext Cloudflare
+      - name: Deploy SvelteKit Frontend to Cloudflare
         if: github.ref == 'refs/heads/main'
         uses: cloudflare/wrangler-action@v3
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
-          NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
-          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
-          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
-          NEXT_PUBLIC_WORKER_URL: ${{ secrets.NEXT_PUBLIC_WORKER_URL }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          preCommands: pnpm opennextjs-cloudflare build
+          workingDirectory: frontend-svelte
           command: deploy
 
       - name: Capture & Display Error Logs on Failure
         if: failure()
         shell: bash
         run: |
-          echo "### ❌ Fullstack Deployment Failed" >> $GITHUB_STEP_SUMMARY
-          echo "#### Wrangler & Cloudflare Debug Logs:" >> $GITHUB_STEP_SUMMARY
+          echo "### SvelteKit Frontend Build/Deploy Failed" >> $GITHUB_STEP_SUMMARY
           echo '```text' >> $GITHUB_STEP_SUMMARY
-          if [ -d "/home/runner/.config/.wrangler/logs" ]; then
-            cat /home/runner/.config/.wrangler/logs/*.log 2>/dev/null | tail -n 100 >> $GITHUB_STEP_SUMMARY
+          if [ -d "$HOME/.config/.wrangler/logs" ]; then
+            cat "$HOME/.config/.wrangler/logs"/*.log 2>/dev/null | tail -n 100 >> $GITHUB_STEP_SUMMARY
           fi
           echo '```' >> $GITHUB_STEP_SUMMARY
 
@@ -129,8 +218,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: deploy-error-logs
+          name: frontend-deploy-error-logs
           path: |
-            /home/runner/.config/.wrangler/logs/
-            .open-next/
+            ~/.config/.wrangler/logs/
+            frontend-svelte/.svelte-kit/
           retention-days: 7

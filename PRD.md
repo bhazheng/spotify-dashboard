@@ -2,8 +2,8 @@
 
 ## 1. Executive Summary & Product Vision
 - **Product Name:** Spotify Dashboard & Lifetime Audio Vault OS
-- **Vision:** A high-performance, serverless monolith audio telemetry platform and lifetime streaming intelligence vault. It bridges real-time Spotify Web API playback telemetry with decade-spanning offline audio vault analytics extracted from Spotify Extended Streaming History archives.
-- **Aesthetic & Identity:** **Gruvbox Flat Glass OS** — A precision pro-audio workstation blending frosted acrylic glassmorphism (`backdrop-blur-md`/`lg`), hairline specular borders, solid high-contrast pills, monospaced telemetry readouts, and zero emoticons with 100% clean Lucide vector icons.
+- **Vision:** A high-performance, edge-native audio telemetry platform and lifetime streaming intelligence vault. It bridges real-time Spotify Web API playback telemetry with decade-spanning offline audio vault analytics extracted from Spotify Extended Streaming History archives, powered by a SvelteKit 2 / Svelte 5 frontend and a Rust Cloudflare Worker (`workers-rs`) compute backend.
+- **Aesthetic & Identity:** **Gruvbox Flat Glass OS** — A precision pro-audio workstation blending frosted acrylic glassmorphism (`backdrop-blur-md`/`lg`), hairline specular borders, solid high-contrast pills, monospaced telemetry readouts, and zero emoticons with 100% clean `lucide-svelte` vector icons.
 
 ---
 
@@ -22,15 +22,15 @@
 ## 3. Product Features & Functional Requirements
 
 ### 3.1 Live Spotify Telemetry Dashboard (`/`)
-- **Live User Profile & Session Telemetry:** Real-time account status, follower counts, country, and subscription tier with seamless PKCE OAuth 2.0 and instant Demo Mode preview toggle.
+- **Live User Profile & Session Telemetry:** Real-time account status, follower counts, country, and subscription tier with seamless Spotify OAuth 2.0 and `sv_session` JWT session persistence.
 - **Interactive Acoustic Radar & Popularity Matrix:** 6-axis SVG polygonal taste radar and mainstream-vs-underground popularity distribution curve.
-- **Top Artists & Top Tracks Grid:** Dual-column virtualized lists with time-range tab filters (`4 Weeks`, `6 Months`, `All Time`), direct Spotify web links, and 30-second live audio previews.
-- **Live Now Playing Deck:** Sticky bottom acrylic glass player with real-time second-by-second progress interpolation and remote playback controls (Play, Pause, Next, Prev).
+- **Top Artists & Top Tracks Grid:** Dual-column lists with time-range tab filters (`4 Weeks`, `6 Months`, `All Time`), direct Spotify web links, and 30-second live audio previews.
+- **Live Now Playing Deck:** Sticky bottom acrylic glass player with real-time progress interpolation and remote playback controls (Play, Pause, Next, Prev).
 - **Sub-Genre Spectrum & Cloud:** Micro-genre frequency mapping weighted by artist affinity.
 - **Catalog Discovery & Global Search:** Point lookups for artists, albums, and tracks with instant audio preview playback.
 
 ### 3.2 Lifetime Audio Vault OS (`/vault`)
-- **Raw Extended History Ingestion:** Client and server-side streaming ZIP ingestion pipeline handling 120,000+ playback events (`Streaming_History_Audio_*.json`, `endsong_*.json`).
+- **Raw Extended History Ingestion:** Client-side ZIP unpacking (`jszip` + `vault-preprocess.ts`) and chunked backend ingestion (`POST /api/vault/batch-ingest`, `POST /api/vault/backup-zip`) handling 120,000+ playback events (`Streaming_History_Audio_*.json`, `endsong_*.json`).
 - **Progressive Analytics Waterfall:**
   - *Hero Telemetry Band:* Total streams, total hours listened, date ranges, and completion rates.
   - *Top Artists & Tracks Catalog:* Ranked lifetime playback frequency and total listening duration.
@@ -46,55 +46,55 @@
   - *Track Deep Dive:* First played, last played, skip count, completion rate, and month-by-month history.
   - *Album Deep Dive:* Full ranked tracklist breakdown and listening progression.
 
-### 3.3 Server-Side Machine Learning Intelligence Suite
-1. **Musical Personality & MBTI Profiler (`PersonalityProfilerService`):** Multi-dimensional psychological audio classifier decoding auditory archetypes.
-2. **Time-Travel Sound Capsule Generator (`SoundCapsuleService`):** Reconstructs 15-track acoustic atmosphere of selected historical years with vibe themes.
-3. **Anomaly Rediscovery Engine (`AnomalyRediscoveryService`):** Isolation outlier algorithm identifying once-obsessed songs that were abruptly abandoned (*Cold Turkey* vs *Buried Treasure*).
-4. **Obsession Lifecycle & Burnout Predictor (`ObsessionLifecycleService`):** Half-life exponential decay model mapping track hyper-fixation curves versus listener fatigue.
-5. **Markov Chain Next-Track Recommender (`MarkovService`):** Transition probability matrix with Bayesian Dirichlet smoothing predicting sequence transitions between songs.
-6. **Deep Skip & Fatigue Classifier (`SkipClassifierService`):** Supervised multi-class skip classifier with adaptive Z-score thresholding detecting artist listening fatigue and time-of-day restlessness.
-7. **Musical DNA & Genre Migration Flow (`GenreMigrationService`):** Multi-year tracking of dominant acoustic universe shifts and sonic diversity metrics.
-8. **Context Lifestyle Clusterer (`KMeansService`):** Unsupervised K-Means clustering ($k=4$) categorizing streams into lifestyle patterns (*Deep Focus*, *Nocturnal Odyssey*, *Weekend Vitality*, *Daily Commute*).
-9. **Taste Evolution Galaxy (`TasteEvolutionService`):** 2D dimensional taste reduction mapping multi-year sonic trajectory through acoustic space coordinates.
+### 3.3 Pure-Rust Machine Learning Intelligence Suite (`spotify-vault-compute`)
+All 9 statistical and machine learning models run in pure Rust inside `backend-rs/crates/compute/src/ml/` and are served on demand via `GET /api/vault/ml?model=...` with R2 read-through caching (`models/${userId}/${model}.json`):
+1. **Musical Personality & MBTI Profiler (`personality` / `personality-profiler`):** Multi-dimensional psychological audio classifier decoding auditory archetypes.
+2. **Time-Travel Sound Capsule Generator (`capsule` / `sound-capsule`):** Reconstructs 15-track acoustic atmosphere of selected historical years with vibe themes.
+3. **Anomaly Rediscovery Engine (`anomaly` / `anomaly-rediscovery`):** Isolation outlier algorithm identifying once-obsessed songs that were abruptly abandoned (*Cold Turkey* vs *Buried Treasure*).
+4. **Obsession Lifecycle & Burnout Predictor (`obsession` / `obsession-lifecycle`):** Half-life exponential decay model mapping track hyper-fixation curves versus listener fatigue.
+5. **Markov Chain Next-Track Recommender (`markov` / `next-track`):** Transition probability matrix with Bayesian Dirichlet smoothing predicting sequence transitions between songs.
+6. **Deep Skip & Fatigue Classifier (`skip` / `skip-classifier`):** Supervised multi-class skip classifier with adaptive Z-score thresholding detecting artist listening fatigue and time-of-day restlessness.
+7. **Musical DNA & Genre Migration Flow (`migration` / `genre-migration`):** Multi-year tracking of dominant acoustic universe shifts and sonic diversity metrics.
+8. **Context Lifestyle Clusterer (`kmeans` / `context-clusterer`):** Unsupervised K-Means clustering ($k=4$) categorizing streams into lifestyle patterns (*Deep Focus*, *Nocturnal Odyssey*, *Weekend Vitality*, *Daily Commute*).
+9. **Taste Evolution Galaxy (`taste` / `taste-evolution`):** 2D dimensional taste reduction mapping multi-year sonic trajectory through acoustic space coordinates.
 
 ---
 
 ## 4. Technical Architecture & Non-Functional Requirements
 
 ### 4.1 Tech Stack & Platform
-- **Framework:** Next.js 16.3.1 (App Router, Turbopack) & React 19.2.8
-- **Edge Deployment:** Cloudflare Workers via OpenNext (`@opennextjs/cloudflare`)
-- **Relational Database:** Cloudflare D1 Serverless SQLite with `PRAGMA foreign_keys = ON` and composite covering indexes
-- **Object Storage:** Cloudflare R2 (`spotify-vault-storage`) for raw ZIP archives, JSON datasets, and ML model weights
-- **Client Cache & Offline Fallback:** Browser `IndexedDB` (`idb`) + `localStorage` for instant 0ms offline capability
-- **Design & Styling:** Tailwind CSS v4, `tw-animate-css`, `motion/react`, `@base-ui/react`, Lucide React
-- **Authentication:** Auth.js v5 (NextAuth v5 beta) with Spotify OAuth 2.0 PKCE and server-side token rotation
-- **Testing:** Playwright E2E test suite (`@playwright/test`)
-- **Package Manager:** `pnpm` v11
+- **Frontend Framework:** SvelteKit 2 (`@sveltejs/kit`) & Svelte 5 (Runes) in `frontend-svelte/`
+- **Frontend Edge Runtime:** Cloudflare Workers via `@sveltejs/adapter-cloudflare` with `BACKEND` Service Binding to `spotify-vault-worker`
+- **Backend Edge Runtime:** Rust `workers-rs` 0.5 + `wasm-bindgen` (`wasm32-unknown-unknown`) in `backend-rs/`
+- **Compute Crate:** `spotify-vault-compute` (`backend-rs/crates/compute/`) for pure-Rust analytics and ML
+- **Relational Database:** Cloudflare D1 Serverless SQLite (`backend-rs/schema.sql`) with `PRAGMA foreign_keys = ON` and covering index (`idx_plays_user_timestamp_ms`)
+- **Object Storage:** Cloudflare R2 (`spotify-vault-storage`, `BUCKET` binding) for raw ZIP archives and cached ML model outputs
+- **Client Cache & Offline Fallback:** Browser `sessionStorage` (`sv_chart_v1_`), `localStorage`, and `IndexedDB` (`idb`)
+- **Design & Styling:** Tailwind CSS v4 (`@tailwindcss/vite`), custom SVG visualizations, and `lucide-svelte`
+- **Authentication:** Custom Rust HMAC-SHA256 (`HS256`) JWT in `sv_session` HTTP-only cookie with Spotify OAuth 2.0 and automatic token refresh
+- **Testing:** `cargo test --workspace` (Rust compute & auth unit tests), `svelte-check`, and Playwright E2E test suite (`@playwright/test`)
+- **Package Managers:** `pnpm` (`frontend-svelte/`) and `cargo` (`backend-rs/`)
 
 ### 4.2 Security, Session Lifecycle & Data Privacy
-- **Strict 1-Day Session Expiry:** Authentication tokens enforce a strict 24-hour lifetime (`maxAge: 86400`). Past 24 hours, sessions expire automatically and require user re-authentication.
-- **Zero Token Leakage:** All Spotify `client_secret` and access/refresh tokens remain encrypted inside server-side HTTP-only cookies and Cloudflare environment secrets.
-- **Authenticated D1 REST Gateway:** Direct database access protected by `X-Secret-Key` / `X-D1-Secret` authentication headers.
-- **Safe Example Templates:** Clear separation of secret credentials with public [`.env.example`](file:///.env.example) and strict `.gitignore` rules preventing accidental credential exposure.
+- **Strict 1-Day Session Expiry (`sv_session`):** Authentication tokens enforce a strict 24-hour lifetime (`Max-Age=86400`, verified against `created_at + 86_400_000`, `session_expires_at`, and `exp`). Past 24 hours, sessions expire automatically (`SessionExpiredError`), clear the `sv_session` cookie, and require user re-authentication.
+- **Zero Token Leakage:** All Spotify `client_secret` and access/refresh tokens remain inside server-side `sv_session` HTTP-only cookies and Cloudflare Worker secrets (`backend-rs/.dev.vars` locally, `wrangler secret put` in production).
+- **Authenticated D1 REST Gateway:** Direct SQL/CRUD access (`/query`, `/api/query`, `/api/d1/query`, `/rest/:table`) is protected by `X-Secret-Key`, `X-D1-Secret`, or `Authorization: Bearer` validated against `D1_REST_SECRET` / `AUTH_SECRET`.
+- **Same-Origin Proxy Isolation:** `frontend-svelte/src/hooks.server.ts` proxies `/api/*` through Cloudflare's internal `BACKEND` Service Binding with `redirect: 'manual'`, eliminating cross-origin cookie friction.
 
 ### 4.3 Performance, Caching & Reliability SLA
-- **4-Tier Cache-First Strategy:** Multi-layered cache (*L1 Isolate Memory* -> *L2 Cloudflare Edge CDN* -> *L3 In-Memory Plays* -> *L4 Batched D1 Fallback*) delivers < 2ms edge responses.
-- **Unbounded Batched Edge Queries:** The platform prevents Cloudflare Worker CPU timeouts by chunking D1 extractions into batches of 10,000 items with explicit microtask queue yielding (`yieldToQueue`), keeping per-loop blocking under 5ms.
-- **Sequential API Loading & Splitting:** To avoid API cache stampedes and NextAuth JWT decryption overhead, UI components cascade in a delayed stagger (Summary -> 100ms -> Top Artists -> 120ms -> Top Tracks). Each chart maintains exactly 1 dedicated REST API. Client-side fetching attempts direct Spotify Web API requests first to bypass worker execution entirely.
-- **1 Dedicated REST API per Visual Metric:** Each chart visualization and top dataset (`/api/vault/top-artists`, `/api/vault/top-tracks`, `/api/vault/analytics/[chart]`) operates as an independent, cache-first REST API.
-- **Sequential Staggered Queue Execution:** Data fetching is orchestrated in a staged, non-blocking queue (*Summary KPI* -> *Top Artists* -> *Top Tracks* -> *Progressive Level 1-6 Charts*) to eliminate V8 CPU time limit exhaustion on Cloudflare Workers.
-- **Uncapped 10k Batching with Microtask Yielding:** Lifetime dataset ingestion processes 10,000-row chunks using cooperative event loop yields (`yieldToQueue()`) and zero-allocation numeric timestamps, staying strictly below the 50ms CPU limit.
-- **Zero Layout Shift & Virtualization:** High-density bento grids maintain smooth 60 FPS rendering across entire historical datasets.
-- **Fault-Tolerant Fallbacks:** Automatic graceful degradation if Spotify API encounters rate limits (HTTP 429) or offline conditions.
+- **4-Tier Cache-First Strategy:** Multi-layered cache (*L1 Isolate Memory `ISOLATE_PLAYS_CACHE`* -> *L2 Cloudflare Edge CDN `Cache::default()`* -> *L3 R2 Model Read-Through* -> *L4 D1 SQL Pushdown & 10k-row Batched Fallback*) delivers sub-millisecond to < 15ms edge responses.
+- **Batched Edge Queries with Cooperative Yielding:** `load_plays_batched` chunks D1 extractions into 10,000-row pages (`D1_PLAY_CHUNK_SIZE = 10_000`) with explicit event-loop yields (`Delay::from(Duration::from_millis(0)).await`), staying safely within Cloudflare Worker CPU budgets.
+- **1 Dedicated REST API per Visual Metric:** Each chart visualization and top dataset (`/api/vault/top-artists`, `/api/vault/top-tracks`, `/api/vault/analytics/:chart`) operates as an independent, cache-first REST API.
+- **Sequential Waterfall & 3-Way Staggered Chart Waves:** `VaultDashboard.svelte` loads Summary KPI -> 40ms -> Top Artists & Top Tracks -> 40ms -> `ProgressiveVaultAnalytics.svelte`, which hydrates cached charts from `sessionStorage` and fetches remaining charts in **waves of 3 concurrent requests** (`WAVE_SIZE = 3`) with `untrack()` and `AbortController` cancellation.
+- **Client-Side Direct Spotify Overlays:** Widgets such as `NowPlayingBar`, `TopTracks`, `TopArtists`, and `UserProfileCard` attempt direct `api.spotify.com` requests when an access token is available in `authStore`, falling back to `/api/spotify/*` via the Rust Worker proxy.
 
 ---
 
 ## 5. Implementation Milestones & Roadmap
-- [x] **Milestone 1:** Spotify OAuth 2.0 PKCE authentication with NextAuth v5 and token rotation.
-- [x] **Milestone 2:** Live Spotify telemetry dashboard with Recharts, Taste Radar, and NowPlaying bar.
-- [x] **Milestone 3:** Cloudflare D1 schema design, composite covering indexes, and R2 storage integration.
-- [x] **Milestone 4:** Full 9-model Machine Learning Intelligence suite implementation.
-- [x] **Milestone 5:** Gruvbox Flat Glass OS design system overhaul (frosted acrylics, solid pills, no emoticons).
-- [x] **Milestone 6:** OpenNext serverless monolith integration, Cloudflare Workers deployment, and automated GitHub Actions CI/CD.
-- [x] **Milestone 7:** Playwright E2E test suite integration and repository documentation alignment.
+- [x] **Milestone 1:** Spotify OAuth 2.0 authentication with Rust HMAC-SHA256 `sv_session` JWT cookies and automatic token rotation.
+- [x] **Milestone 2:** Live Spotify telemetry dashboard (`/`) in Svelte 5 with SVG Taste Radar, Popularity Matrix, and `NowPlayingBar`.
+- [x] **Milestone 3:** Cloudflare D1 relational schema (`backend-rs/schema.sql`) with covering index and R2 storage integration.
+- [x] **Milestone 4:** Pure-Rust `spotify-vault-compute` crate implementing all 9 Machine Learning models and analytics pipelines.
+- [x] **Milestone 5:** Gruvbox Flat Glass OS design system in Svelte 5 + Tailwind CSS v4 (frosted acrylics, solid pills, `lucide-svelte` iconography).
+- [x] **Milestone 6:** Split edge architecture deploying `spotify-vault-worker` (`backend-rs/`) and `spotify-dashboard-svelte` (`frontend-svelte/`) connected via Cloudflare Service Binding (`BACKEND`).
+- [x] **Milestone 7:** Rust unit test suite, `svelte-check`, Playwright E2E test suite, and repository documentation alignment.
