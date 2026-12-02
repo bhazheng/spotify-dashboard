@@ -1,10 +1,18 @@
 <script lang="ts">
-  import { ExternalLink, History, ListMusic, Loader2, Play } from 'lucide-svelte';
+  import { untrack } from 'svelte';
+  import { ExternalLink, History, ListMusic, Play } from 'lucide-svelte';
   import { spotifyApi } from '$lib/api/client';
   import { authStore } from '$lib/stores/auth.svelte';
   import { audioStore } from '$lib/stores/audio.svelte';
   import { timeAgo } from '$lib/utils/format';
-  import { Badge, GlassCard } from '$lib/components/ui';
+  import {
+    Badge,
+    M3Card,
+    M3ListGroup,
+    M3ListItem,
+    M3LoadingIndicator,
+    M3Shape
+  } from '$lib/components/ui';
   import type { SpotifyPlayHistoryItem, SpotifyPlaylistSimplified } from '$lib/types';
 
   const FALLBACK_TRACK_ART = 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300';
@@ -34,217 +42,210 @@
   }
 
   $effect(() => {
-    void authStore.authenticated;
-    loadHistoryAndPlaylists();
+    const isAuthenticated = authStore.authenticated;
+    if (!isAuthenticated) return;
+    untrack(() => {
+      void loadHistoryAndPlaylists();
+    });
   });
 </script>
 
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-7">
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
   <!-- Recently Played History -->
-  <GlassCard padding="md" class="overflow-hidden">
-    <div class="pb-3.5 border-b border-outline-variant/40 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-3">
-        <div class="h-10 w-10 rounded-2xl bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0">
-          <History class="h-4.5 w-4.5" />
-        </div>
+  <M3Card variant="filled" radius="2xl" padding="lg" class="flex flex-col gap-5 overflow-hidden">
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <M3Shape shape="sunny" size={44} tone="tertiary">
+          <History class="h-5 w-5" />
+        </M3Shape>
         <div>
-          <h3 class="text-base sm:text-lg font-heading font-bold tracking-[-0.025em] flex items-center gap-2 text-on-surface">
-            <span>Recently Played</span>
-            {#if loadingRecent}
-              <Loader2 class="h-3.5 w-3.5 animate-spin text-on-surface-variant" />
-            {/if}
+          <h3 class="type-title-large text-on-surface">
+            Recently Played
           </h3>
-          <p class="text-xs font-sans text-on-surface-variant mt-0.5">
-            Playback timeline (click art for audio preview)
+          <p class="type-body-medium text-on-surface-variant text-xs mt-0.5">
+            Live playback timeline — tap artwork to preview
           </p>
         </div>
       </div>
-      <Badge variant="accent" class="font-mono text-[8px]">/v1/me/player/recently-played</Badge>
+
+      {#if recentTracks.length > 0}
+        <Badge variant="tertiary" class="px-3 py-1">
+          <span class="font-mono tabular-nums">{recentTracks.length}</span>
+          <span>recent</span>
+        </Badge>
+      {/if}
     </div>
 
-    <div class="pt-3.5">
-      <div class="flex items-center gap-3 px-2.5 pb-2 text-[11px] font-sans font-semibold text-on-surface-variant uppercase tracking-wider border-b border-outline-variant/30">
-        <span class="w-5 text-center">#</span>
-        <span class="flex-1 min-w-0">Track &amp; Artist</span>
-        <span class="w-16 text-right shrink-0">Played</span>
+    {#if loadingRecent}
+      <div class="py-16 flex items-center justify-center">
+        <M3LoadingIndicator size="md" label="Loading playback history..." />
       </div>
-
-      <div class="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1.5 space-y-1">
-        {#if recentTracks.length === 0 && !loadingRecent}
-          <div class="py-12 text-center space-y-2 text-on-surface-variant font-sans text-xs">
-            <p class="font-bold text-on-surface">No recent streams recorded.</p>
-            <p class="text-[11px] text-on-surface-variant/80">
-              Play any song on your Spotify app to see your live listening history appear here.
-            </p>
-          </div>
-        {:else}
+    {:else if recentTracks.length === 0}
+      <div class="py-12 text-center space-y-1.5 text-on-surface-variant">
+        <p class="type-title-medium text-on-surface">No recent streams recorded</p>
+        <p class="type-body-medium text-xs">
+          Play any song on Spotify to see your live listening history appear here.
+        </p>
+      </div>
+    {:else}
+      <div class="max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
+        <M3ListGroup>
           {#each recentTracks as item, idx (`${item.track?.id || 'track'}-${item.played_at || idx}`)}
             {@const track = item.track}
             {@const isThisPlaying = audioStore.isPlaying && audioStore.playingTrackId === track?.id}
             {@const coverUrl = track?.album?.images?.[0]?.url || FALLBACK_TRACK_ART}
-            <div
-              class="flex items-center gap-3 py-2 px-2.5 rounded-2xl liquid-glass-row group {isThisPlaying
-                ? 'bg-tertiary-container/45 border border-tertiary/45'
-                : 'border border-transparent'}"
-            >
-              <div class="w-5 text-center font-mono tabular-nums text-xs text-on-surface-variant group-hover:text-tertiary transition-colors shrink-0">
-                {idx + 1}
-              </div>
+            <M3ListItem active={isThisPlaying} class="group">
+              {#snippet leading()}
+                <div class="flex items-center gap-3">
+                  <span class="w-5 text-center font-mono tabular-nums text-xs font-semibold text-on-surface-variant group-hover:text-tertiary transition-colors">
+                    {idx + 1}
+                  </span>
+
+                  <button
+                    type="button"
+                    onclick={() => track?.id && audioStore.toggleTrack(track.id, track.preview_url)}
+                    aria-label="Preview {track?.name}"
+                    class="relative shrink-0 cursor-pointer group/art"
+                  >
+                    <M3Shape
+                      shape={idx === 0 ? 'cookie7' : 'squircle'}
+                      size={42}
+                      src={coverUrl}
+                      alt={track?.name || 'Track art'}
+                    />
+                    <span
+                      class="absolute inset-0 flex items-center justify-center transition-opacity {isThisPlaying
+                        ? 'opacity-100'
+                        : 'opacity-0 group-hover/art:opacity-100 group-hover:opacity-100'}"
+                    >
+                      <span class="h-6 w-6 rounded-full bg-surface/85 flex items-center justify-center shadow-sm">
+                        {#if isThisPlaying}
+                          <span class="flex items-end gap-0.5 h-2.5">
+                            <span class="w-0.5 bg-tertiary animate-eq-1"></span>
+                            <span class="w-0.5 bg-tertiary animate-eq-2"></span>
+                          </span>
+                        {:else}
+                          <Play class="h-3 w-3 text-on-surface fill-current ml-0.5" />
+                        {/if}
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              {/snippet}
 
               <button
                 type="button"
                 onclick={() => track?.id && audioStore.toggleTrack(track.id, track.preview_url)}
-                aria-label="Preview {track?.name}"
-                class="h-10 w-10 overflow-hidden shrink-0 bg-surface-container-high relative rounded-xl border border-outline-variant/50 shadow-sm cursor-pointer"
+                class="w-full text-left cursor-pointer"
               >
-                <img
-                  src={coverUrl}
-                  alt={track?.name}
-                  class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-                <div
-                  class="absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity {isThisPlaying
-                    ? 'opacity-100'
-                    : 'opacity-0 group-hover:opacity-100'}"
+                <p
+                  class="type-title-medium truncate transition-colors {isThisPlaying
+                    ? 'text-on-secondary-container font-bold'
+                    : 'text-on-surface group-hover:text-tertiary'}"
                 >
-                  {#if isThisPlaying}
-                    <div class="flex items-end gap-0.5 h-3">
-                      <span class="w-0.5 bg-tertiary animate-eq-1"></span>
-                      <span class="w-0.5 bg-tertiary animate-eq-2"></span>
-                    </div>
-                  {:else}
-                    <Play class="h-3.5 w-3.5 text-white fill-white ml-0.5" />
-                  {/if}
-                </div>
+                  {track?.name}
+                </p>
+                <p class="type-body-medium text-on-surface-variant text-xs truncate mt-0.5">
+                  {track?.artists?.map((a) => a.name).join(', ')}
+                </p>
               </button>
 
-              <div class="flex-1 min-w-0 flex items-center justify-between gap-3">
-                <div class="flex flex-col min-w-0">
-                  <button
-                    type="button"
-                    onclick={() => track?.id && audioStore.toggleTrack(track.id, track.preview_url)}
-                    class="font-sans text-xs sm:text-sm font-semibold truncate cursor-pointer transition-colors text-left {isThisPlaying
-                      ? 'text-tertiary font-bold'
-                      : 'text-on-surface group-hover:text-tertiary'}"
-                  >
-                    {track?.name}
-                  </button>
-                  <p class="text-[11px] text-on-surface-variant truncate font-sans mt-0.5">
-                    {track?.artists?.map((a) => a.name).join(', ')}
-                  </p>
-                </div>
-
-                <div class="flex items-center gap-2 shrink-0">
-                  <a
-                    href={track?.external_urls?.spotify || '#'}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Play on Spotify"
-                    class="text-on-surface-variant hover:text-on-surface opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-full hover:bg-surface-container-highest"
-                  >
-                    <ExternalLink class="h-3.5 w-3.5" />
-                  </a>
-                  <span class="text-[11px] font-mono tabular-nums text-on-surface-variant w-16 text-right truncate">
-                    {timeAgo(item.played_at)}
-                  </span>
-                </div>
-              </div>
-            </div>
+              {#snippet trailing()}
+                <a
+                  href={track?.external_urls?.spotify || '#'}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Open on Spotify"
+                  aria-label="Open {track?.name} on Spotify"
+                  class="m3-state-layer h-8 w-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface opacity-0 group-hover:opacity-100 transition-opacity hover:bg-surface-container-highest"
+                >
+                  <ExternalLink class="h-3.5 w-3.5" />
+                </a>
+                <span class="text-xs font-mono tabular-nums text-on-surface-variant w-16 text-right truncate">
+                  {timeAgo(item.played_at)}
+                </span>
+              {/snippet}
+            </M3ListItem>
           {/each}
-        {/if}
+        </M3ListGroup>
       </div>
-    </div>
-  </GlassCard>
+    {/if}
+  </M3Card>
 
   <!-- User Playlists -->
-  <GlassCard padding="md" class="overflow-hidden">
-    <div class="pb-3.5 border-b border-outline-variant/40 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-3">
-        <div class="h-10 w-10 rounded-2xl bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
-          <ListMusic class="h-4.5 w-4.5" />
-        </div>
+  <M3Card variant="filled" radius="2xl" padding="lg" class="flex flex-col gap-5 overflow-hidden">
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <M3Shape shape="cookie7" size={44} tone="secondary">
+          <ListMusic class="h-5 w-5" />
+        </M3Shape>
         <div>
-          <h3 class="text-base sm:text-lg font-heading font-bold tracking-[-0.025em] flex items-center gap-2 text-on-surface">
-            <span>Your Playlists</span>
-            {#if loadingPlaylists}
-              <Loader2 class="h-3.5 w-3.5 animate-spin text-on-surface-variant" />
-            {/if}
+          <h3 class="type-title-large text-on-surface">
+            Your Playlists
           </h3>
-          <p class="text-xs font-sans text-on-surface-variant mt-0.5">
-            Curated collections &amp; library mixtapes
+          <p class="type-body-medium text-on-surface-variant text-xs mt-0.5">
+            Curated collections and library mixtapes
           </p>
         </div>
       </div>
-      <Badge variant="primary" class="font-mono text-[8px]">/v1/me/playlists</Badge>
+
+      {#if playlists.length > 0}
+        <Badge variant="secondary" class="px-3 py-1">
+          <span class="font-mono tabular-nums">{playlists.length}</span>
+          <span>playlists</span>
+        </Badge>
+      {/if}
     </div>
 
-    <div class="pt-3.5">
-      <div class="flex items-center gap-3 px-2.5 pb-2 text-[11px] font-sans font-semibold text-on-surface-variant uppercase tracking-wider border-b border-outline-variant/30">
-        <span class="w-5 text-center">#</span>
-        <span class="flex-1 min-w-0">Playlist Name</span>
-        <span class="w-16 text-right shrink-0">Tracks</span>
+    {#if loadingPlaylists}
+      <div class="py-16 flex items-center justify-center">
+        <M3LoadingIndicator size="md" label="Loading playlists..." />
       </div>
-
-      <div class="max-h-[490px] overflow-y-auto pr-1 custom-scrollbar mt-1.5 space-y-1">
-        {#if playlists.length === 0 && !loadingPlaylists}
-          <div class="py-12 text-center space-y-2 text-on-surface-variant font-sans text-xs">
-            <p class="font-bold text-on-surface">No playlists found in your library.</p>
-            <p class="text-[11px] text-on-surface-variant/80">
-              Create or follow a playlist on Spotify to see it listed here.
-            </p>
-          </div>
-        {:else}
+    {:else if playlists.length === 0}
+      <div class="py-12 text-center space-y-1.5 text-on-surface-variant">
+        <p class="type-title-medium text-on-surface">No playlists found in your library</p>
+        <p class="type-body-medium text-xs">
+          Create or follow a playlist on Spotify to see it listed here.
+        </p>
+      </div>
+    {:else}
+      <div class="max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
+        <M3ListGroup>
           {#each playlists as playlist, idx (`${playlist.id || 'playlist'}-${idx}`)}
             {@const playlistCover = playlist.images?.[0]?.url || FALLBACK_PLAYLIST_ART}
             {@const ownerName = playlist.owner?.display_name || 'Spotify'}
             {@const spotifyUrl = playlist.external_urls?.spotify || '#'}
-            <div class="flex items-center gap-3 py-2 px-2.5 rounded-2xl liquid-glass-row group">
-              <div class="w-5 text-center font-mono tabular-nums text-xs text-on-surface-variant group-hover:text-primary transition-colors shrink-0">
-                {idx + 1}
-              </div>
-
-              <div class="h-10 w-10 overflow-hidden shrink-0 bg-surface-container-high relative rounded-xl border border-outline-variant/50 shadow-sm">
-                <img
-                  src={playlistCover}
-                  alt={playlist.name || 'Playlist'}
-                  class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </div>
-
-              <div class="flex-1 min-w-0 flex items-center justify-between gap-3">
-                <div class="flex flex-col min-w-0">
-                  <a
-                    href={spotifyUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    class="font-sans text-xs sm:text-sm font-semibold truncate group-hover:text-primary transition-colors text-on-surface"
-                  >
-                    {playlist.name || 'Untitled Playlist'}
-                  </a>
-                  <p class="text-[11px] text-on-surface-variant truncate font-sans mt-0.5">
-                    {ownerName}
-                  </p>
-                </div>
-
-                <div class="flex items-center gap-2 shrink-0">
-                  <a
-                    href={spotifyUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Open on Spotify"
-                    class="text-on-surface-variant hover:text-on-surface opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-full hover:bg-surface-container-highest"
-                  >
-                    <ExternalLink class="h-3.5 w-3.5" />
-                  </a>
-                  <span class="text-xs font-mono tabular-nums text-on-surface-variant w-16 text-right">
-                    {playlist.tracks?.total || 0}
+            <M3ListItem
+              href={spotifyUrl}
+              target="_blank"
+              title={playlist.name || 'Untitled Playlist'}
+              subtitle={ownerName}
+              class="group"
+            >
+              {#snippet leading()}
+                <div class="flex items-center gap-3">
+                  <span class="w-5 text-center font-mono tabular-nums text-xs font-semibold text-on-surface-variant group-hover:text-secondary transition-colors">
+                    {idx + 1}
                   </span>
+                  <M3Shape
+                    shape={idx === 0 ? 'cookie7' : 'squircle'}
+                    size={42}
+                    src={playlistCover}
+                    alt={playlist.name || 'Playlist'}
+                  />
                 </div>
-              </div>
-            </div>
+              {/snippet}
+
+              {#snippet trailing()}
+                <ExternalLink class="h-3.5 w-3.5 text-on-surface-variant opacity-0 group-hover:opacity-100 transition-opacity" />
+                <span class="text-xs font-mono tabular-nums text-on-surface-variant text-right">
+                  {playlist.tracks?.total || 0}
+                </span>
+              {/snippet}
+            </M3ListItem>
           {/each}
-        {/if}
+        </M3ListGroup>
       </div>
-    </div>
-  </GlassCard>
+    {/if}
+  </M3Card>
 </div>
