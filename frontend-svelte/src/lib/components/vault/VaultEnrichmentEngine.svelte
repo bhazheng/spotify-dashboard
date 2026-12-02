@@ -169,12 +169,26 @@
           // Persist enriched metadata back to D1 track record
           await apiFetch(`/api/vault/tracks/${encodeURIComponent(fullUri)}`, {
             method: 'PUT',
+            accessToken: authStore.accessToken,
             body: JSON.stringify({
               album_image_url: imgUrl ?? null,
               audio_preview_url: previewUrl ?? null,
               needs_enrichment: 0
             })
           }).catch(() => {});
+
+          // Also persist album cover art into D1 albums table so Top Albums & Album Deep Dive load instantly
+          if (imgUrl && item.album?.name && item.artists?.[0]?.name) {
+            await apiFetch('/api/vault/albums', {
+              method: 'POST',
+              accessToken: authStore.accessToken,
+              body: JSON.stringify({
+                name: item.album.name,
+                artist: item.artists[0].name,
+                imageUrl: imgUrl
+              })
+            }).catch(() => {});
+          }
         }
 
         enrichedCount = Math.min(ids.length, i + chunk.length);

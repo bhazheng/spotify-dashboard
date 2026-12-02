@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { ChevronDown, ChevronUp, Disc3 } from 'lucide-svelte';
   import { apiFetch } from '$lib/api/client';
   import { authStore } from '$lib/stores/auth.svelte';
@@ -14,6 +15,13 @@
   } from '$lib/components/ui';
   import type { AlbumSummary, DateRangeFilter, EnrichedTrackPayload } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
+
+  interface AlbumPreviewPayload {
+    id?: string | null;
+    name?: string | null;
+    artist?: string | null;
+    imageUrl?: string | null;
+  }
 
   interface Props {
     data?: AlbumSummary[] | null;
@@ -37,12 +45,35 @@
     onRetry
   }: Props = $props();
 
+  const ALBUM_ART_CACHE_KEY = 'sv_album_art_v1';
+
+  function loadCachedAlbumArt(): Record<string, string> {
+    if (typeof sessionStorage === 'undefined') return {};
+    try {
+      const raw = sessionStorage.getItem(ALBUM_ART_CACHE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveCachedAlbumArt(map: Record<string, string>) {
+    if (typeof sessionStorage === 'undefined') return;
+    try {
+      sessionStorage.setItem(ALBUM_ART_CACHE_KEY, JSON.stringify(map));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
   let internalData = $state<AlbumSummary[] | null>(null);
   let internalLoading = $state(false);
   let internalError = $state<string | null>(null);
 
   let showAll = $state(false);
-  let albumImages = $state<Record<string, string>>({});
+  let albumImages = $state<Record<string, string>>(loadCachedAlbumArt());
   const requestedKeys = new Set<string>();
 
   let effectiveData = $derived(data !== undefined ? data : internalData);
@@ -64,53 +95,86 @@
   }
 
   $effect(() => {
-    if (autoFetch && data === undefined) {
-      void userId;
-      void dateRange?.start;
-      void dateRange?.end;
-      loadStandalone();
+    const shouldFetch = autoFetch && data === undefined;
+    void userId;
+    void dateRange?.start;
+    void dateRange?.end;
+    if (shouldFetch) {
+      untrack(() => {
+        void loadStandalone();
+      });
     }
   });
 
-  // Staggered non-blocking album art enrichment for visible cards lacking imageUrl
-  $effect(() => {
-    const token = authStore.accessToken;
-    const targets = displayedAlbums.slice(0, showAll ? 36 : 8);
-    if (!targets.length) return;
+  async function fetchAlbumArt(album: AlbumSummary, idx: number, token?: string | null) {
+    const key = `${album.name}:::${album.artist}`;
+    if (album.imageUrl || albumImages[key] || requestedKeys.has(key)) return;
+    requestedKeys.add(key);
 
-    let cancelled = false;
-    const timers: ReturnType<typeof setTimeout>[] = [];
+    const delay = idx < 8 ? idx * 110 : 180 + Math.min((idx - 8) * 60, 1200);
+    if (delay > 0) {
+      await new Promise((r) => setTimeout(r, delay));
+    }
 
-    targets.forEach((album, idx) => {
-      const key = `${album.name}:::${album.artist}`;
-      if (album.imageUrl || albumImages[key] || requestedKeys.has(key)) return;
-      requestedKeys.add(key);
+    try {
+      const albumQuery = encodeURIComponent(album.name);
+      const artistQuery = encodeURIComponent(album.artist);
+      let imageUrl: string | null | undefined = null;
 
-      const timer = setTimeout(async () => {
-        if (cancelled) return;
-        try {
-          const query = encodeURIComponent(album.topTrack || album.name);
-          const artist = encodeURIComponent(album.artist);
-          const payload = await apiFetch<EnrichedTrackPayload | null>(
-            `/api/spotify/track-preview?track=${query}&artist=${artist}`,
-            { accessToken: token }
-          );
-          if (!cancelled && payload?.albumImageUrl) {
-            albumImages = { ...albumImages, [key]: payload.albumImageUrl };
-          }
-        } catch {
-          // Non-fatal art lookup failure
+      const albumPayload = await apiFetch<AlbumPreviewPayload | null>(
+        `/api/spotify/album-preview?album=${albumQuery}&artist=${artistQuery}`,
+        { accessToken: token }
+      ).catch(() => null);
+
+      imageUrl = albumPayload?.imageUrl;
+
+      // Fallback to track-preview if album search had no cover and topTrack is known
+      if (!imageUrl && album.topTrack) {
+        const trackPayload = await apiFetch<EnrichedTrackPayload | null>(
+          `/api/spotify/track-preview?track=${encodeURIComponent(album.topTrack)}&artist=${artistQuery}`,
+          { accessToken: token }
+        ).catch(() => null);
+        imageUrl = trackPayload?.albumImageUrl;
+      }
+
+      if (imageUrl) {
+        const nextMap = { ...albumImages, [key]: imageUrl };
+        albumImages = nextMap;
+        saveCachedAlbumArt(nextMap);
+      } else {
+        // Allow retry on next view if Spotify temporarily returned null/429
+        requestedKeys.delete(key);
+      }
+    } catch {
+      requestedKeys.delete(key);
+    }
+  }
+
+  function observeAlbumCard(node: HTMLElement, params: { album: AlbumSummary; idx: number; hasImg: boolean }) {
+    if (params.hasImg) return;
+    const token = untrack(() => authStore.accessToken);
+    if (params.idx < 8) {
+      void fetchAlbumArt(params.album, params.idx, token);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          void fetchAlbumArt(params.album, params.idx, untrack(() => authStore.accessToken));
+          observer.disconnect();
         }
-      }, idx * 140);
+      },
+      { rootMargin: '180px' }
+    );
+    observer.observe(node);
 
-      timers.push(timer);
-    });
-
-    return () => {
-      cancelled = true;
-      timers.forEach((t) => clearTimeout(t));
+    return {
+      destroy() {
+        observer.disconnect();
+      }
     };
-  });
+  }
 
   function handleRetry() {
     if (onRetry) {
@@ -180,6 +244,7 @@
             {@const finalImg = album.imageUrl || albumImages[key]}
             <button
               type="button"
+              use:observeAlbumCard={{ album, idx, hasImg: Boolean(finalImg) }}
               onclick={() => onSelectAlbum?.({ name: album.name, artist: album.artist })}
               class="m3-state-layer group relative rounded-[24px] hover:rounded-[28px] p-3 bg-surface-container-high hover:bg-surface-container-highest hover:-translate-y-1 active:scale-[0.98] transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] flex flex-col justify-between text-left cursor-pointer"
             >

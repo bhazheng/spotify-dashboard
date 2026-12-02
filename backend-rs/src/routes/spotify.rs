@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use worker::{Method, Request, Response, RouteContext};
 
 use crate::auth::resolve_identity;
+use crate::d1_utils::d1_run;
 use crate::spotify::spotify_fetch;
 use crate::types::current_time_ms;
 
@@ -855,6 +856,121 @@ fn format_album_preview(alb: &Value, include_genres: bool) -> Value {
     })
 }
 
+fn pick_best_album_match<'a>(
+    items: &'a [Value],
+    target_album: &str,
+    target_artist: Option<&str>,
+) -> Option<&'a Value> {
+    if items.is_empty() {
+        return None;
+    }
+    let norm_album = target_album.trim().to_ascii_lowercase();
+    let norm_artist = target_artist
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
+
+    let mut best_idx = 0usize;
+    let mut best_score = -1i32;
+
+    for (idx, item) in items.iter().enumerate() {
+        let name = item
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        let has_img = item
+            .get("images")
+            .and_then(|i| i.get(0))
+            .and_then(|x| x.get("url"))
+            .and_then(|u| u.as_str())
+            .is_some();
+
+        let mut score = if has_img { 1 } else { 0 };
+        if name == norm_album {
+            score += 6;
+        } else if !norm_album.is_empty() && (name.contains(&norm_album) || norm_album.contains(&name)) {
+            score += 3;
+        }
+
+        if let Some(ref art) = norm_artist {
+            let artist_matches = item
+                .get("artists")
+                .and_then(|a| a.as_array())
+                .map(|arr| {
+                    arr.iter().any(|entry| {
+                        let a_name = entry
+                            .get("name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .trim()
+                            .to_ascii_lowercase();
+                        a_name == *art || a_name.contains(art) || art.contains(&a_name)
+                    })
+                })
+                .unwrap_or(false);
+            if artist_matches {
+                score += 5;
+            }
+        }
+
+        if score > best_score {
+            best_score = score;
+            best_idx = idx;
+        }
+    }
+
+    items.get(best_idx)
+}
+
+async fn persist_album_art_to_d1(
+    env: &worker::Env,
+    album_name: &str,
+    artist_name: &str,
+    payload: &Value,
+) {
+    let image_url = payload
+        .get("imageUrl")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty());
+    let release_date = payload
+        .get("releaseDate")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty());
+
+    if image_url.is_none() && release_date.is_none() {
+        return;
+    }
+
+    let Ok(db) = env.d1("DB") else {
+        return;
+    };
+
+    let album_id = format!("{album_name}:::{artist_name}");
+    let _ = d1_run(
+        &db,
+        "INSERT OR IGNORE INTO artists (name) VALUES (?)",
+        &[json!(artist_name)],
+    )
+    .await;
+    let _ = d1_run(
+        &db,
+        "INSERT INTO albums (id, name, artist, image_url, release_date)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           image_url = COALESCE(excluded.image_url, albums.image_url),
+           release_date = COALESCE(excluded.release_date, albums.release_date)",
+        &[
+            json!(album_id),
+            json!(album_name),
+            json!(artist_name),
+            json!(image_url),
+            json!(release_date),
+        ],
+    )
+    .await;
+}
+
 /// 10. `GET /api/spotify/album-preview` & `GET /spotify/album-preview`
 pub async fn handle_album_preview(req: Request, ctx: RouteContext<()>) -> worker::Result<Response> {
     let ident = resolve_identity(&req, &ctx.env).await;
@@ -876,8 +992,19 @@ pub async fn handle_album_preview(req: Request, ctx: RouteContext<()>) -> worker
             )
             .await
             {
+                let formatted = format_album_preview(&album_obj, true);
+                if let (Some(alb), Some(art)) = (
+                    album_name
+                        .as_deref()
+                        .or_else(|| formatted.get("name").and_then(|v| v.as_str())),
+                    artist_name
+                        .as_deref()
+                        .or_else(|| formatted.get("artist").and_then(|v| v.as_str())),
+                ) {
+                    persist_album_art_to_d1(&ctx.env, alb, art, &formatted).await;
+                }
                 return json_with_cache(
-                    &format_album_preview(&album_obj, true),
+                    &formatted,
                     200,
                     "public, max-age=86400, stale-while-revalidate=604800",
                 );
@@ -886,14 +1013,24 @@ pub async fn handle_album_preview(req: Request, ctx: RouteContext<()>) -> worker
     }
 
     if let Some(alb_name) = album_name {
-        let raw_q = match artist_name {
-            Some(art) if !art.is_empty() => format!("album:{alb_name} artist:{art}"),
-            _ => format!("album:{alb_name}"),
+        let art_clean = artist_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+
+        // Attempt 1: structured album + artist search
+        let structured_q = match art_clean {
+            Some(art) => format!("album:{alb_name} artist:{art}"),
+            None => format!("album:{alb_name}"),
         };
-        let q = encode_uri_component(&raw_q);
+        let mut found_album: Option<Value> = None;
+
         if let Ok(Some(search_res)) = spotify_fetch::<Value>(
             &ctx.env,
-            &format!("/search?q={q}&type=album&limit=1"),
+            &format!(
+                "/search?q={}&type=album&limit=5",
+                encode_uri_component(&structured_q)
+            ),
             token,
             Method::Get,
             None,
@@ -901,17 +1038,58 @@ pub async fn handle_album_preview(req: Request, ctx: RouteContext<()>) -> worker
         )
         .await
         {
-            if let Some(found) = search_res
+            if let Some(items) = search_res
                 .get("albums")
                 .and_then(|a| a.get("items"))
-                .and_then(|i| i.get(0))
+                .and_then(|i| i.as_array())
             {
-                return json_with_cache(
-                    &format_album_preview(found, false),
-                    200,
-                    "public, max-age=86400, stale-while-revalidate=604800",
-                );
+                found_album = pick_best_album_match(items, &alb_name, art_clean).cloned();
             }
+        }
+
+        // Attempt 2: plain keyword fallback (handles self-titled & multi-word albums like "The 1975", "Harry Styles")
+        if found_album.is_none() {
+            let plain_q = match art_clean {
+                Some(art) if !art.eq_ignore_ascii_case(alb_name.trim()) => {
+                    format!("{alb_name} {art}")
+                }
+                _ => alb_name.clone(),
+            };
+            if let Ok(Some(search_res)) = spotify_fetch::<Value>(
+                &ctx.env,
+                &format!(
+                    "/search?q={}&type=album&limit=5",
+                    encode_uri_component(&plain_q)
+                ),
+                token,
+                Method::Get,
+                None,
+                2,
+            )
+            .await
+            {
+                if let Some(items) = search_res
+                    .get("albums")
+                    .and_then(|a| a.get("items"))
+                    .and_then(|i| i.as_array())
+                {
+                    found_album = pick_best_album_match(items, &alb_name, art_clean).cloned();
+                }
+            }
+        }
+
+        if let Some(found) = found_album {
+            let formatted = format_album_preview(&found, false);
+            if let Some(art) = art_clean
+                .or_else(|| formatted.get("artist").and_then(|v| v.as_str()))
+            {
+                persist_album_art_to_d1(&ctx.env, &alb_name, art, &formatted).await;
+            }
+            return json_with_cache(
+                &formatted,
+                200,
+                "public, max-age=86400, stale-while-revalidate=604800",
+            );
         }
     }
 

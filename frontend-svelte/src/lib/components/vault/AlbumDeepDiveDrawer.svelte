@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Clock, Disc3, Music, Trophy } from 'lucide-svelte';
   import { ApiError, apiFetch, vaultApi } from '$lib/api/client';
   import { authStore } from '$lib/stores/auth.svelte';
@@ -101,14 +102,17 @@
   }
 
   $effect(() => {
+    const album = selectedAlbum;
     void dateRange?.start;
     void dateRange?.end;
-    if (selectedAlbum) {
-      void loadAlbumDive(selectedAlbum);
-    } else {
-      data = null;
-      errorObj = null;
-    }
+    untrack(() => {
+      if (album) {
+        void loadAlbumDive(album);
+      } else {
+        data = null;
+        errorObj = null;
+      }
+    });
   });
 </script>
 

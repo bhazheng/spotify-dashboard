@@ -1144,9 +1144,10 @@ async fn compute_albums_sql(
             t.artist as artist,
             COUNT(p.track_uri) as plays,
             SUM(p.ms_played) as ms,
-            t.album_image_url as imageUrl
+            COALESCE(MAX(NULLIF(t.album_image_url, '')), MAX(NULLIF(a.image_url, ''))) as imageUrl
         FROM plays p
         JOIN tracks t ON p.track_uri = t.id
+        LEFT JOIN albums a ON a.id = (t.album_name || ':::' || t.artist)
         WHERE p.user_id = ? AND p.ms_played >= 20000 AND t.album_name IS NOT NULL AND t.album_name != ''
         {time_clause}
         GROUP BY t.album_name, t.artist
@@ -2483,6 +2484,12 @@ pub async fn handle_post_album(
 
     let album_id = format!("{name}:::{artist}");
     let db = ctx.env.d1("DB")?;
+    d1_run(
+        &db,
+        "INSERT OR IGNORE INTO artists (name) VALUES (?)",
+        &[json!(artist)],
+    )
+    .await?;
     d1_run(
         &db,
         "INSERT INTO albums (id, name, artist, image_url, release_date)
