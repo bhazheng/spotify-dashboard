@@ -20,7 +20,3 @@ export { default as ProgressBar } from './ProgressBar.svelte';
 export { default as Drawer } from './Drawer.svelte';
 export { default as ApiErrorCard } from './ApiErrorCard.svelte';
 export { default as Skeleton } from './Skeleton.svelte';
-
-// Compatibility wrappers for Wave 2 migration
-export { default as GlassCard } from './GlassCard.svelte';
-export { default as Pill } from './Pill.svelte';
