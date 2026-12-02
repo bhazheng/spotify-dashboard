@@ -30,7 +30,7 @@
 
 <aside
   aria-label="Section quick jump dock"
-  class="fixed right-2 sm:right-4 top-1/2 -translate-y-1/2 z-40 hidden md:flex flex-col gap-2 p-2 rounded-2xl border border-white/10 bg-[#1e1e1e]/80 backdrop-blur-2xl shadow-2xl ring-1 ring-white/5"
+  class="fixed right-2 sm:right-4 top-1/2 -translate-y-1/2 z-40 hidden md:flex flex-col gap-1.5 p-2 rounded-[28px] border border-outline-variant/50 bg-surface-container-high shadow-xl"
 >
   {#each SECTIONS as sec (sec.id)}
     {@const Icon = sec.icon}
@@ -39,19 +39,19 @@
       title={sec.label}
       aria-label={sec.label}
       onclick={() => scrollToSection(sec.id)}
-      class="h-8 w-8 rounded-xl flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-white/10 transition-all hover:scale-110 active:scale-95 cursor-pointer"
+      class="h-9 w-9 rounded-full hover:rounded-[12px] flex items-center justify-center text-on-surface-variant hover:text-on-primary-container hover:bg-primary-container transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105 active:scale-95 cursor-pointer"
     >
       <Icon class="h-4 w-4" />
     </button>
   {/each}
 
-  <div class="h-px bg-white/10 w-6 mx-auto my-1"></div>
+  <div class="h-px bg-outline-variant/50 w-5 mx-auto my-1"></div>
 
   <a
     href="/vault"
     title="Offline Data Vault"
     aria-label="Offline Data Vault"
-    class="h-8 w-8 rounded-xl flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all hover:scale-110 active:scale-95"
+    class="h-9 w-9 rounded-full hover:rounded-[12px] flex items-center justify-center text-on-surface-variant hover:text-on-secondary-container hover:bg-secondary-container transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105 active:scale-95"
   >
     <Database class="h-4 w-4" />
   </a>

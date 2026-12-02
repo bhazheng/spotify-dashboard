@@ -19,8 +19,8 @@
   }: Props = $props();
 
   const sizeClasses: Record<NonNullable<Props['size']>, string> = {
-    sm: 'px-2.5 sm:px-3 py-1 text-[10px] rounded-lg',
-    md: 'px-3 py-1.5 text-xs rounded-lg'
+    sm: 'px-3 sm:px-3.5 py-1.5 text-[11px]',
+    md: 'px-4 py-2 text-xs'
   };
 </script>
 
@@ -28,9 +28,11 @@
   {type}
   aria-pressed={active}
   class={cn(
-    'font-mono transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer select-none',
+    'font-sans font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer select-none active:scale-95',
     sizeClasses[size],
-    active ? 'pill-active shadow-sm shadow-primary/25' : 'pill-inactive',
+    active
+      ? 'pill-active rounded-[14px] shadow-sm'
+      : 'pill-inactive rounded-full',
     className
   )}
   {...rest}

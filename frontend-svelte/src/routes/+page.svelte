@@ -24,41 +24,41 @@
 
   <div class="space-y-6 sm:space-y-8">
     <!-- Hero Overview Header -->
-    <section id="section-overview" class="flex flex-col gap-4 sm:gap-6">
+    <section id="section-overview" class="flex flex-col gap-5 sm:gap-6">
       <GlassCard
         padding="lg"
-        class="border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4"
+        class="flex flex-col md:flex-row md:items-center justify-between gap-5"
       >
-        <div class="space-y-1">
+        <div class="space-y-1.5">
           <div class="flex items-center gap-2">
-            <span class="font-mono text-xs text-primary font-bold uppercase tracking-wider">
+            <span class="font-sans text-xs text-primary font-bold uppercase tracking-wider">
               Live Telemetry Deck
             </span>
-            <Badge variant="outline" class="text-[9px]">Audio OS</Badge>
+            <Badge variant="primary" class="text-[9px]">Audio OS</Badge>
           </div>
-          <h1 class="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground font-mono">
+          <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-[-0.025em] text-on-surface font-heading">
             Spotify Listening Analytics
           </h1>
-          <p class="text-xs sm:text-sm font-mono text-muted-foreground">
+          <p class="text-xs sm:text-sm font-sans text-on-surface-variant">
             Real-time top charts, sound spectrum distribution, and listening history.
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <div class="liquid-glass-card rounded-xl px-3 py-2 border border-white/10 text-right">
-            <span class="text-[9px] font-mono text-muted-foreground uppercase block">
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div class="bg-surface-container-high rounded-2xl px-4 py-2.5 border border-outline-variant/40 text-right">
+            <span class="text-[10px] font-sans font-semibold text-on-surface-variant uppercase tracking-wide block">
               Audio Engine
             </span>
-            <span class="text-xs font-mono font-bold text-primary flex items-center gap-1.5 justify-end">
+            <span class="text-xs font-mono tabular-nums font-bold text-primary flex items-center gap-1.5 justify-end mt-0.5">
               <span class="h-2 w-2 rounded-full bg-primary animate-pulse"></span>
               Ready (30s)
             </span>
           </div>
-          <div class="liquid-glass-card rounded-xl px-3 py-2 border border-white/10 text-right">
-            <span class="text-[9px] font-mono text-muted-foreground uppercase block">
+          <div class="bg-surface-container-high rounded-2xl px-4 py-2.5 border border-outline-variant/40 text-right">
+            <span class="text-[10px] font-sans font-semibold text-on-surface-variant uppercase tracking-wide block">
               Data Mode
             </span>
-            <span class="text-xs font-mono font-bold text-foreground">
+            <span class="text-xs font-mono font-bold text-on-surface block mt-0.5">
               Live PKCE
             </span>
           </div>
@@ -114,28 +114,28 @@
   <div class="py-12 sm:py-20 max-w-xl mx-auto space-y-6">
     <GlassCard
       padding="none"
-      class="border border-white/15 rounded-3xl shadow-2xl overflow-hidden backdrop-blur-3xl"
+      class="border border-outline-variant/50 rounded-[28px] shadow-2xl overflow-hidden"
     >
       <div class="pt-10 pb-10 px-6 sm:px-12 text-center space-y-6">
         <div
-          class="h-16 w-16 mx-auto rounded-2xl bg-primary/20 flex items-center justify-center border border-primary/40 text-primary"
+          class="h-16 w-16 mx-auto rounded-[22px] bg-primary-container flex items-center justify-center border border-primary/30 text-on-primary-container shadow-sm"
         >
-          <AudioWaveform class="h-8 w-8 animate-pulse" />
+          <AudioWaveform class="h-8 w-8" />
         </div>
 
-        <div class="space-y-2">
-          <h1 class="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-foreground">
+        <div class="space-y-2.5">
+          <h1 class="text-2xl sm:text-3xl font-extrabold font-heading tracking-[-0.025em] text-on-surface">
             spotify://analytics
           </h1>
-          <p class="text-xs sm:text-sm font-mono text-muted-foreground max-w-md mx-auto leading-relaxed">
-            A high-precision liquid acrylic audio dashboard for your personal Spotify listening history and analytics.
+          <p class="text-sm font-sans text-on-surface-variant max-w-md mx-auto leading-relaxed">
+            A Material 3 Expressive audio dashboard for your personal Spotify listening history, acoustic telemetry, and lifetime vault analytics.
           </p>
         </div>
 
-        <!-- API Telemetry Scope Badges (Solid Filled Gruvbox Style) -->
+        <!-- API Telemetry Scope Badges (Tonal M3 Expressive Chips) -->
         <div class="flex flex-wrap justify-center gap-2 pt-1">
           {#each AUTH_SCOPES as scope (scope)}
-            <Badge variant="primary" class="px-2 py-0.5">{scope}</Badge>
+            <Badge variant="primary" class="font-mono px-2.5 py-1">{scope}</Badge>
           {/each}
         </div>
 
@@ -145,7 +145,7 @@
             variant="primary"
             disabled={authStore.loading}
             onclick={() => authStore.login('/')}
-            class="w-full sm:w-auto shadow-lg"
+            class="w-full sm:w-auto shadow-md"
           >
             <LogIn class="h-4 w-4" />
             <span>{authStore.loading ? 'Checking session...' : 'Connect with Spotify'}</span>
@@ -153,11 +153,11 @@
         </div>
 
         {#if authStore.error}
-          <p class="text-xs font-mono text-destructive">{authStore.error}</p>
+          <p class="text-xs font-sans font-medium text-error">{authStore.error}</p>
         {/if}
 
-        <div class="flex items-center justify-center gap-2 text-[10px] font-mono text-muted-foreground pt-2">
-          <ShieldCheck class="h-3.5 w-3.5 text-primary" />
+        <div class="flex items-center justify-center gap-2 text-xs font-sans text-on-surface-variant pt-2">
+          <ShieldCheck class="h-4 w-4 text-primary" />
           <span>OAuth 2.0 PKCE • Strict read-only tokens</span>
         </div>
       </div>

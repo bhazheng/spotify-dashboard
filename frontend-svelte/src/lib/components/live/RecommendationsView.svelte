@@ -33,52 +33,56 @@
   });
 </script>
 
-<GlassCard padding="md" class="border border-white/10 shadow-lg overflow-hidden">
-  <div class="pb-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-    <div>
-      <h3 class="text-sm sm:text-base font-mono font-bold flex items-center gap-2 text-foreground">
-        <Compass class="h-4 w-4 text-accent" />
-        <span>Smart Recommendations</span>
-        {#if isLoading}
-          <Loader2 class="h-3 w-3 animate-spin text-muted-foreground ml-1" />
-        {/if}
-      </h3>
-      <p class="text-[11px] font-mono text-muted-foreground mt-0.5">
-        Algorithmic track discovery seeded by your current rotation (Max catalog depth)
-      </p>
+<GlassCard padding="md" class="overflow-hidden">
+  <div class="pb-3.5 border-b border-outline-variant/40 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="h-10 w-10 rounded-2xl bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0">
+        <Compass class="h-4.5 w-4.5" />
+      </div>
+      <div>
+        <h3 class="text-base sm:text-lg font-heading font-bold tracking-[-0.025em] flex items-center gap-2 text-on-surface">
+          <span>Smart Recommendations</span>
+          {#if isLoading}
+            <Loader2 class="h-3.5 w-3.5 animate-spin text-on-surface-variant" />
+          {/if}
+        </h3>
+        <p class="text-xs font-sans text-on-surface-variant mt-0.5">
+          Algorithmic track discovery seeded by your current rotation (max catalog depth)
+        </p>
+      </div>
     </div>
     <div class="flex items-center gap-2">
-      <Badge variant="primary" class="text-[8px]">{recommendedTracks.length} tracks</Badge>
-      <Badge variant="primary" class="text-[8px]">/v1/recommendations</Badge>
+      <Badge variant="primary" class="font-mono tabular-nums text-[9px]">{recommendedTracks.length} tracks</Badge>
+      <Badge variant="accent" class="font-mono text-[8px]">/v1/recommendations</Badge>
     </div>
   </div>
 
-  <div class="pt-3">
+  <div class="pt-4">
     <div class="max-h-[360px] overflow-y-auto pr-1 custom-scrollbar">
       {#if !isLoading && recommendedTracks.length === 0}
-        <div class="py-10 text-center text-xs font-mono text-muted-foreground">
+        <div class="py-10 text-center text-xs font-sans text-on-surface-variant">
           Connect Spotify with an active top rotation to unlock tailored track recommendations.
         </div>
       {:else}
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
           {#each recommendedTracks as track, idx (`${track.id}-${idx}`)}
             {@const isThisPlaying = audioStore.isPlaying && audioStore.playingTrackId === track.id}
             {@const albumArt = track.album?.images?.[0]?.url || FALLBACK_ART}
             <div
-              class="flex items-center gap-2.5 p-2 rounded-xl border transition-all liquid-glass-row group {isThisPlaying
-                ? 'bg-accent/15 border-accent/40'
-                : 'border-white/5 hover:border-accent/30'}"
+              class="flex items-center gap-2.5 p-2.5 rounded-2xl border transition-all liquid-glass-row group {isThisPlaying
+                ? 'bg-tertiary-container/45 border-tertiary/50'
+                : 'bg-surface-container-low/70 border-outline-variant/30 hover:border-tertiary/40'}"
             >
               <button
                 type="button"
                 onclick={() => audioStore.toggleTrack(track.id, track.preview_url)}
                 aria-label="Preview {track.name}"
-                class="relative h-10 w-10 rounded-lg overflow-hidden shrink-0 border border-white/10 bg-muted cursor-pointer shadow-sm"
+                class="relative h-10 w-10 rounded-xl overflow-hidden shrink-0 border border-outline-variant/50 bg-surface-container-high cursor-pointer shadow-sm"
               >
                 <img
                   src={albumArt}
                   alt={track.name}
-                  class="h-full w-full object-cover group-hover:scale-105 transition-transform"
+                  class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
                 <div
                   class="absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity {isThisPlaying
@@ -87,8 +91,8 @@
                 >
                   {#if isThisPlaying}
                     <div class="flex items-end gap-0.5 h-3">
-                      <span class="w-0.5 bg-accent animate-eq-1"></span>
-                      <span class="w-0.5 bg-accent animate-eq-2"></span>
+                      <span class="w-0.5 bg-tertiary animate-eq-1"></span>
+                      <span class="w-0.5 bg-tertiary animate-eq-2"></span>
                     </div>
                   {:else}
                     <Play class="h-3 w-3 text-white fill-white ml-0.5" />
@@ -101,9 +105,9 @@
                   <button
                     type="button"
                     onclick={() => audioStore.toggleTrack(track.id, track.preview_url)}
-                    class="font-semibold font-mono text-xs truncate transition-colors leading-tight cursor-pointer text-left {isThisPlaying
-                      ? 'text-accent font-bold'
-                      : 'text-foreground group-hover:text-accent'}"
+                    class="font-semibold font-sans text-xs truncate transition-colors leading-tight cursor-pointer text-left {isThisPlaying
+                      ? 'text-tertiary font-bold'
+                      : 'text-on-surface group-hover:text-tertiary'}"
                   >
                     {track.name}
                   </button>
@@ -112,16 +116,16 @@
                     target="_blank"
                     rel="noreferrer"
                     title="Open on Spotify"
-                    class="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 p-0.5"
+                    class="text-on-surface-variant hover:text-on-surface opacity-0 group-hover:opacity-100 transition-opacity shrink-0 p-1 rounded-full hover:bg-surface-container-highest"
                   >
                     <ExternalLink class="h-3 w-3" />
                   </a>
                 </div>
                 <div class="flex items-center justify-between gap-1 mt-0.5">
-                  <p class="text-[10px] text-muted-foreground truncate font-mono">
+                  <p class="text-[11px] text-on-surface-variant truncate font-sans">
                     {track.artists?.map((a) => a.name).join(', ')}
                   </p>
-                  <span class="text-[9px] font-mono text-muted-foreground/80 shrink-0">
+                  <span class="text-[10px] font-mono tabular-nums text-on-surface-variant/85 shrink-0">
                     {formatDuration(track.duration_ms || 0)}
                   </span>
                 </div>

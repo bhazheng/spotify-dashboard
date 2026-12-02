@@ -39,7 +39,7 @@
 
 {#if open}
   <div
-    class="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm transition-opacity"
+    class="fixed inset-0 z-50 flex justify-end bg-black/65 transition-opacity duration-200 ease-[var(--md-sys-motion-emphasized)]"
     role="dialog"
     aria-modal="true"
   >
@@ -52,11 +52,11 @@
 
     <aside
       class={cn(
-        'relative h-full w-full bg-[#1d2021]/95 backdrop-blur-2xl border-l border-[rgba(235,219,178,0.12)] shadow-2xl flex flex-col overflow-hidden',
+        'relative h-full w-full bg-surface-container-low border-l border-outline-variant/60 rounded-l-[28px] shadow-2xl flex flex-col overflow-hidden',
         widthClass
       )}
     >
-      <div class="flex items-start justify-between gap-4 p-4 sm:p-6 border-b border-white/10 shrink-0">
+      <div class="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-outline-variant/40 shrink-0">
         {#if header}
           <div class="min-w-0 flex-1">
             {@render header()}
@@ -64,12 +64,12 @@
         {:else}
           <div class="min-w-0 flex-1">
             {#if title}
-              <h2 class="text-base sm:text-lg font-mono font-bold text-foreground truncate">
+              <h2 class="text-lg sm:text-xl font-heading font-bold tracking-[-0.025em] text-on-surface truncate">
                 {title}
               </h2>
             {/if}
             {#if subtitle}
-              <p class="text-xs font-mono text-muted-foreground mt-0.5 truncate">
+              <p class="text-xs font-sans text-on-surface-variant mt-0.5 truncate">
                 {subtitle}
               </p>
             {/if}
@@ -80,13 +80,13 @@
           type="button"
           onclick={close}
           aria-label="Close drawer"
-          class="h-8 w-8 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer"
+          class="h-9 w-9 rounded-full bg-surface-container-high border border-outline-variant/50 hover:bg-surface-container-highest hover:rounded-[14px] flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] shrink-0 cursor-pointer active:scale-95"
         >
           <X class="h-4 w-4" />
         </button>
       </div>
 
-      <div class="flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar">
+      <div class="flex-1 overflow-y-auto p-5 sm:p-6 custom-scrollbar">
         {@render children?.()}
       </div>
     </aside>

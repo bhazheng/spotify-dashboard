@@ -12,13 +12,12 @@
   ];
 
   const PALETTE_COLORS = [
-    { badge: 'bg-[#fabd2f] text-[#282828] border-[#fabd2f]', bar: 'bg-[#fabd2f]' },
-    { badge: 'bg-[#8ec07c] text-[#282828] border-[#8ec07c]', bar: 'bg-[#8ec07c]' },
-    { badge: 'bg-[#fe8019] text-[#282828] border-[#fe8019]', bar: 'bg-[#fe8019]' },
-    { badge: 'bg-[#b8bb26] text-[#282828] border-[#b8bb26]', bar: 'bg-[#b8bb26]' },
-    { badge: 'bg-[#d3869b] text-[#282828] border-[#d3869b]', bar: 'bg-[#d3869b]' },
-    { badge: 'bg-[#83a598] text-[#282828] border-[#83a598]', bar: 'bg-[#83a598]' },
-    { badge: 'bg-[#fb4934] text-white border-[#fb4934]', bar: 'bg-[#fb4934]' }
+    { badge: 'bg-[#6de09f] text-[#00391f] border-[#6de09f]', bar: 'bg-[#6de09f]' },
+    { badge: 'bg-[#b7c4ff] text-[#1f2c61] border-[#b7c4ff]', bar: 'bg-[#b7c4ff]' },
+    { badge: 'bg-[#ffb599] text-[#5b1c00] border-[#ffb599]', bar: 'bg-[#ffb599]' },
+    { badge: 'bg-[#ffd97d] text-[#281b00] border-[#ffd97d]', bar: 'bg-[#ffd97d]' },
+    { badge: 'bg-[#f2a2e8] text-[#3d0e39] border-[#f2a2e8]', bar: 'bg-[#f2a2e8]' },
+    { badge: 'bg-[#7ad4f0] text-[#002c39] border-[#7ad4f0]', bar: 'bg-[#7ad4f0]' }
   ];
 
   let timeRange = $state<TimeRange>('medium_term');
@@ -62,24 +61,28 @@
   let dominantGenre = $derived(genres[0] || null);
 </script>
 
-<GlassCard padding="lg" class="border border-white/10 shadow-xl overflow-hidden">
-  <div class="pb-4 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div>
-      <h3 class="text-sm sm:text-base font-mono font-bold flex items-center gap-2 text-foreground">
-        <Tags class="h-4 w-4 text-primary" />
-        <span>Sound Palette &amp; Genre Spectrum</span>
-        {#if isLoading}
-          <Loader2 class="h-3 w-3 animate-spin text-muted-foreground ml-1" />
-        {/if}
-      </h3>
-      <p class="text-[11px] font-mono text-muted-foreground mt-0.5">
-        Micro-genres computed by server from your top artists rotation.
-      </p>
+<GlassCard padding="lg" class="overflow-hidden">
+  <div class="pb-4 border-b border-outline-variant/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="h-10 w-10 rounded-2xl bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+        <Tags class="h-4.5 w-4.5" />
+      </div>
+      <div>
+        <h3 class="text-base sm:text-lg font-heading font-bold tracking-[-0.025em] flex items-center gap-2 text-on-surface">
+          <span>Sound Palette &amp; Genre Spectrum</span>
+          {#if isLoading}
+            <Loader2 class="h-3.5 w-3.5 animate-spin text-on-surface-variant" />
+          {/if}
+        </h3>
+        <p class="text-xs font-sans text-on-surface-variant mt-0.5">
+          Micro-genres computed by server from your top artists rotation.
+        </p>
+      </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2.5">
       {#if dominantGenre}
-        <Badge variant="primary" class="hidden md:inline-flex capitalize px-2 py-0.5">
+        <Badge variant="primary" class="hidden md:inline-flex capitalize px-3 py-1">
           <Sparkles class="h-3 w-3" />
           Dominant: {dominantGenre.name}
         </Badge>
@@ -103,19 +106,19 @@
       />
     {:else}
       <!-- Primary Spectrum Stacked Bar -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between text-[11px] font-mono text-muted-foreground">
-          <span class="flex items-center gap-1.5 font-bold uppercase tracking-wider text-foreground">
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-sans text-on-surface-variant">
+          <span class="flex items-center gap-1.5 font-bold uppercase tracking-wider text-on-surface">
             <Layers class="h-3.5 w-3.5 text-primary" /> Primary Spectrum Distribution
           </span>
-          <span>{totalGenreCount} Unique Micro-genres</span>
+          <span class="font-mono tabular-nums">{totalGenreCount} Unique Micro-genres</span>
         </div>
 
-        <div class="h-3 w-full rounded-full overflow-hidden bg-black/40 border border-white/10 flex p-0.5 gap-0.5">
-          {#each genres.slice(0, 7) as genre, idx (genre.name)}
+        <div class="h-3.5 w-full rounded-full overflow-hidden bg-surface-container-lowest border border-outline-variant/40 flex p-0.5 gap-1">
+          {#each genres.slice(0, 6) as genre, idx (genre.name)}
             {@const color = PALETTE_COLORS[idx % PALETTE_COLORS.length]}
             <div
-              class="h-full rounded-sm transition-all duration-500 {color.bar}"
+              class="h-full rounded-full transition-all duration-500 ease-[var(--md-sys-motion-emphasized)] {color.bar}"
               style:width="{Math.max(5, genre.pct)}%"
               title="{genre.name}: {genre.pct}%"
             ></div>
@@ -125,23 +128,23 @@
 
       <!-- Dynamic Micro-Genre Pill Cloud -->
       <div class="space-y-3">
-        <span class="text-[10px] font-mono text-muted-foreground uppercase flex items-center gap-1">
-          <PieChart class="h-3 w-3 text-accent" /> Active Sub-genres &amp; Tags
+        <span class="text-xs font-sans font-semibold text-on-surface-variant uppercase tracking-wider flex items-center gap-1.5">
+          <PieChart class="h-3.5 w-3.5 text-tertiary" /> Active Sub-genres &amp; Tags
         </span>
 
         <div class="flex flex-wrap gap-2 max-h-[220px] overflow-y-auto custom-scrollbar p-1">
           {#each genres as genre, idx (genre.name)}
             {@const color = PALETTE_COLORS[idx % PALETTE_COLORS.length]}
             <span
-              class="inline-flex items-center text-[10px] font-mono capitalize px-2.5 py-1 rounded-lg border font-bold shadow-sm transition-transform hover:scale-105 cursor-default {color.badge}"
+              class="inline-flex items-center text-[11px] font-sans capitalize px-3 py-1.5 rounded-full hover:rounded-[12px] border font-bold shadow-sm transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] hover:scale-105 cursor-default {color.badge}"
             >
               <span>{genre.name}</span>
-              <span class="ml-1.5 opacity-75 text-[8px] font-normal">{genre.count}</span>
+              <span class="ml-1.5 font-mono tabular-nums opacity-80 text-[10px] font-semibold">{genre.count}</span>
             </span>
           {/each}
 
           {#if !isLoading && genres.length === 0}
-            <div class="w-full py-8 text-center text-xs font-mono text-muted-foreground">
+            <div class="w-full py-8 text-center text-xs font-sans text-on-surface-variant">
               No genre tags recorded in this time range.
             </div>
           {/if}
