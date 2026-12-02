@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
-  import { cn } from '$lib/utils/cn';
+  import M3Card from './M3Card.svelte';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     hoverable?: boolean;
@@ -16,23 +16,15 @@
     children,
     ...rest
   }: Props = $props();
-
-  const paddingClasses: Record<NonNullable<Props['padding']>, string> = {
-    none: '',
-    sm: 'p-4 sm:p-5',
-    md: 'p-5 sm:p-6',
-    lg: 'p-6 sm:p-7'
-  };
 </script>
 
-<div
-  class={cn(
-    'm3-card liquid-glass-card text-on-surface',
-    hoverable && 'liquid-glass-card-hover',
-    paddingClasses[padding],
-    className
-  )}
+<M3Card
+  variant="filled"
+  radius="xl"
+  {padding}
+  interactive={hoverable}
+  class={className}
   {...rest}
 >
   {@render children?.()}
-</div>
+</M3Card>

@@ -9,6 +9,6 @@
 </script>
 
 <div
-  class={cn('animate-pulse rounded-2xl bg-surface-container-high border border-outline-variant/25', className)}
+  class={cn('animate-pulse rounded-2xl bg-surface-container-high', className)}
   aria-hidden="true"
 ></div>

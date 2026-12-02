@@ -33,7 +33,7 @@
 <div
   role="tablist"
   class={cn(
-    'flex items-center gap-1 p-1 bg-surface-container-lowest/80 border border-outline-variant/60 rounded-full shrink-0',
+    'flex items-center gap-1 p-1 bg-surface-container-lowest rounded-full shrink-0',
     fullWidthOnMobile && 'w-full sm:w-auto justify-between sm:justify-start',
     className
   )}
@@ -46,12 +46,12 @@
       aria-selected={active}
       onclick={() => selectTab(item.id)}
       class={cn(
-        'relative text-center font-sans font-semibold cursor-pointer active:scale-95 transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)]',
+        'm3-state-layer relative text-center font-sans font-semibold cursor-pointer active:scale-95 transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)]',
         fullWidthOnMobile && 'flex-1 sm:flex-initial',
-        size === 'sm' ? 'px-3 sm:px-3.5 py-1 text-[11px]' : 'px-4 py-1.5 text-xs',
+        size === 'sm' ? 'px-3.5 py-1.5 text-[11px]' : 'px-4 py-2 text-xs',
         active
-          ? 'pill-active rounded-[14px] shadow-sm'
-          : 'rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high border border-transparent'
+          ? 'rounded-full bg-secondary-container text-on-secondary-container shadow-sm'
+          : 'rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
       )}
     >
       {item.label}
