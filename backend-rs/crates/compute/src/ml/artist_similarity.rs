@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use crate::fast_hash::{fast_map_with_capacity, FastHashMap};
 use crate::time::{round_1, round_4};
 use crate::types::{
     ArtistSimilarityResult, DateRangeFilter, PlayRecord, SimilarityCommunity, SimilarityEdge,
@@ -43,28 +44,31 @@ pub fn run_artist_similarity(
         filtered.sort_by_key(|p| p.ts);
     }
 
-    // 1. Aggregate artist play totals and select top VOCAB_LIMIT artists for PPMI context space
-    let mut artist_totals: HashMap<String, (u64, u64)> = HashMap::new();
+    // 1. Aggregate artist play totals without per-play String allocations
+    let mut artist_totals: FastHashMap<&str, (u64, u64)> = fast_map_with_capacity(2048);
     for p in &filtered {
-        let name = p.master_metadata_album_artist_name.trim().to_string();
+        let name = p.master_metadata_album_artist_name.trim();
         let entry = artist_totals.entry(name).or_insert((0, 0));
         entry.0 += 1;
         entry.1 += p.ms_played as u64;
     }
 
-    let mut ranked_artists: Vec<(String, u64, u64)> = artist_totals
+    let mut ranked_artists: Vec<(&str, u64, u64)> = artist_totals
         .into_iter()
         .map(|(n, (plays, ms))| (n, plays, ms))
         .collect();
-    ranked_artists.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    ranked_artists.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
 
-    let vocab_artists: Vec<(String, u64, u64)> =
-        ranked_artists.into_iter().take(VOCAB_LIMIT).collect();
+    let vocab_artists: Vec<(String, u64, u64)> = ranked_artists
+        .into_iter()
+        .take(VOCAB_LIMIT)
+        .map(|(n, plays, ms)| (n.to_string(), plays, ms))
+        .collect();
     let vocab_size = vocab_artists.len();
-    let artist_to_idx: HashMap<String, usize> = vocab_artists
+    let artist_to_idx: HashMap<&str, usize> = vocab_artists
         .iter()
         .enumerate()
-        .map(|(i, (name, _, _))| (name.clone(), i))
+        .map(|(i, (name, _, _))| (name.as_str(), i))
         .collect();
 
     // 2. Segment into 30-minute listening sessions and count artist & pair occurrences

@@ -1,4 +1,5 @@
 pub mod analytics;
+pub mod fast_hash;
 pub mod ml;
 pub mod time;
 pub mod types;

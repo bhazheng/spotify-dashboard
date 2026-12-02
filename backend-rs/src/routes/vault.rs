@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::rc::Rc;
 use std::time::Duration;
 
 use futures_util::future::join3;
@@ -11,7 +12,9 @@ use crate::auth::resolve_identity;
 use crate::cache::{
     canonical_cache_url, edge_cache_match, edge_cache_put, r2_get_json, r2_put_bytes, r2_put_json,
 };
-use crate::compute_bridge::{compute_analytics, extract_chart_metric, run_ml_model, MlParams};
+use crate::compute_bridge::{
+    compute_analytics_records, extract_chart_metric, run_ml_model_records, MlParams, PlayRecord,
+};
 use crate::d1_utils::{
     build_multi_row_insert, d1_batch_execute, d1_query, d1_run, prepare_stmt, sanitize_identifier,
     SqlStatement,
@@ -20,8 +23,7 @@ use crate::routes::d1::decode_uri_component;
 use crate::spotify::spotify_fetch;
 use crate::types::{
     civil_from_days, current_time_ms, day_of_week_from_days, days_from_civil, format_date_utc,
-    format_iso_utc, parse_iso8601_millis, ClientTimezoneInfo, DateRangeFilter, PlayLog,
-    TimestampValue,
+    format_iso_utc, parse_iso8601_millis, ClientTimezoneInfo, DateRangeFilter,
 };
 
 const PLAYS_CACHE_TTL_MS: i64 = 15 * 60 * 1000;
@@ -30,7 +32,7 @@ const D1_PLAY_CHUNK_SIZE: usize = 10_000;
 #[derive(Clone)]
 struct CachedUserPlays {
     cached_at_ms: i64,
-    plays: Vec<PlayLog>,
+    records: Rc<Vec<PlayRecord>>,
 }
 
 thread_local! {
@@ -169,10 +171,10 @@ struct D1PlayRow {
     spotify_track_uri: Option<String>,
 }
 
-impl From<D1PlayRow> for PlayLog {
+impl From<D1PlayRow> for PlayRecord {
     fn from(r: D1PlayRow) -> Self {
-        PlayLog {
-            ts: TimestampValue::Millis(r.ts),
+        PlayRecord {
+            ts: r.ts,
             ms_played: r.ms_played,
             master_metadata_album_artist_name: r.master_metadata_album_artist_name,
             master_metadata_track_name: r.master_metadata_track_name,
@@ -186,13 +188,14 @@ impl From<D1PlayRow> for PlayLog {
     }
 }
 
-/// Loads user plays in 10,000-row chunks with cooperative queue yielding (`Delay::from(0ms)`),
-/// caching results in hot isolate memory for 15 minutes.
+/// Loads user plays in 10,000-row chunks using O(log N) keyset cursor pagination on
+/// `idx_plays_unique_event(user_id, timestamp)` (eliminating O(N^2) OFFSET scans) and
+/// caches a zero-copy `Rc<Vec<PlayRecord>>` in hot isolate memory for 15 minutes.
 async fn load_plays_batched(
     db: &D1Database,
     user_id: &str,
     max_rows: Option<usize>,
-) -> Vec<PlayLog> {
+) -> (Rc<Vec<PlayRecord>>, bool) {
     let cache_key = format!(
         "{}_{}",
         user_id,
@@ -202,23 +205,24 @@ async fn load_plays_batched(
 
     let cached = ISOLATE_PLAYS_CACHE.with(|c| {
         c.borrow().get(&cache_key).and_then(|entry| {
-            if now - entry.cached_at_ms < PLAYS_CACHE_TTL_MS && !entry.plays.is_empty() {
-                Some(entry.plays.clone())
+            if now - entry.cached_at_ms < PLAYS_CACHE_TTL_MS && !entry.records.is_empty() {
+                Some(Rc::clone(&entry.records))
             } else {
                 None
             }
         })
     });
-    if let Some(plays) = cached {
-        return plays;
+    if let Some(records) = cached {
+        return (records, true);
     }
 
-    let mut collected: Vec<PlayLog> = Vec::new();
-    let mut offset: usize = 0;
+    let mut collected: Vec<PlayRecord> = Vec::new();
+    let mut cursor_ts: Option<i64> = None;
+    let mut complete = true;
 
-    // When `max_rows` is capped (e.g. 25,000 for ML), pull newest first then reverse to chronological order.
     let newest_first = max_rows.is_some();
     let order_dir = if newest_first { "DESC" } else { "ASC" };
+    let cursor_op = if newest_first { "<" } else { ">" };
 
     loop {
         let remaining = max_rows.map(|m| m.saturating_sub(collected.len()));
@@ -229,65 +233,104 @@ async fn load_plays_batched(
             .map(|r| r.min(D1_PLAY_CHUNK_SIZE))
             .unwrap_or(D1_PLAY_CHUNK_SIZE);
 
-        let sql = format!(
-            "SELECT
-                p.timestamp as ts,
-                p.ms_played,
-                COALESCE(t.name, '') as master_metadata_track_name,
-                COALESCE(t.artist, '') as master_metadata_album_artist_name,
-                t.album_name as master_metadata_album_album_name,
-                COALESCE(NULLIF(t.album_image_url, ''), a.image_url) as album_image_url,
-                p.reason_start,
-                CASE
-                    WHEN (p.reason_end IS NULL OR p.reason_end = '') AND p.is_skip = 1 THEN 'fwdbtn'
-                    ELSE p.reason_end
-                END as reason_end,
-                p.platform,
-                COALESCE(NULLIF(t.spotify_uri, ''), p.track_uri) as spotify_track_uri
-            FROM plays p
-            JOIN tracks t ON p.track_uri = t.id
-            LEFT JOIN artists a ON t.artist = a.name
-            WHERE p.user_id = ?
-            ORDER BY p.timestamp {order_dir}
-            LIMIT ? OFFSET ?"
-        );
+        let (sql, params) = if let Some(last_ts) = cursor_ts {
+            (
+                format!(
+                    "SELECT
+                        p.timestamp as ts,
+                        p.ms_played,
+                        COALESCE(t.name, '') as master_metadata_track_name,
+                        COALESCE(t.artist, '') as master_metadata_album_artist_name,
+                        t.album_name as master_metadata_album_album_name,
+                        NULLIF(t.album_image_url, '') as album_image_url,
+                        p.reason_start,
+                        CASE
+                            WHEN (p.reason_end IS NULL OR p.reason_end = '') AND p.is_skip = 1 THEN 'fwdbtn'
+                            ELSE p.reason_end
+                        END as reason_end,
+                        p.platform,
+                        COALESCE(NULLIF(t.spotify_uri, ''), p.track_uri) as spotify_track_uri
+                    FROM plays p
+                    JOIN tracks t ON p.track_uri = t.id
+                    WHERE p.user_id = ? AND p.timestamp {cursor_op} ?
+                    ORDER BY p.timestamp {order_dir}
+                    LIMIT ?"
+                ),
+                vec![json!(user_id), json!(last_ts), json!(batch_limit as i64)],
+            )
+        } else {
+            (
+                format!(
+                    "SELECT
+                        p.timestamp as ts,
+                        p.ms_played,
+                        COALESCE(t.name, '') as master_metadata_track_name,
+                        COALESCE(t.artist, '') as master_metadata_album_artist_name,
+                        t.album_name as master_metadata_album_album_name,
+                        NULLIF(t.album_image_url, '') as album_image_url,
+                        p.reason_start,
+                        CASE
+                            WHEN (p.reason_end IS NULL OR p.reason_end = '') AND p.is_skip = 1 THEN 'fwdbtn'
+                            ELSE p.reason_end
+                        END as reason_end,
+                        p.platform,
+                        COALESCE(NULLIF(t.spotify_uri, ''), p.track_uri) as spotify_track_uri
+                    FROM plays p
+                    JOIN tracks t ON p.track_uri = t.id
+                    WHERE p.user_id = ?
+                    ORDER BY p.timestamp {order_dir}
+                    LIMIT ?"
+                ),
+                vec![json!(user_id), json!(batch_limit as i64)],
+            )
+        };
 
-        let rows = match d1_query::<D1PlayRow>(
-            db,
-            &sql,
-            &[json!(user_id), json!(batch_limit as i64), json!(offset as i64)],
-        )
-        .await
-        {
+        let rows = match d1_query::<D1PlayRow>(db, &sql, &params).await {
             Ok(r) => r,
-            Err(_) => break,
+            Err(_) => {
+                // Single brief backoff retry for transient D1 burst overload
+                Delay::from(Duration::from_millis(250)).await;
+                match d1_query::<D1PlayRow>(db, &sql, &params).await {
+                    Ok(r) => r,
+                    Err(_) => {
+                        complete = false;
+                        break;
+                    }
+                }
+            }
         };
 
         let fetched = rows.len();
-        collected.extend(rows.into_iter().map(PlayLog::from));
+        if let Some(last) = rows.last() {
+            cursor_ts = Some(last.ts);
+        }
+        collected.extend(rows.into_iter().map(PlayRecord::from));
 
         if fetched < batch_limit {
             break;
         }
-        offset += fetched;
-        Delay::from(Duration::from_millis(0)).await;
+        // Light cooperative pacing prevents tripping D1's 10-second burst resource limiter
+        Delay::from(Duration::from_millis(20)).await;
     }
 
     if newest_first {
         collected.reverse();
     }
 
-    ISOLATE_PLAYS_CACHE.with(|c| {
-        c.borrow_mut().insert(
-            cache_key,
-            CachedUserPlays {
-                cached_at_ms: current_time_ms(),
-                plays: collected.clone(),
-            },
-        );
-    });
+    let records = Rc::new(collected);
+    if complete && !records.is_empty() {
+        ISOLATE_PLAYS_CACHE.with(|c| {
+            c.borrow_mut().insert(
+                cache_key,
+                CachedUserPlays {
+                    cached_at_ms: current_time_ms(),
+                    records: Rc::clone(&records),
+                },
+            );
+        });
+    }
 
-    collected
+    (records, complete)
 }
 
 // ============================================================================
@@ -719,8 +762,15 @@ pub async fn handle_analytics(req: Request, ctx: RouteContext<()>) -> worker::Re
         return json_with_cache(&payload, 200, "no-cache");
     }
 
-    // Batched D1 play loading -> compute_bridge::compute_analytics
-    let all_plays = load_plays_batched(&db, &user_id, None).await;
+    // Batched D1 play loading -> compute_bridge::compute_analytics_records
+    let (all_plays, is_complete) = load_plays_batched(&db, &user_id, None).await;
+    if !is_complete {
+        return json_with_cache(
+            &json!({ "error": "D1 temporarily busy loading full history. Please retry." }),
+            503,
+            "no-cache",
+        );
+    }
     if all_plays.is_empty() {
         return json_with_cache(&Value::Null, 200, "no-cache");
     }
@@ -738,7 +788,7 @@ pub async fn handle_analytics(req: Request, ctx: RouteContext<()>) -> worker::Re
         time_zone: Some("UTC".to_string()),
     };
 
-    let full_analytics = compute_analytics(&all_plays, date_range.as_ref(), Some(&timezone));
+    let full_analytics = compute_analytics_records(&all_plays, date_range.as_ref(), Some(&timezone));
     let chart_opt = if chart.is_empty() {
         None
     } else {
@@ -1769,6 +1819,10 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
     let r2_key = format!("models-v2/{user_id}/{model}{tz_suffix}.json");
     let cache_url = canonical_cache_url(req.url()?.as_str(), &user_id);
 
+    if let Some(hit) = edge_cache_match(&cache_url, 86400).await {
+        return Ok(hit);
+    }
+
     if is_standard_all_time {
         if let Some(cached_val) = r2_get_json::<Value>(&ctx.env, &r2_key).await {
             edge_cache_put(&cache_url, &cached_val.to_string(), 86400).await;
@@ -1782,8 +1836,15 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
         }
     }
 
-    // Load FULL listening history (cached in L1 ISOLATE_PLAYS_CACHE via 10k-row yielded chunks)
-    let all_plays = load_plays_batched(&db, &user_id, None).await;
+    // Load FULL listening history (zero-copy Rc<Vec<PlayRecord>> in L1 ISOLATE_PLAYS_CACHE)
+    let (all_plays, is_complete) = load_plays_batched(&db, &user_id, None).await;
+    if !is_complete {
+        return json_with_cache(
+            &json!({ "error": "D1 temporarily busy loading full history. Please retry." }),
+            503,
+            "no-cache",
+        );
+    }
     if all_plays.is_empty() {
         return json_with_cache(&Value::Null, 200, "no-cache");
     }
@@ -1797,7 +1858,7 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
         })
     };
 
-    let result = match run_ml_model(&model, &all_plays, date_range.as_ref(), ml_params_opt.as_ref()) {
+    let result = match run_ml_model_records(&model, &all_plays, date_range.as_ref(), ml_params_opt.as_ref()) {
         Ok(val) => val,
         Err(msg) => {
             return Response::from_json(&json!({ "error": msg })).map(|r| r.with_status(400));

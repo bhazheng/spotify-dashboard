@@ -29,6 +29,6 @@ getrandom = { version = "0.2", features = ["js"] }
 syn = { version = "2", features = ["full"] }
 
 [profile.release]
-opt-level = "s"
+opt-level = 3
 lto = true
 strip = true

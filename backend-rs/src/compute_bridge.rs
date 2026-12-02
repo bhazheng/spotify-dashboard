@@ -120,15 +120,23 @@ fn build_ml_params_value(
     Value::Object(map)
 }
 
+pub fn compute_analytics_records(
+    records: &[PlayRecord],
+    date_range: Option<&DateRangeFilter>,
+    timezone: Option<&ClientTimezoneInfo>,
+) -> VaultAnalyticsResult {
+    let dr = to_compute_date_range(date_range);
+    let tz = to_compute_timezone(timezone);
+    spotify_vault_compute::compute_vault_analytics(records, dr, tz.as_ref(), current_time_ms())
+}
+
 pub fn compute_analytics(
     plays: &[PlayLog],
     date_range: Option<&DateRangeFilter>,
     timezone: Option<&ClientTimezoneInfo>,
 ) -> VaultAnalyticsResult {
     let records = play_logs_to_records(plays);
-    let dr = to_compute_date_range(date_range);
-    let tz = to_compute_timezone(timezone);
-    spotify_vault_compute::compute_vault_analytics(&records, dr, tz.as_ref(), current_time_ms())
+    compute_analytics_records(&records, date_range, timezone)
 }
 
 pub fn extract_chart_metric(analytics: &VaultAnalyticsResult, chart: Option<&str>) -> Value {
@@ -228,6 +236,16 @@ pub fn run_sound_capsule(
     )
 }
 
+pub fn run_ml_model_records(
+    model: &str,
+    records: &[PlayRecord],
+    date_range: Option<&DateRangeFilter>,
+    params: Option<&MlParams>,
+) -> Result<Value, String> {
+    let params_val = build_ml_params_value(date_range, params);
+    spotify_vault_compute::run_ml_model(model, records, &params_val, current_time_ms())
+}
+
 pub fn run_ml_model(
     model: &str,
     plays: &[PlayLog],
@@ -235,8 +253,7 @@ pub fn run_ml_model(
     params: Option<&MlParams>,
 ) -> Result<Value, String> {
     let records = play_logs_to_records(plays);
-    let params_val = build_ml_params_value(date_range, params);
-    spotify_vault_compute::run_ml_model(model, &records, &params_val, current_time_ms())
+    run_ml_model_records(model, &records, date_range, params)
 }
 
 #[cfg(test)]

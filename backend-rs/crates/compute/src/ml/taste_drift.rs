@@ -1,24 +1,25 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 use chrono::Datelike;
 
+use crate::fast_hash::{fast_map_with_capacity, FastHashMap};
 use crate::time::{round_1, utc_datetime};
 use crate::types::{
     DateRangeFilter, DriftArtistShift, DriftPeriodPoint, PlayRecord, TasteDriftResult,
     TastePivotPoint,
 };
 
-struct PeriodBucket {
-    artist_counts: HashMap<String, u64>,
+struct PeriodBucket<'a> {
+    artist_counts: FastHashMap<&'a str, u64>,
     total_plays: u64,
 }
 
 /// Exact Jensen-Shannon Divergence (base 2, bounded in [0.0, 1.0]) between two discrete
 /// artist probability distributions.
 fn jensen_shannon_divergence(
-    prev: &HashMap<String, u64>,
+    prev: &FastHashMap<&str, u64>,
     prev_total: u64,
-    curr: &HashMap<String, u64>,
+    curr: &FastHashMap<&str, u64>,
     curr_total: u64,
 ) -> f64 {
     if prev_total == 0 || curr_total == 0 {
@@ -27,11 +28,11 @@ fn jensen_shannon_divergence(
     let pt = prev_total as f64;
     let ct = curr_total as f64;
     let mut keys: HashSet<&str> = HashSet::with_capacity(prev.len() + curr.len());
-    for k in prev.keys() {
-        keys.insert(k.as_str());
+    for &k in prev.keys() {
+        keys.insert(k);
     }
-    for k in curr.keys() {
-        keys.insert(k.as_str());
+    for &k in curr.keys() {
+        keys.insert(k);
     }
 
     let mut jsd = 0.0f64;
@@ -51,7 +52,7 @@ fn jensen_shannon_divergence(
 
 /// Pielou's Evenness Index (`H / ln(K)`) in `0..=100`: measures how evenly listening
 /// is distributed across artists in a quarter without saturating at 100% on high-volume quarters.
-fn normalized_entropy(counts: &HashMap<String, u64>, total: u64) -> u64 {
+fn normalized_entropy(counts: &FastHashMap<&str, u64>, total: u64) -> u64 {
     let k = counts.len();
     if total <= 1 || k <= 1 {
         return 0;
@@ -74,7 +75,7 @@ pub fn run_taste_drift(
     all_plays: &[PlayRecord],
     date_range: Option<DateRangeFilter>,
 ) -> TasteDriftResult {
-    let mut buckets: BTreeMap<String, PeriodBucket> = BTreeMap::new();
+    let mut buckets: BTreeMap<(i32, u32), PeriodBucket<'_>> = BTreeMap::new();
 
     for p in all_plays {
         if let Some(dr) = date_range {
@@ -82,29 +83,28 @@ pub fn run_taste_drift(
                 continue;
             }
         }
-        if p.ms_played < 20_000 || p.master_metadata_album_artist_name.trim().is_empty() {
+        let artist = p.master_metadata_album_artist_name.trim();
+        if p.ms_played < 20_000 || artist.is_empty() {
             continue;
         }
 
         let dt = utc_datetime(p.ts);
         let quarter = ((dt.month() - 1) / 3) + 1;
-        let period_key = format!("{:04}-Q{quarter}", dt.year());
+        let period_key = (dt.year(), quarter);
 
         let bucket = buckets.entry(period_key).or_insert_with(|| PeriodBucket {
-            artist_counts: HashMap::new(),
+            artist_counts: fast_map_with_capacity(256),
             total_plays: 0,
         });
-        *bucket
-            .artist_counts
-            .entry(p.master_metadata_album_artist_name.trim().to_string())
-            .or_insert(0) += 1;
+        *bucket.artist_counts.entry(artist).or_insert(0) += 1;
         bucket.total_plays += 1;
     }
 
     let min_bucket_plays: u64 = if all_plays.len() >= 1_000 { 25 } else { 4 };
-    let valid_periods: Vec<(String, PeriodBucket)> = buckets
+    let valid_periods: Vec<(String, PeriodBucket<'_>)> = buckets
         .into_iter()
         .filter(|(_, b)| b.total_plays >= min_bucket_plays)
+        .map(|((year, quarter), b)| (format!("{year:04}-Q{quarter}"), b))
         .collect();
 
     if valid_periods.is_empty() {
@@ -185,7 +185,7 @@ pub fn run_taste_drift(
             .artist_counts
             .iter()
             .max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))
-            .map(|(k, _)| k.clone())
+            .map(|(&k, _)| k.to_string())
             .unwrap_or_else(|| "Unknown".to_string());
         let is_pivot = pivot_indices.contains(&idx);
 
@@ -205,11 +205,11 @@ pub fn run_taste_drift(
         if is_pivot && idx > 0 {
             let (prev_period, prev_bucket) = &valid_periods[idx - 1];
             let mut all_artists: HashSet<&str> = HashSet::new();
-            for k in prev_bucket.artist_counts.keys() {
-                all_artists.insert(k.as_str());
+            for &k in prev_bucket.artist_counts.keys() {
+                all_artists.insert(k);
             }
-            for k in bucket.artist_counts.keys() {
-                all_artists.insert(k.as_str());
+            for &k in bucket.artist_counts.keys() {
+                all_artists.insert(k);
             }
 
             let mut shifts: Vec<DriftArtistShift> = all_artists

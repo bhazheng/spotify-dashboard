@@ -1,7 +1,6 @@
-use std::collections::HashMap;
-
 use chrono::{Datelike, Timelike};
 
+use crate::fast_hash::{fast_map_with_capacity, FastHashMap};
 use crate::time::offset_datetime;
 use crate::types::{
     ArchetypeDimension, DateRangeFilter, MusicSignature, PersonalityProfile, PlayRecord,
@@ -26,9 +25,9 @@ pub fn run_profiling_with_tz(
 ) -> PersonalityProfile {
     let offset_ms = -(tz_offset_minutes as i64) * 60_000;
 
-    let mut artist_counts: HashMap<&str, u64> = HashMap::new();
-    let mut track_counts: HashMap<&str, u64> = HashMap::new();
-    let mut decade_counts: HashMap<i32, u64> = HashMap::new();
+    let mut artist_counts: FastHashMap<&str, u64> = fast_map_with_capacity(2048);
+    let mut track_counts: FastHashMap<&str, u64> = fast_map_with_capacity(4096);
+    let mut decade_counts: FastHashMap<i32, u64> = fast_map_with_capacity(8);
     let mut valid_plays: Vec<(i64, i64)> = Vec::new();
 
     let mut total_plays: u64 = 0;
@@ -70,11 +69,12 @@ pub fn run_profiling_with_tz(
             *decade_counts.entry(decade).or_insert(0) += 1;
         }
 
-        let r = p.reason_end.as_deref().unwrap_or("").to_lowercase();
-        if r == "trackdone" || p.ms_played >= 30_000 {
+        let r = p.reason_end.as_deref().unwrap_or("");
+        let is_trackdone = r.eq_ignore_ascii_case("trackdone");
+        if is_trackdone || p.ms_played >= 30_000 {
             completed_plays += 1;
         }
-        if r == "fwdbtn" || (p.ms_played < 30_000 && r != "trackdone") {
+        if r.eq_ignore_ascii_case("fwdbtn") || (p.ms_played < 30_000 && !is_trackdone) {
             skipped_plays += 1;
         }
     }

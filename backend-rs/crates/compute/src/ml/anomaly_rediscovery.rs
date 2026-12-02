@@ -1,17 +1,52 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashSet};
 
-use crate::time::{format_ym, round_1, utc_datetime};
+use chrono::Datelike;
+
+use crate::fast_hash::{fast_map_with_capacity, FastHashMap};
+
+use crate::time::{round_1, utc_datetime};
 use crate::types::{Artifact, ArtifactStatus, DateRangeFilter, PlayRecord};
 
-struct TrackStat {
-    track_name: String,
-    artist_name: String,
-    album_name: Option<String>,
-    album_image_url: Option<String>,
-    uri: String,
+struct TrackStat<'a> {
+    track_name: &'a str,
+    artist_name: &'a str,
+    album_name: Option<&'a str>,
+    album_image_url: Option<&'a str>,
+    uri: &'a str,
     total_plays: u64,
     total_ms: u64,
-    monthly_counts: HashMap<String, u64>,
+    /// Compact monthly counts vec avoids 10k+ per-track HashMap allocations.
+    monthly_counts: Vec<(i32, u64)>,
+}
+
+impl<'a> TrackStat<'a> {
+    #[inline]
+    fn add_month(&mut self, ym_idx: i32) {
+        if let Some(last) = self.monthly_counts.last_mut() {
+            if last.0 == ym_idx {
+                last.1 += 1;
+                return;
+            }
+        }
+        if let Some(existing) = self.monthly_counts.iter_mut().find(|(m, _)| *m == ym_idx) {
+            existing.1 += 1;
+        } else {
+            self.monthly_counts.push((ym_idx, 1));
+        }
+    }
+}
+
+#[inline]
+fn ym_index_from_ts(ts_ms: i64) -> i32 {
+    let dt = utc_datetime(ts_ms);
+    dt.year() * 12 + (dt.month() as i32 - 1)
+}
+
+#[inline]
+fn format_ym_index(idx: i32) -> String {
+    let year = idx.div_euclid(12);
+    let month = idx.rem_euclid(12) + 1;
+    format!("{year:04}-{month:02}")
 }
 
 /// Historical Drop-Off Detector for Forgotten Gems across full multi-year catalogs,
@@ -20,8 +55,8 @@ pub fn run_rediscovery(
     all_plays: &[PlayRecord],
     date_range: Option<DateRangeFilter>,
 ) -> Vec<Artifact> {
-    let mut track_stats: HashMap<(String, String), TrackStat> = HashMap::new();
-    let mut all_months_set: BTreeSet<String> = BTreeSet::new();
+    let mut track_stats: FastHashMap<(&str, &str), TrackStat<'_>> = fast_map_with_capacity(4096);
+    let mut all_months_set: BTreeSet<i32> = BTreeSet::new();
     let mut has_plays = false;
 
     for p in all_plays {
@@ -32,40 +67,40 @@ pub fn run_rediscovery(
         }
         has_plays = true;
 
-        let ym = format_ym(&utc_datetime(p.ts));
-        all_months_set.insert(ym.clone());
+        let ym_idx = ym_index_from_ts(p.ts);
+        all_months_set.insert(ym_idx);
 
         if p.ms_played < 20_000 {
             continue;
         }
-        if p.master_metadata_track_name.is_empty() || p.master_metadata_album_artist_name.is_empty()
-        {
+        let track = p.master_metadata_track_name.as_str();
+        let artist = p.master_metadata_album_artist_name.as_str();
+        if track.is_empty() || artist.is_empty() {
             continue;
         }
 
-        let key = (
-            p.master_metadata_track_name.clone(),
-            p.master_metadata_album_artist_name.clone(),
-        );
-        let stat = track_stats.entry(key).or_insert_with(|| TrackStat {
-            track_name: p.master_metadata_track_name.clone(),
-            artist_name: p.master_metadata_album_artist_name.clone(),
-            album_name: p.master_metadata_album_album_name.clone(),
-            album_image_url: p.album_image_url.clone(),
-            uri: p.spotify_track_uri.clone().unwrap_or_default(),
-            total_plays: 0,
-            total_ms: 0,
-            monthly_counts: HashMap::new(),
-        });
+        let stat = track_stats
+            .entry((track, artist))
+            .or_insert_with(|| TrackStat {
+                track_name: track,
+                artist_name: artist,
+                album_name: p.master_metadata_album_album_name.as_deref(),
+                album_image_url: p.album_image_url.as_deref().filter(|s| !s.is_empty()),
+                uri: p.spotify_track_uri.as_deref().unwrap_or(""),
+                total_plays: 0,
+                total_ms: 0,
+                monthly_counts: Vec::with_capacity(4),
+            });
 
         stat.total_plays += 1;
         stat.total_ms += p.ms_played as u64;
-        *stat.monthly_counts.entry(ym).or_insert(0) += 1;
+        stat.add_month(ym_idx);
         if stat.album_image_url.is_none() {
-            if let Some(ref img) = p.album_image_url {
-                if !img.is_empty() {
-                    stat.album_image_url = Some(img.clone());
-                }
+            stat.album_image_url = p.album_image_url.as_deref().filter(|s| !s.is_empty());
+        }
+        if stat.uri.is_empty() {
+            if let Some(u) = p.spotify_track_uri.as_deref().filter(|s| !s.is_empty()) {
+                stat.uri = u;
             }
         }
     }
@@ -74,20 +109,11 @@ pub fn run_rediscovery(
         return Vec::new();
     }
 
-    let all_months: Vec<String> = all_months_set.into_iter().collect();
-    // Recent window: last 20% of timeline (at least 1 month, capped at 9 months on 10-year vaults)
+    let all_months: Vec<i32> = all_months_set.into_iter().collect();
     let recent_len = ((all_months.len() as f64 * 0.20).ceil() as usize).clamp(1, 9);
     let recent_cutoff_idx = all_months.len().saturating_sub(recent_len).max(1);
-    let past_months: HashSet<&str> = all_months
-        .iter()
-        .take(recent_cutoff_idx)
-        .map(String::as_str)
-        .collect();
-    let recent_months: HashSet<&str> = all_months
-        .iter()
-        .skip(recent_cutoff_idx)
-        .map(String::as_str)
-        .collect();
+    let past_months: HashSet<i32> = all_months.iter().take(recent_cutoff_idx).copied().collect();
+    let recent_months: HashSet<i32> = all_months.iter().skip(recent_cutoff_idx).copied().collect();
 
     let min_total_plays: u64 = if all_plays.len() >= 10_000 { 12 } else { 6 };
 
@@ -99,19 +125,19 @@ pub fn run_rediscovery(
         }
 
         let mut peak_count: u64 = 0;
-        let mut peak_period = String::new();
+        let mut peak_idx: i32 = i32::MAX;
         let mut past_plays: u64 = 0;
         let mut recent_plays: u64 = 0;
 
-        for (ym, count) in &stat.monthly_counts {
-            if *count > peak_count || (*count == peak_count && *ym < peak_period) {
-                peak_count = *count;
-                peak_period = ym.clone();
+        for &(m_idx, count) in &stat.monthly_counts {
+            if count > peak_count || (count == peak_count && m_idx < peak_idx) {
+                peak_count = count;
+                peak_idx = m_idx;
             }
-            if past_months.contains(ym.as_str()) {
-                past_plays += *count;
-            } else if recent_months.contains(ym.as_str()) {
-                recent_plays += *count;
+            if past_months.contains(&m_idx) {
+                past_plays += count;
+            } else if recent_months.contains(&m_idx) {
+                recent_plays += count;
             }
         }
 
@@ -132,7 +158,6 @@ pub fn run_rediscovery(
                 ArtifactStatus::FadedAnthem
             };
 
-            // Rank by drop-off severity * historical obsession weight (prefers true anthems over 6-play flukes)
             let impact_score = (dropoff_pct as f64 / 100.0)
                 * (past_plays as f64)
                 * (1.0 + (peak_count as f64).ln_1p() * 0.35);
@@ -140,17 +165,21 @@ pub fn run_rediscovery(
             scored_findings.push((
                 impact_score,
                 Artifact {
-                    track_name: stat.track_name,
-                    artist_name: stat.artist_name,
-                    album_name: stat.album_name,
-                    album_image_url: stat.album_image_url,
-                    peak_period,
+                    track_name: stat.track_name.to_string(),
+                    artist_name: stat.artist_name.to_string(),
+                    album_name: stat.album_name.map(str::to_string),
+                    album_image_url: stat.album_image_url.map(str::to_string),
+                    peak_period: if peak_idx == i32::MAX {
+                        String::new()
+                    } else {
+                        format_ym_index(peak_idx)
+                    },
                     peak_plays: peak_count,
                     recent_plays,
                     dropoff_pct,
                     total_plays: stat.total_plays,
                     total_hours: round_1(stat.total_ms as f64 / 3_600_000.0),
-                    uri: stat.uri,
+                    uri: stat.uri.to_string(),
                     status,
                 },
             ));

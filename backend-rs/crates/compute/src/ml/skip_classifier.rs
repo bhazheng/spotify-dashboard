@@ -1,18 +1,17 @@
-use std::collections::HashMap;
-
 use chrono::Timelike;
 
+use crate::fast_hash::{fast_map_with_capacity, FastHashMap};
 use crate::time::offset_datetime;
 use crate::types::{
     CompletedArtistStat, DateRangeFilter, FatigueRecommendation, PlayRecord, SkipInsights,
     SkippedArtistStat, TimeOfDayRisk,
 };
 
-struct ArtistSkipAcc {
+struct ArtistSkipAcc<'a> {
     plays: u64,
     skips: u64,
     completions: u64,
-    image_url: Option<String>,
+    image_url: Option<&'a str>,
 }
 
 /// Skip & fatigue diagnostics (UTC default wrapper).
@@ -32,8 +31,8 @@ pub fn run_skip_classification_with_tz(
 ) -> SkipInsights {
     let offset_ms = -(tz_offset_minutes as i64) * 60_000;
 
-    let mut artist_stats: HashMap<String, ArtistSkipAcc> = HashMap::new();
-    let mut time_slot_stats: HashMap<&'static str, (u64, u64)> = HashMap::new();
+    let mut artist_stats: FastHashMap<&str, ArtistSkipAcc<'_>> = fast_map_with_capacity(2048);
+    let mut time_slot_stats: FastHashMap<&'static str, (u64, u64)> = fast_map_with_capacity(4);
 
     let mut total_skips: u64 = 0;
     let mut total_completions: u64 = 0;
@@ -48,14 +47,16 @@ pub fn run_skip_classification_with_tz(
         total_plays += 1;
 
         let artist = if p.master_metadata_album_artist_name.is_empty() {
-            "Unknown Artist".to_string()
+            "Unknown Artist"
         } else {
-            p.master_metadata_album_artist_name.clone()
+            p.master_metadata_album_artist_name.as_str()
         };
 
-        let reason = p.reason_end.as_deref().unwrap_or("").to_lowercase();
-        let is_skip = reason == "fwdbtn" || (p.ms_played < 30_000 && reason != "trackdone");
-        let is_complete = !is_skip && (reason == "trackdone" || p.ms_played >= 30_000);
+        let reason = p.reason_end.as_deref().unwrap_or("");
+        let is_trackdone = reason.eq_ignore_ascii_case("trackdone");
+        let is_skip =
+            reason.eq_ignore_ascii_case("fwdbtn") || (p.ms_played < 30_000 && !is_trackdone);
+        let is_complete = !is_skip && (is_trackdone || p.ms_played >= 30_000);
         if is_skip {
             total_skips += 1;
         }
@@ -67,14 +68,10 @@ pub fn run_skip_classification_with_tz(
             plays: 0,
             skips: 0,
             completions: 0,
-            image_url: p.album_image_url.clone(),
+            image_url: p.album_image_url.as_deref().filter(|s| !s.is_empty()),
         });
         if a_stat.image_url.is_none() {
-            if let Some(ref img) = p.album_image_url {
-                if !img.is_empty() {
-                    a_stat.image_url = Some(img.clone());
-                }
-            }
+            a_stat.image_url = p.album_image_url.as_deref().filter(|s| !s.is_empty());
         }
         a_stat.plays += 1;
         if is_skip {
@@ -129,11 +126,11 @@ pub fn run_skip_classification_with_tz(
             (
                 shrunk,
                 SkippedArtistStat {
-                    artist: artist.clone(),
+                    artist: (*artist).to_string(),
                     skip_rate: raw_pct.min(100),
                     total_plays: s.plays,
                     skipped_count: s.skips,
-                    image_url: s.image_url.clone(),
+                    image_url: s.image_url.map(str::to_string),
                 },
             )
         })
@@ -207,10 +204,10 @@ pub fn run_skip_classification_with_tz(
             (
                 shrunk_comp,
                 CompletedArtistStat {
-                    artist,
+                    artist: artist.to_string(),
                     completion_rate: raw_pct.min(100),
                     total_plays: s.plays,
-                    image_url: s.image_url,
+                    image_url: s.image_url.map(str::to_string),
                 },
             )
         })
