@@ -103,15 +103,15 @@ export interface VaultAnalyticsResult {
 
 /* ===== 9 Machine Learning Models ===== */
 export type MLModelType =
-  | 'kmeans'
+  | 'personality'
+  | 'anomaly'
+  | 'obsession'
   | 'markov'
   | 'skip'
-  | 'taste'
-  | 'obsession'
-  | 'anomaly'
   | 'migration'
-  | 'personality'
-  | 'capsule';
+  | 'kmeans'
+  | 'similarity'
+  | 'drift';
 
 export interface ContextCluster {
   id: number;
@@ -158,7 +158,11 @@ export interface MarkovRecommendation {
   seedAlbumImageUrl?: string;
   predictions: MarkovPrediction[];
   totalTransitionsFromSeed: number;
-  tuningModel: 'HYBRID_BAYESIAN_FINE_TUNED' | 'COLD_START_BASE_PRIOR';
+  tuningModel:
+    | 'FIRST_ORDER_MARKOV_LAPLACE'
+    | 'SESSION_COOCCURRENCE_FALLBACK'
+    | 'HYBRID_BAYESIAN_FINE_TUNED'
+    | 'COLD_START_BASE_PRIOR';
 }
 
 export interface MarkovModelSummary {
@@ -179,7 +183,10 @@ export interface SkipInsights {
   overallSkipRate: number;
   totalAnalyzed: number;
   personalizedThreshold: number;
-  tuningModel: 'PERSONALIZED_Z_SCORE_FINE_TUNED' | 'GLOBAL_BASE_BASELINE';
+  tuningModel:
+    | 'EMPIRICAL_BAYES_BETA_BINOMIAL'
+    | 'PERSONALIZED_Z_SCORE_FINE_TUNED'
+    | 'GLOBAL_BASE_BASELINE';
   fatigueRecommendations: Array<{
     artist: string;
     riskLevel: 'HIGH' | 'MODERATE' | 'LOW';
@@ -306,4 +313,75 @@ export interface SoundCapsule {
   totalHours: number;
   topArtists: string[];
   capsuleTracks: CapsuleTrack[];
+}
+
+export interface SimilarityNode {
+  id: string;
+  name: string;
+  plays: number;
+  hours: number;
+  clusterId: number;
+  degree: number;
+  topNeighbor?: string;
+  topScore: number;
+}
+
+export interface SimilarityEdge {
+  source: string;
+  target: string;
+  similarity: number;
+  coOccurrences: number;
+  ppmi: number;
+}
+
+export interface SimilarityCommunity {
+  id: number;
+  label: string;
+  anchorArtist: string;
+  artists: string[];
+  cohesionScore: number;
+}
+
+export interface ArtistSimilarityResult {
+  nodes: SimilarityNode[];
+  edges: SimilarityEdge[];
+  communities: SimilarityCommunity[];
+  totalSessionsAnalyzed: number;
+  totalArtistsEvaluated: number;
+  algorithm: string;
+}
+
+export interface DriftArtistShift {
+  name: string;
+  prevShare: number;
+  currShare: number;
+  delta: number;
+}
+
+export interface DriftPeriodPoint {
+  period: string;
+  plays: number;
+  driftScore: number;
+  entropyScore: number;
+  topArtist: string;
+  isPivot: boolean;
+}
+
+export interface TastePivotPoint {
+  period: string;
+  previousPeriod: string;
+  driftScore: number;
+  zScore: number;
+  exitingArtists: DriftArtistShift[];
+  risingArtists: DriftArtistShift[];
+  summary: string;
+}
+
+export interface TasteDriftResult {
+  periods: DriftPeriodPoint[];
+  pivots: TastePivotPoint[];
+  averageDrift: number;
+  stabilityScore: number;
+  mostVolatilePeriod?: string;
+  algorithm: string;
 }

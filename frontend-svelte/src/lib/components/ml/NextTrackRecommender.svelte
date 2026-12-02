@@ -266,7 +266,8 @@
           <M3Chip variant="assist" size="sm" class="pointer-events-none">
             <Sparkles class="h-3.5 w-3.5 shrink-0" />
             <span>
-              {recommendation?.tuningModel === 'HYBRID_BAYESIAN_FINE_TUNED'
+              {recommendation?.tuningModel === 'FIRST_ORDER_MARKOV_LAPLACE' ||
+            recommendation?.tuningModel === 'HYBRID_BAYESIAN_FINE_TUNED'
                 ? 'Bayesian Tuned'
                 : 'Baseline Prior'}
             </span>

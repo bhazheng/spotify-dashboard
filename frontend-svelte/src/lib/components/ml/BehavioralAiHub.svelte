@@ -5,6 +5,7 @@
   import { ApiErrorCard, M3Card, M3Chip, M3LoadingIndicator, M3Shape } from '$lib/components/ui';
   import type {
     Artifact,
+    ArtistSimilarityResult,
     ClusteringResult,
     DateRangeFilter,
     EraMigrationNode,
@@ -12,21 +13,20 @@
     MarkovResult,
     PersonalityProfile,
     SkipInsights,
-    SoundCapsule,
-    TasteEvolutionResult,
+    TasteDriftResult,
     TrackLifecycle
   } from '$lib/types';
 
   import MLSelector from './MLSelector.svelte';
   import MusicalArchetypeProfiler from './MusicalArchetypeProfiler.svelte';
-  import SoundCapsuleGenerator from './SoundCapsuleGenerator.svelte';
+  import ArtistSimilarityGraph from './ArtistSimilarityGraph.svelte';
+  import TasteDriftTimeline from './TasteDriftTimeline.svelte';
   import AnomalyRediscovery from './AnomalyRediscovery.svelte';
   import ObsessionLifecycleRadar from './ObsessionLifecycleRadar.svelte';
   import NextTrackRecommender from './NextTrackRecommender.svelte';
   import DeepSkipClassifier from './DeepSkipClassifier.svelte';
   import GenreMigration from './GenreMigration.svelte';
   import ContextClusterer from './ContextClusterer.svelte';
-  import TasteEvolutionGalaxy from './TasteEvolutionGalaxy.svelte';
 
   interface Props {
     userId?: string;
@@ -41,7 +41,6 @@
   const inFlight = new Map<string, Promise<unknown>>();
 
   let selectedModel = $state<MLModelType>('personality');
-  let capsulePeriod = $state<string>('ALL');
   let markovSeed = $state<string>('');
   let loadedModels = $state<MLModelType[]>([]);
 
@@ -58,12 +57,8 @@
 
   function resolveParams(
     model: MLModelType,
-    period: string,
     seed: string
   ): Record<string, unknown> | undefined {
-    if (model === 'capsule' && period && period !== 'ALL') {
-      return { targetPeriod: period };
-    }
     if (model === 'markov' && seed) {
       return { seedTrack: seed };
     }
@@ -188,14 +183,14 @@
     const model = selectedModel;
     const uid = userId;
     const dr = dateRange ? { start: dateRange.start, end: dateRange.end } : undefined;
-    const params = resolveParams(model, capsulePeriod, markovSeed);
+    const params = resolveParams(model, markovSeed);
     untrack(() => {
       void loadModel(model, uid, dr, params, false);
     });
   });
 
   function handleRetry() {
-    const params = resolveParams(selectedModel, capsulePeriod, markovSeed);
+    const params = resolveParams(selectedModel, markovSeed);
     loadModel(selectedModel, userId, dateRange, params, true);
   }
 
@@ -222,7 +217,7 @@
           </M3Chip>
         </div>
         <p class="type-body-medium text-on-surface-variant">
-          On-demand listening models exploring personality, nostalgia capsules, habit clusters, and taste evolution.
+          On-demand listening models exploring personality, similarity orbits, taste pivots, and habit clusters.
         </p>
       </div>
     </div>
@@ -270,13 +265,14 @@
     </M3Card>
   {:else if selectedModel === 'personality'}
     <MusicalArchetypeProfiler data={activeData as PersonalityProfile | null} />
-  {:else if selectedModel === 'capsule'}
-    <SoundCapsuleGenerator
-      data={activeData as SoundCapsule | null}
-      selectedPeriod={capsulePeriod}
-      onPeriodChange={(p) => (capsulePeriod = p)}
-      {loading}
-      {onSelectTrack}
+  {:else if selectedModel === 'similarity'}
+    <ArtistSimilarityGraph
+      data={activeData as ArtistSimilarityResult | null}
+      {onSelectArtist}
+    />
+  {:else if selectedModel === 'drift'}
+    <TasteDriftTimeline
+      data={activeData as TasteDriftResult | null}
       {onSelectArtist}
     />
   {:else if selectedModel === 'anomaly'}
@@ -297,7 +293,5 @@
     <GenreMigration data={activeData as EraMigrationNode[] | null} {onSelectArtist} />
   {:else if selectedModel === 'kmeans'}
     <ContextClusterer data={activeData as ClusteringResult | null} {onSelectArtist} />
-  {:else if selectedModel === 'taste'}
-    <TasteEvolutionGalaxy data={activeData as TasteEvolutionResult | null} {onSelectArtist} />
   {/if}
 </section>

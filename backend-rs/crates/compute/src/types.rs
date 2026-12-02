@@ -625,3 +625,96 @@ pub struct TasteEvolutionResult {
     pub year_eras: Vec<String>,
     pub total_artists_mapped: usize,
 }
+
+// ============================================================================
+// New Real ML Models: Artist Similarity Graph (PPMI+Cosine) & Taste Drift (JSD)
+// ============================================================================
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarityNode {
+    pub id: String,
+    pub name: String,
+    pub plays: u64,
+    pub hours: f64,
+    pub cluster_id: usize,
+    pub degree: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_neighbor: Option<String>,
+    pub top_score: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarityEdge {
+    pub source: String,
+    pub target: String,
+    pub similarity: f64,
+    pub co_occurrences: u64,
+    pub ppmi: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarityCommunity {
+    pub id: usize,
+    pub label: String,
+    pub anchor_artist: String,
+    pub artists: Vec<String>,
+    pub cohesion_score: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtistSimilarityResult {
+    pub nodes: Vec<SimilarityNode>,
+    pub edges: Vec<SimilarityEdge>,
+    pub communities: Vec<SimilarityCommunity>,
+    pub total_sessions_analyzed: usize,
+    pub total_artists_evaluated: usize,
+    pub algorithm: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriftArtistShift {
+    pub name: String,
+    pub prev_share: u64,
+    pub curr_share: u64,
+    pub delta: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriftPeriodPoint {
+    pub period: String,
+    pub plays: u64,
+    pub drift_score: u64,
+    pub entropy_score: u64,
+    pub top_artist: String,
+    pub is_pivot: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TastePivotPoint {
+    pub period: String,
+    pub previous_period: String,
+    pub drift_score: u64,
+    pub z_score: f64,
+    pub exiting_artists: Vec<DriftArtistShift>,
+    pub rising_artists: Vec<DriftArtistShift>,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TasteDriftResult {
+    pub periods: Vec<DriftPeriodPoint>,
+    pub pivots: Vec<TastePivotPoint>,
+    pub average_drift: u64,
+    pub stability_score: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub most_volatile_period: Option<String>,
+    pub algorithm: String,
+}

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use chrono::Timelike;
 
-use crate::time::utc_datetime;
+use crate::time::offset_datetime;
 use crate::types::{
     CompletedArtistStat, DateRangeFilter, FatigueRecommendation, PlayRecord, SkipInsights,
     SkippedArtistStat, TimeOfDayRisk,
@@ -15,15 +15,28 @@ struct ArtistSkipAcc {
     image_url: Option<String>,
 }
 
-/// Supervised multi-class skip classifier with adaptive Bayesian threshold tuning.
+/// Skip & fatigue diagnostics (UTC default wrapper).
 pub fn run_skip_classification(
     all_plays: &[PlayRecord],
     date_range: Option<DateRangeFilter>,
 ) -> SkipInsights {
+    run_skip_classification_with_tz(all_plays, date_range, 0)
+}
+
+/// Empirical-Bayes smoothed skip & fatigue classifier using Beta-Binomial shrinkage
+/// (prevents tiny-sample artists from hitting 100% fatigue) and local wall-clock time.
+pub fn run_skip_classification_with_tz(
+    all_plays: &[PlayRecord],
+    date_range: Option<DateRangeFilter>,
+    tz_offset_minutes: i32,
+) -> SkipInsights {
+    let offset_ms = -(tz_offset_minutes as i64) * 60_000;
+
     let mut artist_stats: HashMap<String, ArtistSkipAcc> = HashMap::new();
     let mut time_slot_stats: HashMap<&'static str, (u64, u64)> = HashMap::new();
 
     let mut total_skips: u64 = 0;
+    let mut total_completions: u64 = 0;
     let mut total_plays: usize = 0;
 
     for p in all_plays {
@@ -42,8 +55,12 @@ pub fn run_skip_classification(
 
         let reason = p.reason_end.as_deref().unwrap_or("").to_lowercase();
         let is_skip = reason == "fwdbtn" || (p.ms_played < 30_000 && reason != "trackdone");
+        let is_complete = !is_skip && (reason == "trackdone" || p.ms_played >= 30_000);
         if is_skip {
             total_skips += 1;
+        }
+        if is_complete {
+            total_completions += 1;
         }
 
         let a_stat = artist_stats.entry(artist).or_insert_with(|| ArtistSkipAcc {
@@ -62,11 +79,11 @@ pub fn run_skip_classification(
         a_stat.plays += 1;
         if is_skip {
             a_stat.skips += 1;
-        } else if reason == "trackdone" || p.ms_played >= 30_000 {
+        } else if is_complete {
             a_stat.completions += 1;
         }
 
-        let hour = utc_datetime(p.ts).hour();
+        let hour = offset_datetime(p.ts, offset_ms).hour();
         let slot = if (12..17).contains(&hour) {
             "Afternoon (12:00 - 17:00)"
         } else if (17..22).contains(&hour) {
@@ -84,75 +101,82 @@ pub fn run_skip_classification(
         }
     }
 
-    let overall_skip_rate = if total_plays > 0 {
-        ((total_skips as f64 / total_plays as f64) * 100.0).round() as u64
+    let global_skip_p = if total_plays > 0 {
+        total_skips as f64 / total_plays as f64
     } else {
-        0
+        0.15
     };
-    let user_personalized_threshold = ((overall_skip_rate as f64 * 1.35).round() as u64).max(30);
+    let global_comp_p = if total_plays > 0 {
+        total_completions as f64 / total_plays as f64
+    } else {
+        0.85
+    };
 
-    let mut top_skipped_artists: Vec<SkippedArtistStat> = artist_stats
+    let overall_skip_rate = (global_skip_p * 100.0).round() as u64;
+    let user_personalized_threshold = ((overall_skip_rate as f64 * 1.35).round() as u64).clamp(25, 80);
+
+    // Minimum plays adapts for small test datasets vs full lifetime vaults
+    let min_plays: u64 = if total_plays >= 500 { 12 } else { 4 };
+    // Empirical Bayes prior strength (equivalent to 10 virtual plays at user's global rate)
+    let prior_m: f64 = if total_plays >= 500 { 10.0 } else { 3.0 };
+
+    let mut skipped_ranked: Vec<(f64, SkippedArtistStat)> = artist_stats
         .iter()
-        .filter(|(_, s)| s.plays >= 4 && s.skips > 0)
-        .map(|(artist, s)| SkippedArtistStat {
-            artist: artist.clone(),
-            skip_rate: ((s.skips as f64 / s.plays as f64) * 100.0).round() as u64,
-            total_plays: s.plays,
-            skipped_count: s.skips,
-            image_url: s.image_url.clone(),
+        .filter(|(_, s)| s.plays >= min_plays && s.skips > 0)
+        .map(|(artist, s)| {
+            let shrunk = (s.skips as f64 + prior_m * global_skip_p) / (s.plays as f64 + prior_m);
+            let raw_pct = ((s.skips as f64 / s.plays as f64) * 100.0).round() as u64;
+            (
+                shrunk,
+                SkippedArtistStat {
+                    artist: artist.clone(),
+                    skip_rate: raw_pct.min(100),
+                    total_plays: s.plays,
+                    skipped_count: s.skips,
+                    image_url: s.image_url.clone(),
+                },
+            )
         })
         .collect();
-    top_skipped_artists.sort_by(|a, b| {
-        b.skip_rate
-            .cmp(&a.skip_rate)
-            .then_with(|| b.total_plays.cmp(&a.total_plays))
-            .then_with(|| a.artist.cmp(&b.artist))
+    skipped_ranked.sort_by(|a, b| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| b.1.total_plays.cmp(&a.1.total_plays))
+            .then_with(|| a.1.artist.cmp(&b.1.artist))
     });
-    top_skipped_artists.truncate(10);
-
-    let mut top_completed_artists: Vec<CompletedArtistStat> = artist_stats
+    let top_skipped_with_eb: Vec<(u64, SkippedArtistStat)> = skipped_ranked
         .into_iter()
-        .filter(|(_, s)| s.plays >= 4)
-        .map(|(artist, s)| CompletedArtistStat {
-            artist,
-            completion_rate: ((s.completions as f64 / s.plays as f64) * 100.0).round() as u64,
-            total_plays: s.plays,
-            image_url: s.image_url,
-        })
+        .take(10)
+        .map(|(eb, stat)| (((eb * 100.0).round() as u64).clamp(0, 100), stat))
         .collect();
-    top_completed_artists.sort_by(|a, b| {
-        b.completion_rate
-            .cmp(&a.completion_rate)
-            .then_with(|| b.total_plays.cmp(&a.total_plays))
-            .then_with(|| a.artist.cmp(&b.artist))
-    });
-    top_completed_artists.truncate(10);
 
-    let fatigue_recommendations: Vec<FatigueRecommendation> = top_skipped_artists
+    let fatigue_recommendations: Vec<FatigueRecommendation> = top_skipped_with_eb
         .iter()
-        .filter(|art| art.skip_rate >= user_personalized_threshold)
-        .map(|art| {
-            let severity_diff = art.skip_rate.saturating_sub(user_personalized_threshold);
-            let (risk_level, advice) = if severity_diff >= 20 || art.skip_rate >= 75 {
+        .filter(|(eb_score, art)| {
+            *eb_score >= user_personalized_threshold || art.skip_rate >= user_personalized_threshold
+        })
+        .map(|(eb_score, art)| {
+            let severity_diff = eb_score.saturating_sub(user_personalized_threshold);
+            let (risk_level, advice) = if severity_diff >= 20 || *eb_score >= 65 {
                 (
                     "HIGH",
                     format!(
-                        "High auditory fatigue detected. You skip {}% of this artist's tracks. Consider pausing them from active playlists.",
-                        art.skip_rate
+                        "Sustained skip fatigue across {} plays ({}% raw, {}% Bayes-adjusted). Consider rotating them out temporarily.",
+                        art.total_plays, art.skip_rate, eb_score
                     ),
                 )
-            } else if severity_diff >= 5 || art.skip_rate >= 50 {
+            } else if severity_diff >= 5 || *eb_score >= 45 {
                 (
                     "MODERATE",
                     format!(
-                        "Moderate fatigue developing ({}% skips). Shuffle less frequently to rebuild listening freshness.",
-                        art.skip_rate
+                        "Elevated skip rate across {} plays ({}% raw, {}% Bayes-adjusted). Space out plays to restore freshness.",
+                        art.total_plays, art.skip_rate, eb_score
                     ),
                 )
             } else {
                 (
                     "LOW",
-                    "Minor skip variance. Still within acceptable rotation.".to_string(),
+                    "Mild skip elevation above your baseline. Still healthy in rotation.".to_string(),
                 )
             };
 
@@ -161,11 +185,46 @@ pub fn run_skip_classification(
                 risk_level: risk_level.to_string(),
                 skip_rate: art.skip_rate,
                 advice,
-                fine_tuned_score: (art.skip_rate as f64 * 1.1).round() as u64,
+                fine_tuned_score: (*eb_score).min(100),
                 image_url: art.image_url.clone(),
             }
         })
         .take(3)
+        .collect();
+
+    let top_skipped_artists: Vec<SkippedArtistStat> = top_skipped_with_eb
+        .into_iter()
+        .map(|(_, stat)| stat)
+        .collect();
+
+    let mut completed_ranked: Vec<(f64, CompletedArtistStat)> = artist_stats
+        .into_iter()
+        .filter(|(_, s)| s.plays >= min_plays)
+        .map(|(artist, s)| {
+            let shrunk_comp =
+                (s.completions as f64 + prior_m * global_comp_p) / (s.plays as f64 + prior_m);
+            let raw_pct = ((s.completions as f64 / s.plays as f64) * 100.0).round() as u64;
+            (
+                shrunk_comp,
+                CompletedArtistStat {
+                    artist,
+                    completion_rate: raw_pct.min(100),
+                    total_plays: s.plays,
+                    image_url: s.image_url,
+                },
+            )
+        })
+        .collect();
+    completed_ranked.sort_by(|a, b| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| b.1.total_plays.cmp(&a.1.total_plays))
+            .then_with(|| a.1.artist.cmp(&b.1.artist))
+    });
+    let top_completed_artists: Vec<CompletedArtistStat> = completed_ranked
+        .into_iter()
+        .take(10)
+        .map(|(_, stat)| stat)
         .collect();
 
     let mut time_of_day_risk: Vec<TimeOfDayRisk> = time_slot_stats
@@ -189,7 +248,7 @@ pub fn run_skip_classification(
         overall_skip_rate,
         total_analyzed: total_plays,
         personalized_threshold: user_personalized_threshold,
-        tuning_model: "PERSONALIZED_Z_SCORE_FINE_TUNED".to_string(),
+        tuning_model: "EMPIRICAL_BAYES_BETA_BINOMIAL".to_string(),
         fatigue_recommendations,
         top_skipped_artists,
         top_completed_artists,

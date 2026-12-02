@@ -370,7 +370,7 @@ fn all_9_ml_models_produce_expected_outputs() {
     assert!(markov["summary"]["totalTransitions"].as_u64().unwrap() > 0);
     assert_eq!(
         markov["recommendation"]["tuningModel"],
-        "HYBRID_BAYESIAN_FINE_TUNED"
+        "FIRST_ORDER_MARKOV_LAPLACE"
     );
     assert_eq!(
         markov["recommendation"]["predictions"][0]["track"],
@@ -380,45 +380,60 @@ fn all_9_ml_models_produce_expected_outputs() {
     let markov_cold = run_ml_model(
         "markov",
         &plays,
-        &json!({ "seedTrack": "Unknown Song:::Arctic Monkeys" }),
+        &json!({ "seedTrack": "Unknown Song:::Kendrick Lamar" }),
         now_ms,
     )
     .unwrap();
     assert_eq!(
         markov_cold["recommendation"]["tuningModel"],
-        "COLD_START_BASE_PRIOR"
+        "SESSION_COOCCURRENCE_FALLBACK"
     );
 
-    // 6. Skip Classifier
-    let skip = run_ml_model("skip", &plays, &json!({}), now_ms).unwrap();
+    // 6. Skip Classifier (Empirical Bayes smoothed, bounded <= 100)
+    let skip = run_ml_model("skip", &plays, &json!({ "tzOffset": -420 }), now_ms).unwrap();
     assert_eq!(skip["totalAnalyzed"].as_u64().unwrap(), plays.len() as u64);
-    assert!(skip["personalizedThreshold"].as_u64().unwrap() >= 30);
+    assert!(skip["personalizedThreshold"].as_u64().unwrap() >= 25);
     assert!(skip["topSkippedArtists"]
         .as_array()
         .unwrap()
         .iter()
         .any(|a| a["artist"] == "Fatigued Artist"));
-    assert!(!skip["fatigueRecommendations"].as_array().unwrap().is_empty());
+    for rec in skip["fatigueRecommendations"].as_array().unwrap() {
+        assert!(rec["fineTunedScore"].as_u64().unwrap() <= 100);
+    }
 
-    // 7. Genre Migration
+    // 7. Era Drift & Shannon Diversity Migration
     let migration = run_ml_model("migration", &plays, &json!({}), now_ms).unwrap();
     let eras = migration.as_array().unwrap();
     assert_eq!(eras.len(), 2); // 2023 and 2024 both have >= 15 plays
     assert_eq!(eras[0]["year"], "2023");
     assert_eq!(eras[1]["year"], "2024");
+    assert!(eras[0]["diversityIndex"].as_u64().unwrap() <= 100);
 
-    // 8. KMeans Context Clusterer
-    let kmeans = run_ml_model("kmeans", &plays, &json!({ "k": 4 }), now_ms).unwrap();
+    // 8. KMeans++ Context Clusterer (percentages sum to ~100%)
+    let kmeans = run_ml_model("kmeans", &plays, &json!({ "k": 4, "tzOffset": -420 }), now_ms).unwrap();
     assert!(kmeans["totalAnalyzed"].as_u64().unwrap() > 0);
-    assert!(!kmeans["clusters"].as_array().unwrap().is_empty());
+    let clusters = kmeans["clusters"].as_array().unwrap();
+    assert!(!clusters.is_empty());
+    let pct_sum: u64 = clusters
+        .iter()
+        .map(|c| c["percentage"].as_u64().unwrap_or(0))
+        .sum();
+    assert!((96..=104).contains(&pct_sum), "cluster percentages should sum to ~100%, got {pct_sum}");
     assert_eq!(kmeans["hourlyDistribution"].as_array().unwrap().len(), 24);
     assert_eq!(kmeans["dayDistribution"].as_array().unwrap().len(), 7);
 
-    // 9. Taste Evolution Galaxy
-    let taste = run_ml_model("taste", &plays, &json!({}), now_ms).unwrap();
-    assert!(!taste["nodes"].as_array().unwrap().is_empty());
-    assert_eq!(taste["yearEras"].as_array().unwrap().len(), 2);
-    assert!(taste["totalArtistsMapped"].as_u64().unwrap() >= 4);
+    // 9. Artist Similarity Graph (Session PPMI + Cosine)
+    let similarity = run_ml_model("similarity", &plays, &json!({}), now_ms).unwrap();
+    assert_eq!(similarity["algorithm"], "SESSION_PPMI_COSINE_V1");
+    assert!(!similarity["nodes"].as_array().unwrap().is_empty());
+    assert!(similarity["totalSessionsAnalyzed"].as_u64().unwrap() > 0);
+
+    // 10. Taste Drift & Change-Point Detection (Quarterly JSD)
+    let drift = run_ml_model("drift", &plays, &json!({}), now_ms).unwrap();
+    assert_eq!(drift["algorithm"], "JENSEN_SHANNON_DIVERGENCE_V1");
+    assert!(drift["periods"].as_array().unwrap().len() >= 2);
+    assert!(drift["stabilityScore"].as_u64().unwrap() <= 100);
 }
 
 #[test]

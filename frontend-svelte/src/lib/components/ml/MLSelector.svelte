@@ -1,13 +1,13 @@
 <script lang="ts">
   import {
+    Activity,
     BrainCircuit,
     Compass,
     FastForward,
     Flame,
     GitMerge,
     Layers,
-    Orbit,
-    Radio,
+    Network,
     UserCheck
   } from 'lucide-svelte';
   import type { MLModelType } from '$lib/types';
@@ -25,66 +25,66 @@
   export const ML_MODELS: MLModelDescriptor[] = [
     {
       id: 'personality',
-      name: 'Musical Personality & MBTI',
+      name: 'Musical Personality & Archetype',
       badge: 'Archetype',
-      description: 'Decodes your auditory psyche across four behavioral dimensions.',
+      description: 'Decodes your local-time listening psyche across four behavioral dimensions.',
       shape: 'softBurst'
     },
     {
-      id: 'capsule',
-      name: 'Time-Travel Sound Capsule',
-      badge: 'Temporal',
-      description: 'Reconstructs nostalgic sound capsules for specific years and months.',
+      id: 'similarity',
+      name: 'Artist Similarity Graph',
+      badge: 'PPMI + Cosine',
+      description: 'Session co-occurrence network and community orbits across your core artists.',
       shape: 'cookie7'
     },
     {
+      id: 'drift',
+      name: 'Taste Drift & Pivots',
+      badge: 'JSD Change-Points',
+      description: 'Detects exact quarters where your listening distribution shifted most sharply.',
+      shape: 'pill'
+    },
+    {
       id: 'anomaly',
-      name: 'Anomaly Rediscovery',
-      badge: 'Outliers',
-      description: 'Excavates once-looped tracks you abruptly left behind.',
+      name: 'Forgotten Gems',
+      badge: 'Drop-Offs',
+      description: 'Excavates once-looped tracks across 10 years you abruptly left behind.',
       shape: 'clover4'
     },
     {
       id: 'obsession',
-      name: 'Obsession Lifecycle',
-      badge: 'Half-Life',
-      description: 'Models the surge, peak, and fade curve of your favorite songs.',
+      name: 'Obsession Half-Life',
+      badge: 'Exp Decay',
+      description: 'Fits post-peak exponential decay curves and half-life days for top songs.',
       shape: 'flower'
     },
     {
       id: 'markov',
-      name: 'Next-Track Sequence Predictor',
-      badge: 'Sequence',
-      description: 'Finds the songs most likely to follow any seed track in your vault.',
+      name: 'Next-Track Predictor',
+      badge: 'Markov Chain',
+      description: 'Laplace-smoothed Markov transitions with session co-occurrence fallback.',
       shape: 'sunny'
     },
     {
       id: 'skip',
       name: 'Skip & Fatigue Insights',
-      badge: 'Retention',
-      description: 'Detects listener fatigue and highlights high-retention artists.',
+      badge: 'Empirical Bayes',
+      description: 'Beta-Binomial smoothed fatigue scoring and local time-of-day skip risk.',
       shape: 'cookie9'
     },
     {
       id: 'migration',
-      name: 'Musical DNA Migration',
-      badge: 'Era Drift',
-      description: 'Traces year-to-year shifts across your dominant soundscapes.',
+      name: 'Era Drift & Diversity',
+      badge: 'Shannon Entropy',
+      description: 'Traces multi-year artist dominance shifts and normalized taste entropy.',
       shape: 'arch'
     },
     {
       id: 'kmeans',
       name: 'Listening Contexts',
-      badge: '4 Clusters',
-      description: 'Groups your daily listening rituals by hour, device, and cadence.',
+      badge: 'K-Means++',
+      description: 'Clusters listening rituals with circular 24h time encoding and device habits.',
       shape: 'squircle'
-    },
-    {
-      id: 'taste',
-      name: 'Taste Evolution Galaxy',
-      badge: 'Constellation',
-      description: 'Interactive multi-year star map of your evolving musical universe.',
-      shape: 'pill'
     }
   ];
 
@@ -134,8 +134,10 @@
           <span class={isSelected ? 'text-on-primary' : 'text-primary'}>
             {#if model.id === 'personality'}
               <UserCheck class="h-5 w-5" />
-            {:else if model.id === 'capsule'}
-              <Radio class="h-5 w-5" />
+            {:else if model.id === 'similarity'}
+              <Network class="h-5 w-5" />
+            {:else if model.id === 'drift'}
+              <Activity class="h-5 w-5" />
             {:else if model.id === 'anomaly'}
               <Compass class="h-5 w-5" />
             {:else if model.id === 'obsession'}
@@ -146,10 +148,8 @@
               <FastForward class="h-5 w-5" />
             {:else if model.id === 'migration'}
               <GitMerge class="h-5 w-5" />
-            {:else if model.id === 'kmeans'}
-              <Layers class="h-5 w-5" />
             {:else}
-              <Orbit class="h-5 w-5" />
+              <Layers class="h-5 w-5" />
             {/if}
           </span>
         </M3Shape>

@@ -9,17 +9,18 @@ use serde_json::{Map, Value};
 use crate::types::{current_time_ms, ClientTimezoneInfo, DateRangeFilter, PlayLog};
 
 pub use spotify_vault_compute::{
-    AlbumSummary, ArchetypeDimension, Artifact, ArtifactStatus, BehaviorAnalytics, BehaviorItem,
-    BusiestDay, CalendarAnalytics, CalendarDay, CapsuleTrack, ClusterCharacteristics,
-    ClusteringResult, CompletedArtistStat, ContextCluster, DayDistPoint, DiscoveryAnalytics,
-    DiscoveryTimelinePoint, DurationBin, DurationSpectrumAnalytics, EraArtistShare,
-    EraMigrationNode, FatigueRecommendation, GalaxyNode, GenreItem, GoldenHourAnalytics,
-    GoldenHourInfo, GoldenHourRadarPoint, HourlyDistPoint, LifecycleStatus, LongestMarathon,
-    MarkovModelSummary, MarkovPrediction, MarkovRecommendation, MarkovResult, MarkovSequence,
-    MonthlyPlayCount, MusicSignature, PersonalityProfile, PlayRecord, SampleArtist,
-    SessionCategory, SessionsAnalytics, SkipInsights, SkippedArtistStat, SoundCapsule,
-    TasteEvolutionResult, TimeOfDayRisk, TopGenresAnalytics, TrackDurationSummary, TrackLifecycle,
-    VaultAnalyticsResult, VelocityPoint,
+    AlbumSummary, ArchetypeDimension, Artifact, ArtifactStatus, ArtistSimilarityResult,
+    BehaviorAnalytics, BehaviorItem, BusiestDay, CalendarAnalytics, CalendarDay, CapsuleTrack,
+    ClusterCharacteristics, ClusteringResult, CompletedArtistStat, ContextCluster, DayDistPoint,
+    DiscoveryAnalytics, DiscoveryTimelinePoint, DriftArtistShift, DriftPeriodPoint, DurationBin,
+    DurationSpectrumAnalytics, EraArtistShare, EraMigrationNode, FatigueRecommendation, GalaxyNode,
+    GenreItem, GoldenHourAnalytics, GoldenHourInfo, GoldenHourRadarPoint, HourlyDistPoint,
+    LifecycleStatus, LongestMarathon, MarkovModelSummary, MarkovPrediction, MarkovRecommendation,
+    MarkovResult, MarkovSequence, MonthlyPlayCount, MusicSignature, PersonalityProfile, PlayRecord,
+    SampleArtist, SessionCategory, SessionsAnalytics, SimilarityCommunity, SimilarityEdge,
+    SimilarityNode, SkipInsights, SkippedArtistStat, SoundCapsule, TasteDriftResult,
+    TasteEvolutionResult, TastePivotPoint, TimeOfDayRisk, TopGenresAnalytics, TrackDurationSummary,
+    TrackLifecycle, VaultAnalyticsResult, VelocityPoint,
 };
 
 // Backwards-compatible type aliases for earlier stub names
@@ -39,18 +40,19 @@ pub struct MlParams {
     pub k: Option<usize>,
     pub seed_track: Option<String>,
     pub target_period: Option<String>,
+    pub tz_offset: Option<i32>,
 }
 
 pub const ML_MODEL_NAMES: [&str; 9] = [
-    "kmeans",
+    "personality",
+    "anomaly",
+    "obsession",
     "markov",
     "skip",
-    "taste",
-    "obsession",
-    "anomaly",
     "migration",
-    "personality",
-    "capsule",
+    "kmeans",
+    "similarity",
+    "drift",
 ];
 
 /// Converts a Worker `PlayLog` (from D1 or JSON ingest) into `spotify_vault_compute::PlayRecord`.
@@ -117,6 +119,9 @@ fn build_ml_params_value(
         }
         if let Some(ref period) = p.target_period {
             map.insert("targetPeriod".to_string(), Value::String(period.clone()));
+        }
+        if let Some(tz) = p.tz_offset {
+            map.insert("tzOffset".to_string(), Value::from(tz));
         }
     }
     Value::Object(map)
