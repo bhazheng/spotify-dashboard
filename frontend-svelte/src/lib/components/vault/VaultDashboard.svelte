@@ -37,7 +37,16 @@
   import TrackDeepDiveDrawer from './TrackDeepDiveDrawer.svelte';
 
   interface Props {
-    mlHub?: Snippet<[{ userId: string; dateRange: DateRangeFilter }]>;
+    mlHub?: Snippet<
+      [
+        {
+          userId: string;
+          dateRange: DateRangeFilter;
+          onSelectTrack: (track: { name: string; artist: string; uri?: string }) => void;
+          onSelectArtist: (artistName: string) => void;
+        }
+      ]
+    >;
     class?: string;
   }
 
@@ -631,7 +640,9 @@
         {#if mlHub}
           {@render mlHub({
             userId: effectiveUserId,
-            dateRange: dateRange ?? { start: 0, end: 0 }
+            dateRange: dateRange ?? { start: 0, end: 0 },
+            onSelectTrack: (track) => (selectedTrack = track),
+            onSelectArtist: (artistName) => (selectedArtist = artistName)
           })}
         {:else}
           <GlassCard padding="lg" class="border border-white/10 space-y-2">
