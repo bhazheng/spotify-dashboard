@@ -1,7 +1,14 @@
 <script lang="ts">
   import { Clock, Disc3, Timer } from 'lucide-svelte';
   import { formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, GlassCard, Pill, Skeleton } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    M3ButtonGroup,
+    M3Card,
+    M3Shape,
+    Skeleton,
+    type M3ButtonGroupOption
+  } from '$lib/components/ui';
   import type { DateRangeFilter, DurationSpectrumAnalytics } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
   import { resolveM3EColor, roundedTopBarPath } from './m3e-palette';
@@ -49,6 +56,11 @@
     )
   );
 
+  const metricOptions: M3ButtonGroupOption[] = [
+    { value: 'plays', label: 'Plays', icon: Disc3 as unknown as M3ButtonGroupOption['icon'] },
+    { value: 'hours', label: 'Hours', icon: Clock as unknown as M3ButtonGroupOption['icon'] }
+  ];
+
   function formatAvg(sec: number): string {
     const m = Math.floor((sec || 0) / 60);
     const s = Math.floor((sec || 0) % 60);
@@ -85,47 +97,30 @@
   }
 </script>
 
-<GlassCard
-  padding="none"
-  class="overflow-hidden h-full flex flex-col justify-between rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
->
-  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden h-full flex flex-col justify-between">
+  <div class="p-5 sm:p-6 pb-4 bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-start gap-3">
-      <div class="rounded-2xl p-2.5 bg-[#364379] text-[#dde1ff] shrink-0">
+      <M3Shape shape="cookie6" size={42} tone="secondary">
         <Timer class="h-4 w-4" />
-      </div>
+      </M3Shape>
       <div>
-        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
+        <h3 class="type-title-large text-on-surface">
           Track Duration Spectrum
         </h3>
-        <p class="text-xs text-[#c0c9c0] mt-0.5">
-          Distribution of song lengths from bite-sized tracks to epic marathons.
+        <p class="type-body-medium text-xs text-on-surface-variant mt-0.5">
+          Distribution of song lengths from short interludes to extended tracks.
         </p>
       </div>
     </div>
 
-    <div class="flex items-center gap-1 bg-[#0c0f0d] border border-[#404942]/40 rounded-full p-1 shrink-0 self-start sm:self-auto">
-      <Pill
-        active={metricMode === 'plays'}
-        class="rounded-full {metricMode === 'plays'
-          ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-          : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-        onclick={() => (metricMode = 'plays')}
-      >
-        <Disc3 class="h-3 w-3" />
-        <span>Plays</span>
-      </Pill>
-      <Pill
-        active={metricMode === 'hours'}
-        class="rounded-full {metricMode === 'hours'
-          ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-          : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-        onclick={() => (metricMode = 'hours')}
-      >
-        <Clock class="h-3 w-3" />
-        <span>Hours</span>
-      </Pill>
-    </div>
+    <M3ButtonGroup
+      options={metricOptions}
+      value={metricMode}
+      onchange={(val) => (metricMode = val as 'plays' | 'hours')}
+      size="sm"
+      ariaLabel="Duration metric"
+      class="self-start sm:self-auto"
+    />
   </div>
 
   <div class="p-4 sm:p-6 flex-1 flex flex-col justify-between space-y-4">
@@ -140,7 +135,7 @@
     {:else if effectiveLoading}
       <Skeleton class="h-52 w-full rounded-[20px]" />
     {:else if chartData.length > 0}
-      <div class="relative w-full min-w-0 p-3 rounded-[20px] bg-[#1d211e] border border-[#404942]/35">
+      <div class="relative w-full min-w-0 p-3 rounded-[24px] bg-surface-container-low">
         <svg
           viewBox="0 0 460 190"
           class="w-full h-[195px] select-none"
@@ -154,7 +149,7 @@
               y1={yPos}
               x2={446}
               y2={yPos}
-              stroke="#404942"
+              stroke="var(--md-sys-color-outline-variant)"
               stroke-opacity="0.45"
               stroke-dasharray="3 3"
             />
@@ -163,9 +158,9 @@
               y={yPos}
               text-anchor="end"
               dominant-baseline="middle"
-              fill="#8a938b"
+              fill="var(--md-sys-color-outline)"
               font-size="8.5"
-              font-family="ui-monospace, monospace"
+              font-family="var(--font-mono)"
             >
               {metricMode === 'plays'
                 ? formatNumber(Math.round(maxBucketVal * ratio))
@@ -200,9 +195,9 @@
                 x={x + barW / 2}
                 y={y - 6}
                 text-anchor="middle"
-                fill="#e2e3df"
+                fill="var(--md-sys-color-on-surface)"
                 font-size="8.5"
-                font-family="ui-monospace, monospace"
+                font-family="var(--font-mono)"
                 font-weight="bold"
               >
                 {metricMode === 'plays' ? formatNumber(entry.count) : `${entry.hours}h`}
@@ -211,8 +206,9 @@
                 x={x + barW / 2}
                 y={170}
                 text-anchor="middle"
-                fill="#c0c9c0"
+                fill="var(--md-sys-color-on-surface-variant)"
                 font-size="9"
+                font-family="var(--font-sans)"
               >
                 {entry.name}
               </text>
@@ -222,39 +218,39 @@
 
         {#if hoveredIdx !== null && chartData[hoveredIdx]}
           {@const active = chartData[hoveredIdx]}
-          <div class="mt-2 px-3.5 py-2 rounded-full bg-[#272c28] border border-[#404942]/50 text-xs flex items-center justify-between">
-            <span class="font-bold text-[#b7c4ff]">{active.name}</span>
-            <span class="font-mono tabular-nums text-[#e2e3df] text-[11px]">{formatNumber(active.count)} plays • {active.hours} hrs</span>
+          <div class="mt-2 px-4 py-2 rounded-full bg-surface-container-high text-xs flex items-center justify-between">
+            <span class="font-bold text-secondary">{active.name}</span>
+            <span class="tabular-nums text-on-surface text-[11px]">{formatNumber(active.count)} plays • {active.hours} hrs</span>
           </div>
         {/if}
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-[#404942]/35 text-xs">
-        <div class="p-3 rounded-[20px] bg-[#272c28] border border-[#404942]/35">
-          <span class="text-[#c0c9c0] text-[10px] block">Average Song Length</span>
-          <strong class="text-[#6de09f] text-sm font-bold tracking-tight tabular-nums">{formatAvg(avgDurationSec)}</strong>
-        </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <M3Card variant="tonal-primary" radius="lg" padding="sm">
+          <span class="type-label-medium text-on-primary-container/80 block">Average Length</span>
+          <strong class="type-title-medium text-on-primary-container tabular-nums mt-0.5 block">{formatAvg(avgDurationSec)}</strong>
+        </M3Card>
         {#if shortestTrack}
-          <div class="p-3 rounded-[20px] bg-[#272c28] border border-[#404942]/35 truncate">
-            <span class="text-[#c0c9c0] text-[10px] font-mono tabular-nums block">Shortest ({shortestTrack.duration})</span>
-            <strong class="text-[#e2e3df] text-xs font-semibold truncate block mt-0.5" title="{shortestTrack.name} — {shortestTrack.artist}">
+          <M3Card variant="elevated" radius="lg" padding="sm" class="truncate">
+            <span class="type-label-medium text-on-surface-variant tabular-nums block">Shortest ({shortestTrack.duration})</span>
+            <strong class="text-on-surface text-xs font-semibold truncate block mt-0.5" title="{shortestTrack.name} — {shortestTrack.artist}">
               {shortestTrack.name}
             </strong>
-          </div>
+          </M3Card>
         {/if}
         {#if longestTrack}
-          <div class="p-3 rounded-[20px] bg-[#272c28] border border-[#404942]/35 truncate">
-            <span class="text-[#c0c9c0] text-[10px] font-mono tabular-nums block">Longest ({longestTrack.duration})</span>
-            <strong class="text-[#e2e3df] text-xs font-semibold truncate block mt-0.5" title="{longestTrack.name} — {longestTrack.artist}">
+          <M3Card variant="elevated" radius="lg" padding="sm" class="truncate">
+            <span class="type-label-medium text-on-surface-variant tabular-nums block">Longest ({longestTrack.duration})</span>
+            <strong class="text-on-surface text-xs font-semibold truncate block mt-0.5" title="{longestTrack.name} — {longestTrack.artist}">
               {longestTrack.name}
             </strong>
-          </div>
+          </M3Card>
         {/if}
       </div>
     {:else}
-      <div class="h-44 flex items-center justify-center text-xs text-[#8a938b]">
+      <div class="h-44 flex items-center justify-center text-xs text-on-surface-variant">
         No track duration spectrum data available for this range.
       </div>
     {/if}
   </div>
-</GlassCard>
+</M3Card>

@@ -3,7 +3,16 @@
   import { apiFetch } from '$lib/api/client';
   import { authStore } from '$lib/stores/auth.svelte';
   import { formatHours, formatNumber } from '$lib/utils/format';
-  import { GlassCard, Pill, Skeleton } from '$lib/components/ui';
+  import {
+    M3ButtonGroup,
+    M3Card,
+    M3Chip,
+    M3ListGroup,
+    M3ListItem,
+    M3Shape,
+    Skeleton,
+    type M3ButtonGroupOption
+  } from '$lib/components/ui';
   import type { ArtistSummary } from '$lib/types';
 
   interface Props {
@@ -28,6 +37,11 @@
   const requestedArtists = new Set<string>();
 
   let displayedArtists = $derived(artists.slice(0, showAll ? limit : 10));
+
+  const sortOptions: M3ButtonGroupOption[] = [
+    { value: 'ms', label: 'Time', icon: Clock as unknown as M3ButtonGroupOption['icon'] },
+    { value: 'plays', label: 'Plays', icon: Disc3 as unknown as M3ButtonGroupOption['icon'] }
+  ];
 
   function toggleShowAll() {
     if (!showAll) {
@@ -92,134 +106,139 @@
       }
     };
   }
+
+  function rankPillClass(idx: number): string {
+    if (idx === 0) return 'bg-primary-container text-on-primary-container';
+    if (idx === 1) return 'bg-secondary-container text-on-secondary-container';
+    if (idx === 2) return 'bg-tertiary-container text-on-tertiary-container';
+    return 'bg-surface-container-high text-on-surface-variant';
+  }
 </script>
 
-<GlassCard
-  padding="sm"
-  class="h-full relative overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
->
-  <div class="pb-3 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-1">
+<M3Card variant="filled" radius="xl" padding="sm" class="h-full bg-surface-container-low relative overflow-hidden">
+  <div class="pb-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-1">
     <div class="flex items-center gap-2.5">
-      <div class="rounded-2xl p-2 bg-[#00522f] text-[#8afdb9]">
+      <M3Shape shape="cookie7" size={38} tone="primary">
         <User class="h-4 w-4" />
+      </M3Shape>
+      <div>
+        <h3 class="type-title-large text-on-surface">Top Artists</h3>
       </div>
-      <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">Top Artists</h3>
     </div>
 
     <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
       {#if onsortchange}
-        <div class="flex items-center gap-1 bg-[#0c0f0d] border border-[#404942]/40 rounded-full p-0.5">
-          <Pill
-            active={sortBy === 'ms'}
-            class="rounded-full {sortBy === 'ms'
-              ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-              : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-            onclick={() => onsortchange('ms')}
-          >
-            <Clock class="h-3 w-3" />
-            <span>Hours</span>
-          </Pill>
-          <Pill
-            active={sortBy === 'plays'}
-            class="rounded-full {sortBy === 'plays'
-              ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-              : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-            onclick={() => onsortchange('plays')}
-          >
-            <Disc3 class="h-3 w-3" />
-            <span>Plays</span>
-          </Pill>
-        </div>
+        <M3ButtonGroup
+          options={sortOptions}
+          value={sortBy}
+          onchange={(val) => onsortchange(val as 'plays' | 'ms')}
+          size="sm"
+          ariaLabel="Sort top artists"
+        />
       {/if}
 
-      <span class="text-[11px] font-mono tabular-nums text-[#8a938b]">
+      <span class="text-[11px] tabular-nums text-on-surface-variant px-1">
         {showAll ? `${Math.min(limit, artists.length)}/${artists.length}` : `Top ${Math.min(10, artists.length)}/${artists.length}`}
       </span>
 
       {#if artists.length > 10}
-        <Pill
-          active={showAll}
-          class="rounded-full {showAll
-            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-            : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df]'}"
+        <M3Chip
+          selected={showAll}
+          showCheck={false}
           onclick={toggleShowAll}
         >
           {showAll ? 'Show Less' : `Show All (${artists.length})`}
-        </Pill>
+        </M3Chip>
       {/if}
     </div>
   </div>
 
-  <div class="pt-2.5">
-    <div
-      onscroll={handleScroll}
-      class="flex flex-col h-[500px] overflow-y-auto pr-2 custom-scrollbar space-y-1"
-    >
-      <div class="flex items-center gap-3 px-2.5 pb-2 text-[11px] font-semibold text-[#8a938b] uppercase tracking-wider border-b border-[#404942]/40 sticky top-0 bg-[#191d1a] z-10">
-        <span class="w-6 text-center shrink-0">#</span>
-        <span class="w-9 shrink-0">Photo</span>
-        <span class="flex-1 min-w-0">Artist</span>
-        <span class="w-16 text-right shrink-0">Plays</span>
-        <span class="w-14 text-right shrink-0 hidden sm:inline-block">Hours</span>
+  <div
+    onscroll={handleScroll}
+    class="flex flex-col h-[500px] overflow-y-auto pr-1.5 custom-scrollbar"
+  >
+    {#if loading && artists.length === 0}
+      <div class="space-y-2 pt-1">
+        {#each Array.from({ length: 10 }) as _, i (i)}
+          <Skeleton class="h-14 w-full rounded-2xl" />
+        {/each}
       </div>
-
-      {#if loading && artists.length === 0}
-        <div class="space-y-2 pt-2">
-          {#each Array.from({ length: 10 }) as _, i (i)}
-            <Skeleton class="h-12 w-full rounded-2xl" />
-          {/each}
-        </div>
-      {:else if displayedArtists.length === 0}
-        <div class="py-16 text-center text-xs text-[#8a938b]">
-          No artist playback records found for this filter.
-        </div>
-      {:else}
+    {:else if displayedArtists.length === 0}
+      <div class="py-16 text-center text-xs text-on-surface-variant">
+        No artist playback records found for this filter.
+      </div>
+    {:else}
+      <M3ListGroup gap="tight">
         {#each displayedArtists as artist, idx (`${artist.name}:::${idx}`)}
           {@const imgSrc = artist.imageUrl || resolvedImages[artist.name]}
-          <button
-            type="button"
-            use:observeVisible={{ name: artist.name, idx, hasImg: Boolean(imgSrc) }}
+          {@const isTopThree = idx < 3}
+          <M3ListItem
             onclick={() => onselect?.(artist.name)}
-            class="flex items-center gap-3 py-2 px-2.5 rounded-2xl hover:bg-[#272c28] group cursor-pointer transition-colors text-left w-full"
+            class="py-2.5 px-3.5 group"
           >
-            <span class="w-6 h-6 rounded-full bg-[#272c28] group-hover:bg-[#00522f] text-[#c0c9c0] group-hover:text-[#8afdb9] flex items-center justify-center font-mono tabular-nums text-[11px] font-bold shrink-0 transition-colors">
-              {idx + 1}
-            </span>
+            {#snippet leading()}
+              <div
+                use:observeVisible={{ name: artist.name, idx, hasImg: Boolean(imgSrc) }}
+                class="flex items-center gap-3 shrink-0"
+              >
+                <span
+                  class="w-7 h-7 rounded-full flex items-center justify-center tabular-nums text-[11px] font-bold shrink-0 {rankPillClass(idx)}"
+                >
+                  {idx + 1}
+                </span>
 
-            <div class="w-9 h-9 rounded-full shrink-0 overflow-hidden bg-[#272c28] border border-[#404942]/45 flex items-center justify-center">
-              {#if imgSrc}
-                <img src={imgSrc} alt={artist.name} class="w-full h-full object-cover" />
-              {:else}
-                <User class="h-4 w-4 text-[#8a938b]" />
-              {/if}
-            </div>
+                {#if isTopThree}
+                  <M3Shape
+                    shape={idx === 0 ? 'cookie7' : 'squircle'}
+                    src={imgSrc}
+                    alt={artist.name}
+                    size={40}
+                    tone={idx === 0 ? 'primary' : idx === 1 ? 'secondary' : 'tertiary'}
+                  >
+                    <User class="h-4 w-4" />
+                  </M3Shape>
+                {:else}
+                  <div class="w-10 h-10 rounded-full shrink-0 overflow-hidden bg-surface-container-high flex items-center justify-center">
+                    {#if imgSrc}
+                      <img src={imgSrc} alt={artist.name} class="w-full h-full object-cover" />
+                    {:else}
+                      <User class="h-4 w-4 text-on-surface-variant" />
+                    {/if}
+                  </div>
+                {/if}
+              </div>
+            {/snippet}
 
-            <div class="flex-1 min-w-0">
-              <span class="text-xs sm:text-sm font-semibold text-[#e2e3df] group-hover:text-[#6de09f] truncate block leading-tight transition-colors">
+            <div class="min-w-0">
+              <span class="type-title-medium text-xs sm:text-sm text-on-surface group-hover:text-primary truncate block leading-tight transition-colors">
                 {artist.name}
               </span>
               {#if artist.genres && artist.genres.length > 0}
-                <span class="text-[11px] text-[#8a938b] truncate block capitalize">
+                <span class="type-body-medium text-[11px] text-on-surface-variant truncate block capitalize mt-0.5">
                   {artist.genres.slice(0, 2).join(' • ')}
                 </span>
               {/if}
             </div>
 
-            <span class="w-16 text-right font-mono tabular-nums text-xs font-bold text-[#6de09f] shrink-0">
-              {formatNumber(artist.plays)}
-            </span>
-            <span class="w-14 text-right font-mono tabular-nums text-[11px] text-[#c0c9c0] shrink-0 hidden sm:inline-block">
-              {formatHours(artist.ms)}h
-            </span>
-          </button>
+            {#snippet trailing()}
+              <div class="flex items-center gap-3 tabular-nums shrink-0">
+                <span class="text-xs font-bold text-primary">
+                  {formatNumber(artist.plays)}
+                </span>
+                <span class="text-[11px] text-on-surface-variant hidden sm:inline-block w-12 text-right">
+                  {formatHours(artist.ms)}h
+                </span>
+              </div>
+            {/snippet}
+          </M3ListItem>
         {/each}
+      </M3ListGroup>
 
-        {#if showAll && limit < artists.length}
-          <div class="py-3 text-center text-xs text-[#8a938b] animate-pulse">
-            Scroll down to load more artists...
-          </div>
-        {/if}
+      {#if showAll && limit < artists.length}
+        <div class="py-3 text-center text-xs text-on-surface-variant animate-pulse">
+          Scroll down to load more artists...
+        </div>
       {/if}
-    </div>
+    {/if}
   </div>
-</GlassCard>
+</M3Card>

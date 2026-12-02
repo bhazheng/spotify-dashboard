@@ -1,7 +1,15 @@
 <script lang="ts">
   import { Compass, Disc3, Heart, Sparkles, User } from 'lucide-svelte';
   import { formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Badge, GlassCard, Pill, Skeleton } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Badge,
+    M3ButtonGroup,
+    M3Card,
+    M3Shape,
+    Skeleton,
+    type M3ButtonGroupOption
+  } from '$lib/components/ui';
   import type { DateRangeFilter, DiscoveryAnalytics } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
 
@@ -61,6 +69,11 @@
   );
 
   let comfortPct = $derived(Math.max(0, 100 - discoveryPct));
+
+  const targetOptions: M3ButtonGroupOption[] = [
+    { value: 'tracks', label: 'By Tracks', icon: Disc3 as unknown as M3ButtonGroupOption['icon'] },
+    { value: 'artists', label: 'By Artists', icon: User as unknown as M3ButtonGroupOption['icon'] }
+  ];
 
   const SVG_W = 760;
   const SVG_H = 240;
@@ -139,61 +152,37 @@
   }
 </script>
 
-<GlassCard
-  padding="none"
-  class="overflow-hidden h-full rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
->
-  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden h-full">
+  <div class="p-5 sm:p-6 pb-4 bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-start gap-3">
-      <div class="rounded-2xl p-2.5 bg-[#364379] text-[#dde1ff] shrink-0">
+      <M3Shape shape="squircle" size={42} tone="secondary">
         <Compass class="h-4 w-4" />
-      </div>
+      </M3Shape>
       <div>
-        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
+        <h3 class="type-title-large text-on-surface">
           Discovery vs. Comfort Zone
         </h3>
-        <p class="text-xs text-[#c0c9c0] mt-0.5">
-          Explore your ratio of brand new {targetType === 'tracks' ? 'songs' : 'artists'} vs familiar comfort rotations.
+        <p class="type-body-medium text-xs text-on-surface-variant mt-0.5">
+          Balance between new {targetType === 'tracks' ? 'songs' : 'artists'} and familiar favorites.
         </p>
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="flex items-center gap-1 bg-[#0c0f0d] border border-[#404942]/40 rounded-full p-1 shrink-0">
-        <Pill
-          active={targetType === 'tracks'}
-          class="rounded-full {targetType === 'tracks'
-            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-            : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-          onclick={() => (targetType = 'tracks')}
-        >
-          <Disc3 class="h-3 w-3" />
-          <span>By Tracks</span>
-        </Pill>
-        <Pill
-          active={targetType === 'artists'}
-          class="rounded-full {targetType === 'artists'
-            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-            : 'bg-transparent text-[#c0c9c0] border-transparent hover:bg-[#272c28] hover:text-[#e2e3df]'}"
-          onclick={() => (targetType = 'artists')}
-        >
-          <User class="h-3 w-3" />
-          <span>By Artists</span>
-        </Pill>
-      </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <M3ButtonGroup
+        options={targetOptions}
+        value={targetType}
+        onchange={(val) => (targetType = val as 'tracks' | 'artists')}
+        size="sm"
+        ariaLabel="Discovery mode"
+      />
 
       <div class="hidden md:flex items-center gap-2">
-        <Badge
-          variant="primary"
-          class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/30 px-3 py-1 text-[11px] font-semibold"
-        >
+        <Badge variant="primary" class="px-3 py-1 text-[11px] tabular-nums">
           <Sparkles class="h-3 w-3" />
           <span>{formatNumber(totalNewItems)} New {targetType === 'tracks' ? 'Tracks' : 'Artists'}</span>
         </Badge>
-        <Badge
-          variant="secondary"
-          class="rounded-full bg-[#364379] text-[#dde1ff] border-[#b7c4ff]/30 px-3 py-1 text-[11px] font-semibold"
-        >
+        <Badge variant="secondary" class="px-3 py-1 text-[11px] tabular-nums">
           <Heart class="h-3 w-3" />
           <span>{comfortPct}% Comfort</span>
         </Badge>
@@ -217,33 +206,35 @@
       </div>
     {:else if points.length > 0}
       <!-- Discovery Ratio Expressive Pill Progress Bar -->
-      <div class="p-4 rounded-[20px] bg-[#272c28] border border-[#404942]/35 space-y-2.5">
+      <M3Card variant="elevated" radius="lg" padding="sm" class="space-y-2.5">
         <div class="flex items-center justify-between text-xs font-semibold">
-          <span class="text-[#6de09f] flex items-center gap-1.5">
+          <span class="flex items-center gap-1.5" style:color="var(--chart-1)">
             <Sparkles class="h-3.5 w-3.5" />
             <span>Discovery:</span>
-            <span class="font-mono tabular-nums">{discoveryPct}%</span>
+            <span class="tabular-nums">{discoveryPct}%</span>
           </span>
-          <span class="text-[#b7c4ff] flex items-center gap-1.5">
+          <span class="flex items-center gap-1.5" style:color="var(--chart-2)">
             <Heart class="h-3.5 w-3.5" />
             <span>Comfort Zone:</span>
-            <span class="font-mono tabular-nums">{comfortPct}%</span>
+            <span class="tabular-nums">{comfortPct}%</span>
           </span>
         </div>
-        <div class="h-3.5 w-full bg-[#0c0f0d] rounded-full overflow-hidden flex gap-1 p-0.5">
+        <div class="h-3.5 w-full bg-surface-container-highest rounded-full overflow-hidden flex gap-1 p-0.5">
           <div
-            class="h-full bg-[#6de09f] rounded-full transition-all duration-500"
+            class="h-full rounded-full transition-all duration-500"
+            style:background-color="var(--chart-1)"
             style:width="{Math.min(100, Math.max(0, discoveryPct))}%"
           ></div>
           <div
-            class="h-full bg-[#b7c4ff] rounded-full transition-all duration-500"
+            class="h-full rounded-full transition-all duration-500"
+            style:background-color="var(--chart-2)"
             style:width="{Math.min(100, Math.max(0, comfortPct))}%"
           ></div>
         </div>
-      </div>
+      </M3Card>
 
       <!-- Monthly New vs Repeat SVG Area Chart -->
-      <div class="relative w-full min-w-0 p-3 sm:p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/35">
+      <div class="relative w-full min-w-0 p-3 sm:p-4 rounded-[24px] bg-surface-container-low">
         <svg
           viewBox="0 0 {SVG_W} {SVG_H}"
           class="w-full h-[240px] select-none"
@@ -252,12 +243,12 @@
         >
           <defs>
             <linearGradient id="vaultGradComfort" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stop-color="#b7c4ff" stop-opacity="0.4" />
-              <stop offset="95%" stop-color="#b7c4ff" stop-opacity="0" />
+              <stop offset="5%" stop-color="var(--chart-2)" stop-opacity="0.4" />
+              <stop offset="95%" stop-color="var(--chart-2)" stop-opacity="0" />
             </linearGradient>
             <linearGradient id="vaultGradDiscovery" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stop-color="#6de09f" stop-opacity="0.45" />
-              <stop offset="95%" stop-color="#6de09f" stop-opacity="0" />
+              <stop offset="5%" stop-color="var(--chart-1)" stop-opacity="0.45" />
+              <stop offset="95%" stop-color="var(--chart-1)" stop-opacity="0" />
             </linearGradient>
           </defs>
 
@@ -268,7 +259,7 @@
               y1={yPos}
               x2={SVG_W - PAD_R}
               y2={yPos}
-              stroke="#404942"
+              stroke="var(--md-sys-color-outline-variant)"
               stroke-opacity="0.45"
               stroke-dasharray="3 3"
               stroke-width="1"
@@ -278,9 +269,9 @@
               y={yPos}
               text-anchor="end"
               dominant-baseline="middle"
-              fill="#8a938b"
+              fill="var(--md-sys-color-outline)"
               font-size="9"
-              font-family="ui-monospace, monospace"
+              font-family="var(--font-mono)"
             >
               {formatNumber(Math.round(maxVal * ratio))}
             </text>
@@ -288,12 +279,12 @@
 
           {#if repeatAreaPath}
             <path d={repeatAreaPath} fill="url(#vaultGradComfort)" />
-            <path d={repeatLinePath} fill="none" stroke="#b7c4ff" stroke-width="2" stroke-linejoin="round" />
+            <path d={repeatLinePath} fill="none" stroke="var(--chart-2)" stroke-width="2" stroke-linejoin="round" />
           {/if}
 
           {#if newAreaPath}
             <path d={newAreaPath} fill="url(#vaultGradDiscovery)" />
-            <path d={newLinePath} fill="none" stroke="#6de09f" stroke-width="2" stroke-linejoin="round" />
+            <path d={newLinePath} fill="none" stroke="var(--chart-1)" stroke-width="2" stroke-linejoin="round" />
           {/if}
 
           {#each points as pt (pt.month)}
@@ -314,8 +305,8 @@
                   y1={PAD_T}
                   x2={pt.x}
                   y2={PAD_T + PLOT_H}
-                  stroke="#8a938b"
-                  stroke-opacity="0.4"
+                  stroke="var(--md-sys-color-outline)"
+                  stroke-opacity="0.45"
                   stroke-dasharray="2 2"
                 />
               {/if}
@@ -323,16 +314,16 @@
                 cx={pt.x}
                 cy={pt.yRepeat}
                 r={isHovered ? 4.5 : 2.5}
-                fill="#b7c4ff"
-                stroke="#191d1a"
+                fill="var(--chart-2)"
+                stroke="var(--md-sys-color-surface-container)"
                 stroke-width="1.2"
               />
               <circle
                 cx={pt.x}
                 cy={pt.yNew}
                 r={isHovered ? 4.5 : 2.5}
-                fill="#6de09f"
-                stroke="#191d1a"
+                fill="var(--chart-1)"
+                stroke="var(--md-sys-color-surface-container)"
                 stroke-width="1.2"
               />
               <rect
@@ -347,9 +338,9 @@
                   x={pt.x}
                   y={SVG_H - 10}
                   text-anchor="middle"
-                  fill="#8a938b"
+                  fill="var(--md-sys-color-outline)"
                   font-size="9"
-                  font-family="ui-monospace, monospace"
+                  font-family="var(--font-mono)"
                 >
                   {pt.month}
                 </text>
@@ -358,30 +349,30 @@
           {/each}
         </svg>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#404942]/35 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-outline-variant/25 text-xs">
           <div class="flex items-center gap-4">
-            <span class="flex items-center gap-1.5 text-[#b7c4ff] font-medium">
-              <span class="w-2.5 h-2.5 rounded-full bg-[#b7c4ff]"></span>
-              Comfort Zone (Repeat {targetType === 'tracks' ? 'Tracks' : 'Artists'})
+            <span class="flex items-center gap-1.5 font-medium" style:color="var(--chart-2)">
+              <span class="w-2.5 h-2.5 rounded-full" style:background-color="var(--chart-2)"></span>
+              <span>Comfort Zone (Repeat {targetType === 'tracks' ? 'Tracks' : 'Artists'})</span>
             </span>
-            <span class="flex items-center gap-1.5 text-[#6de09f] font-medium">
-              <span class="w-2.5 h-2.5 rounded-full bg-[#6de09f]"></span>
-              Discovery (New {targetType === 'tracks' ? 'Tracks' : 'Artists'})
+            <span class="flex items-center gap-1.5 font-medium" style:color="var(--chart-1)">
+              <span class="w-2.5 h-2.5 rounded-full" style:background-color="var(--chart-1)"></span>
+              <span>Discovery (New {targetType === 'tracks' ? 'Tracks' : 'Artists'})</span>
             </span>
           </div>
 
           {#if hoveredIdx !== null && points[hoveredIdx]}
             {@const p = points[hoveredIdx]}
-            <span class="px-3 py-1 rounded-full bg-[#272c28] border border-[#404942]/50 font-mono tabular-nums text-[11px] text-[#e2e3df] font-semibold">
+            <span class="px-3 py-1 rounded-full bg-surface-container-high tabular-nums text-[11px] text-on-surface font-semibold">
               {p.month}: {formatNumber(p.newPlays)} new • {formatNumber(p.repeatPlays)} repeat ({p.discoveryRate}% discovery)
             </span>
           {/if}
         </div>
       </div>
     {:else}
-      <div class="h-[220px] flex items-center justify-center text-xs text-[#8a938b]">
+      <div class="h-[220px] flex items-center justify-center text-xs text-on-surface-variant">
         No discovery data available for this range.
       </div>
     {/if}
   </div>
-</GlassCard>
+</M3Card>

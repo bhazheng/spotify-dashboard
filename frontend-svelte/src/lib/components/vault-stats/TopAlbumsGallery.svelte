@@ -3,7 +3,15 @@
   import { apiFetch } from '$lib/api/client';
   import { authStore } from '$lib/stores/auth.svelte';
   import { formatHours, formatNumber } from '$lib/utils/format';
-  import { ApiErrorCard, Badge, Button, GlassCard, Pill, Skeleton } from '$lib/components/ui';
+  import {
+    ApiErrorCard,
+    Badge,
+    Button,
+    M3Card,
+    M3Chip,
+    M3Shape,
+    Skeleton
+  } from '$lib/components/ui';
   import type { AlbumSummary, DateRangeFilter, EnrichedTrackPayload } from '$lib/types';
   import { fetchChartMetric } from './analytics-cache';
 
@@ -113,42 +121,34 @@
   }
 </script>
 
-<GlassCard
-  padding="none"
-  class="overflow-hidden h-full rounded-[28px] bg-[#191d1a] border border-[#404942]/40 shadow-none backdrop-blur-none"
->
-  <div class="p-5 sm:p-6 pb-4 border-b border-[#404942]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<M3Card variant="filled" radius="xl" padding="none" class="overflow-hidden h-full">
+  <div class="p-5 sm:p-6 pb-4 bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-start gap-3">
-      <div class="rounded-2xl p-2.5 bg-[#7d2d0a] text-[#ffdbce] shrink-0">
+      <M3Shape shape="cookie7" size={42} tone="tertiary">
         <Disc3 class="h-4 w-4" />
-      </div>
+      </M3Shape>
       <div>
-        <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df]">
+        <h3 class="type-title-large text-on-surface">
           Top Albums Vinyl Gallery
         </h3>
-        <p class="text-xs text-[#c0c9c0] mt-0.5">
-          Your most consumed full-length records and long-play releases.
+        <p class="type-body-medium text-xs text-on-surface-variant mt-0.5">
+          Your most played records and full-length releases.
         </p>
       </div>
     </div>
 
     <div class="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
-      <Badge
-        variant="muted"
-        class="rounded-full bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 px-3 py-1 text-[11px] font-mono tabular-nums"
-      >
+      <Badge variant="muted" class="px-3 py-1 text-[11px] tabular-nums">
         {showAll ? `All (${allAlbums.length})` : `Top ${Math.min(8, allAlbums.length)} of ${allAlbums.length}`}
       </Badge>
       {#if allAlbums.length > 8}
-        <Pill
-          active={showAll}
-          class="rounded-full {showAll
-            ? 'bg-[#6de09f] text-[#00391f] border-[#6de09f] font-semibold'
-            : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40 hover:bg-[#323733] hover:text-[#e2e3df]'}"
+        <M3Chip
+          selected={showAll}
+          showCheck={false}
           onclick={() => (showAll = !showAll)}
         >
           {showAll ? 'Show Less' : `Show All (${allAlbums.length})`}
-        </Pill>
+        </M3Chip>
       {/if}
     </div>
   </div>
@@ -165,7 +165,7 @@
     {:else if effectiveLoading}
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
         {#each Array.from({ length: 8 }) as _, i (i)}
-          <div class="rounded-3xl p-3 bg-[#272c28] border border-[#404942]/30 space-y-2.5">
+          <div class="rounded-[24px] p-3 bg-surface-container-high space-y-2.5">
             <Skeleton class="aspect-square w-full rounded-2xl" />
             <Skeleton class="h-3.5 w-3/4 rounded-full" />
             <Skeleton class="h-3 w-1/2 rounded-full" />
@@ -181,14 +181,13 @@
             <button
               type="button"
               onclick={() => onSelectAlbum?.({ name: album.name, artist: album.artist })}
-              class="group relative rounded-3xl p-3 bg-[#272c28] border border-[#404942]/35 hover:bg-[#323733] hover:border-[#ffb599]/50 hover:-translate-y-1 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] flex flex-col justify-between text-left cursor-pointer"
+              class="m3-state-layer group relative rounded-[24px] hover:rounded-[28px] p-3 bg-surface-container-high hover:bg-surface-container-highest hover:-translate-y-1 active:scale-[0.98] transition-all duration-300 ease-[var(--md-sys-motion-spring-spatial)] flex flex-col justify-between text-left cursor-pointer"
             >
               <div class="space-y-2.5 w-full">
                 <!-- Vinyl Cover Frame with Turntable Rotation -->
-                <div class="aspect-square w-full rounded-2xl overflow-hidden bg-[#111412] border border-[#404942]/40 relative flex items-center justify-center">
-                  <!-- Subtle vinyl disc ring revealed on hover -->
+                <div class="aspect-square w-full rounded-[18px] overflow-hidden bg-surface-container-lowest relative flex items-center justify-center">
                   <div
-                    class="absolute inset-2 rounded-full border border-[#404942]/50 bg-[#191d1a] opacity-0 group-hover:opacity-100 group-hover:rotate-45 transition-all duration-700 pointer-events-none"
+                    class="absolute inset-2 rounded-full bg-surface-container opacity-0 group-hover:opacity-100 group-hover:rotate-45 transition-all duration-700 pointer-events-none"
                     aria-hidden="true"
                   ></div>
                   {#if finalImg}
@@ -198,28 +197,32 @@
                       class="w-full h-full object-cover relative z-10 transition-transform duration-500 ease-out group-hover:scale-105 group-hover:rotate-2"
                     />
                   {:else}
-                    <div class="flex flex-col items-center justify-center text-[#8a938b] relative z-10">
-                      <Disc3 class="h-9 w-9 text-[#ffb599]/70 transition-transform duration-700 group-hover:rotate-90" />
+                    <div class="flex flex-col items-center justify-center text-on-surface-variant relative z-10">
+                      <Disc3 class="h-9 w-9 text-tertiary/80 transition-transform duration-700 group-hover:rotate-90" />
                     </div>
                   {/if}
-                  <span class="absolute top-2 left-2 z-20 bg-[#0c0f0d]/90 px-2 py-0.5 rounded-full text-[10px] font-mono tabular-nums font-bold text-[#ffb599] border border-[#404942]/60">
+                  <span
+                    class="absolute top-2 left-2 z-20 px-2 py-0.5 rounded-full text-[10px] tabular-nums font-bold {idx < 3
+                      ? 'bg-tertiary-container text-on-tertiary-container'
+                      : 'bg-surface-container-lowest/90 text-on-surface'}"
+                  >
                     #{idx + 1}
                   </span>
                 </div>
 
                 <div class="space-y-0.5 min-w-0">
-                  <h5 class="text-xs sm:text-sm font-bold tracking-tight text-[#e2e3df] truncate leading-tight group-hover:text-[#ffb599] transition-colors">
+                  <h5 class="type-title-medium text-xs sm:text-sm text-on-surface truncate leading-tight group-hover:text-primary transition-colors">
                     {album.name}
                   </h5>
-                  <p class="text-[11px] text-[#c0c9c0] truncate">
+                  <p class="type-body-medium text-[11px] text-on-surface-variant truncate">
                     {album.artist}
                   </p>
                 </div>
               </div>
 
-              <div class="mt-3 pt-2.5 border-t border-[#404942]/35 w-full flex items-center justify-between text-[10px] font-mono tabular-nums text-[#8a938b]">
+              <div class="mt-3 pt-2.5 border-t border-outline-variant/25 w-full flex items-center justify-between text-[11px] tabular-nums text-on-surface-variant">
                 <span>{formatHours(album.ms)}h</span>
-                <span class="font-bold text-[#e2e3df]">{formatNumber(album.plays)} plays</span>
+                <span class="font-bold text-on-surface">{formatNumber(album.plays)} plays</span>
               </div>
             </button>
           {/each}
@@ -227,11 +230,10 @@
       </div>
 
       {#if allAlbums.length > 8}
-        <div class="flex justify-center pt-2 border-t border-[#404942]/35">
+        <div class="flex justify-center pt-2">
           <Button
-            variant="ghost"
+            variant="tonal"
             size="sm"
-            class="rounded-full text-[#c0c9c0] hover:bg-[#272c28] hover:text-[#e2e3df]"
             onclick={() => (showAll = !showAll)}
           >
             {#if showAll}
@@ -239,15 +241,15 @@
               <span>Collapse to Top 8</span>
             {:else}
               <ChevronDown class="h-3.5 w-3.5" />
-              <span>Expand &amp; Scroll All {allAlbums.length} Albums</span>
+              <span>Expand All {allAlbums.length} Albums</span>
             {/if}
           </Button>
         </div>
       {/if}
     {:else}
-      <div class="h-36 flex items-center justify-center text-xs text-[#8a938b]">
+      <div class="h-36 flex items-center justify-center text-xs text-on-surface-variant">
         No album records found for this period.
       </div>
     {/if}
   </div>
-</GlassCard>
+</M3Card>
