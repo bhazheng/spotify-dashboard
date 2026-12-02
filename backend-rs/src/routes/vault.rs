@@ -214,16 +214,20 @@ async fn load_plays_batched(
             "SELECT
                 p.timestamp as ts,
                 p.ms_played,
-                t.name as master_metadata_track_name,
-                t.artist as master_metadata_album_artist_name,
+                COALESCE(t.name, '') as master_metadata_track_name,
+                COALESCE(t.artist, '') as master_metadata_album_artist_name,
                 t.album_name as master_metadata_album_album_name,
-                t.album_image_url,
+                COALESCE(NULLIF(t.album_image_url, ''), a.image_url) as album_image_url,
                 p.reason_start,
-                p.reason_end,
+                CASE
+                    WHEN (p.reason_end IS NULL OR p.reason_end = '') AND p.is_skip = 1 THEN 'fwdbtn'
+                    ELSE p.reason_end
+                END as reason_end,
                 p.platform,
-                p.track_uri as spotify_track_uri
+                COALESCE(NULLIF(t.spotify_uri, ''), p.track_uri) as spotify_track_uri
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
+            LEFT JOIN artists a ON t.artist = a.name
             WHERE p.user_id = ?
             ORDER BY p.timestamp {order_dir}
             LIMIT ? OFFSET ?"
@@ -265,20 +269,6 @@ async fn load_plays_batched(
     });
 
     collected
-}
-
-fn filter_plays_by_range(plays: &[PlayLog], start: i64, end: i64) -> Vec<PlayLog> {
-    if start <= 0 && (end <= 0 || end >= current_time_ms() - 1000) {
-        return plays.to_vec();
-    }
-    plays
-        .iter()
-        .filter(|p| {
-            let t = p.ts.as_millis().unwrap_or(0);
-            t >= start && (end <= 0 || t <= end)
-        })
-        .cloned()
-        .collect()
 }
 
 // ============================================================================
@@ -690,12 +680,6 @@ pub async fn handle_analytics(req: Request, ctx: RouteContext<()>) -> worker::Re
         return json_with_cache(&Value::Null, 200, "no-cache");
     }
 
-    let filtered = if all_time {
-        all_plays
-    } else {
-        filter_plays_by_range(&all_plays, raw_start, raw_end)
-    };
-
     let date_range = if all_time {
         None
     } else {
@@ -709,7 +693,7 @@ pub async fn handle_analytics(req: Request, ctx: RouteContext<()>) -> worker::Re
         time_zone: Some("UTC".to_string()),
     };
 
-    let full_analytics = compute_analytics(&filtered, date_range.as_ref(), Some(&timezone));
+    let full_analytics = compute_analytics(&all_plays, date_range.as_ref(), Some(&timezone));
     let chart_opt = if chart.is_empty() {
         None
     } else {
@@ -1703,9 +1687,27 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
     let all_time = is_all_time_range(raw_start, raw_end, current_time_ms());
 
     let params_raw = query_param(&req, "params");
-    let ml_params: Option<MlParams> = params_raw
+    let mut ml_params = params_raw
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<MlParams>(raw).ok());
+        .and_then(|raw| serde_json::from_str::<MlParams>(raw).ok())
+        .unwrap_or_default();
+    if ml_params.k.is_none() {
+        ml_params.k = query_param(&req, "k").and_then(|v| v.parse::<usize>().ok());
+    }
+    if ml_params.seed_track.is_none() {
+        ml_params.seed_track = query_param(&req, "seedTrack").filter(|s| !s.is_empty());
+    }
+    if ml_params.target_period.is_none() {
+        ml_params.target_period = query_param(&req, "targetPeriod").filter(|s| !s.is_empty());
+    }
+    let has_custom_params = ml_params.k.is_some()
+        || ml_params.seed_track.is_some()
+        || ml_params.target_period.is_some();
+    let ml_params = if has_custom_params {
+        Some(ml_params)
+    } else {
+        None
+    };
 
     let is_standard_all_time = all_time && ml_params.is_none();
     let r2_key = format!("models/{user_id}/{model}.json");
@@ -1729,12 +1731,6 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
         return json_with_cache(&Value::Null, 200, "no-cache");
     }
 
-    let filtered = if all_time {
-        all_plays
-    } else {
-        filter_plays_by_range(&all_plays, raw_start, raw_end)
-    };
-
     let date_range = if all_time {
         None
     } else {
@@ -1744,7 +1740,7 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
         })
     };
 
-    let result = match run_ml_model(&model, &filtered, date_range.as_ref(), ml_params.as_ref()) {
+    let result = match run_ml_model(&model, &all_plays, date_range.as_ref(), ml_params.as_ref()) {
         Ok(val) => val,
         Err(msg) => {
             return Response::from_json(&json!({ "error": msg })).map(|r| r.with_status(400));
