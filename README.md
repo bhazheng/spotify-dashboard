@@ -185,7 +185,7 @@ The Rust Worker registers routes under both `/api/...` (proxied from SvelteKit) 
 | `/api/vault/top-tracks` | `GET` | Ranked top tracks (`sortBy=ms\|plays`, `limit`) |
 | `/api/vault/analytics/:chart` | `GET` | Dedicated chart endpoints: `albums`, `genres`, `velocity`, `calendar`, `discovery`, `duration`, `sessions`, `golden-hour`, `behavior` |
 | `/api/vault/analytics` | `GET` | Composite analytics endpoint (`?chart=...` or full payload) |
-| `/api/vault/ml` | `GET` | Runs 1 of 9 Rust ML models (`?model=...`) with R2 read-through caching |
+| `/api/vault/ml` | `GET` | Runs 1 of 8 Rust ML models (`?model=...`) with R2 read-through caching |
 | `/api/vault/artist-dive` (`/artist`) | `GET` | Artist deep dive, top tracks, albums, and obsession timeline |
 | `/api/vault/track-dive` (`/track`) | `GET` | Track deep dive, skip/completion stats, and monthly timeline |
 | `/api/vault/album-dive` (`/album`) | `GET` | Album deep dive and full ranked tracklist breakdown |
@@ -224,7 +224,7 @@ The Rust Worker registers routes under both `/api/...` (proxied from SvelteKit) 
 
 ## 6. Pure-Rust Machine Learning Intelligence Suite (`spotify-vault-compute`)
 
-All 8 models live in [`backend-rs/crates/compute/src/ml/`](file:///backend-rs/crates/compute/src/ml) and execute across your complete listening history with local timezone awareness (`tzOffset`) and R2 read-through caching (`models-v2/`). See [`docs/ML_MODELS.md`](file:///docs/ML_MODELS.md) for full mathematical formulas, thresholds, parameters, and output schemas.
+All 8 models live in [`backend-rs/crates/compute/src/ml/`](file:///backend-rs/crates/compute/src/ml) and execute across your complete listening history with local timezone awareness (`tzOffset`) and R2 read-through caching (`models-v2/`). See [`docs/ML_MODELS.md`](file:///docs/ML_MODELS.md) for full mathematical formulas, architectural rationale ("the Why"), imbalance & overfitting mitigations, evaluation metrics, and error analysis.
 
 1. **Musical Personality & Archetype (`personality` / `personality-profiler`)** — 4-axis local-time profiler with real 30-minute session endurance and top decade detection.
 2. **Artist Similarity Graph (`similarity` / `artist-similarity`)** — Session-based PPMI + Cosine Similarity network with weighted Label Propagation listening orbits.
