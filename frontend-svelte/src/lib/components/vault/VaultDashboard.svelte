@@ -198,38 +198,36 @@
       }
       loadingKpi = false;
 
-      // Stage 2: Top Artists (140ms micro-delay)
-      if (!(await sleep(140, signal))) return;
-      const artistsRes = await vaultApi.getTopArtists({
-        userId: uid || undefined,
-        start,
-        end,
-        sortBy: sort,
-        limit: 250
-      });
+      // Stage 2: Top Artists & Top Tracks in parallel (40ms micro-delay)
+      if (!(await sleep(40, signal))) return;
+      const [artistsRes, tracksRes] = await Promise.all([
+        vaultApi.getTopArtists({
+          userId: uid || undefined,
+          start,
+          end,
+          sortBy: sort,
+          limit: 100
+        }),
+        vaultApi.getTopTracks({
+          userId: uid || undefined,
+          start,
+          end,
+          sortBy: sort,
+          limit: 100
+        })
+      ]);
       if (signal.aborted) return;
       if (Array.isArray(artistsRes)) {
         topArtists = artistsRes;
       }
-      loadingArtists = false;
-
-      // Stage 3: Top Tracks (150ms micro-delay)
-      if (!(await sleep(150, signal))) return;
-      const tracksRes = await vaultApi.getTopTracks({
-        userId: uid || undefined,
-        start,
-        end,
-        sortBy: sort,
-        limit: 250
-      });
-      if (signal.aborted) return;
       if (Array.isArray(tracksRes)) {
         topTracks = tracksRes;
       }
+      loadingArtists = false;
       loadingTracks = false;
 
-      // Stage 4: Staged Progressive Charts (160ms micro-delay)
-      if (!(await sleep(160, signal))) return;
+      // Stage 3: Staged Progressive Charts (40ms micro-delay)
+      if (!(await sleep(40, signal))) return;
       chartsReady = true;
     } catch (err) {
       if (signal.aborted) return;

@@ -51,7 +51,8 @@
     if (resolvedImages[artistName] || requestedArtists.has(artistName)) return;
     requestedArtists.add(artistName);
 
-    const delay = idx < 10 ? idx * 140 : Math.min(idx * 60, 2400);
+    // Defer artwork lookups slightly so analytics charts get full browser connection priority
+    const delay = idx < 10 ? 900 + idx * 180 : 1200 + Math.min(idx * 80, 2400);
     await new Promise((r) => setTimeout(r, delay));
 
     try {

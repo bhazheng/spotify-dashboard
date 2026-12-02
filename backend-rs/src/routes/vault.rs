@@ -35,12 +35,16 @@ struct CachedUserPlays {
 
 thread_local! {
     static ISOLATE_PLAYS_CACHE: RefCell<HashMap<String, CachedUserPlays>> = RefCell::new(HashMap::new());
+    static RESOLVED_USER_CACHE: RefCell<HashMap<String, (i64, String)>> = RefCell::new(HashMap::new());
 }
 
 fn invalidate_isolate_cache(user_id: &str) {
     ISOLATE_PLAYS_CACHE.with(|cache| {
         let mut map = cache.borrow_mut();
         map.retain(|k, _| !k.starts_with(user_id));
+    });
+    RESOLVED_USER_CACHE.with(|cache| {
+        cache.borrow_mut().clear();
     });
 }
 
@@ -100,6 +104,17 @@ async fn resolve_effective_user_id(db: &D1Database, requested_user_id: &str) -> 
         requested_user_id
     };
 
+    let now_ms = current_time_ms();
+    if let Some(cached) = RESOLVED_USER_CACHE.with(|cache| {
+        cache
+            .borrow()
+            .get(req_user)
+            .filter(|(ts, _)| now_ms - *ts < 300_000)
+            .map(|(_, v)| v.clone())
+    }) {
+        return cached;
+    }
+
     if let Ok(rows) = d1_query::<CountRow>(
         db,
         "SELECT COUNT(*) as c FROM plays WHERE user_id = ? LIMIT 1",
@@ -108,7 +123,11 @@ async fn resolve_effective_user_id(db: &D1Database, requested_user_id: &str) -> 
     .await
     {
         if rows.first().and_then(|r| r.c).unwrap_or(0) > 0 {
-            return req_user.to_string();
+            let resolved = req_user.to_string();
+            RESOLVED_USER_CACHE.with(|cache| {
+                cache.borrow_mut().insert(req_user.to_string(), (now_ms, resolved.clone()));
+            });
+            return resolved;
         }
     }
 

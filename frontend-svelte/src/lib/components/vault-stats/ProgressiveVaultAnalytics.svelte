@@ -169,33 +169,43 @@
       loadedCount = initialLoaded;
 
       if (uncachedCharts.length > 0) {
-        const tasks = uncachedCharts.map((chart) => async () => {
-          try {
-            const result = await fetchChartMetric(chart, {
-              userId: currentUser,
-              dateRange: activeRange,
-              tzOffset
-            });
-            if (!controller.signal.aborted) {
-              applyChartState(chart, { data: result, loading: false, error: null });
-              loadedCount++;
-            }
-            return true;
-          } catch (err) {
-            if (!controller.signal.aborted) {
-              applyChartState(chart, {
-                data: null,
-                loading: false,
-                error: err instanceof Error ? err.message : 'Failed to fetch chart data'
-              });
-              loadedCount++;
-            }
-            return false;
-          }
-        });
+        // Staggered waves of 3 concurrent charts (protects Cloudflare isolates while 3x faster than serial)
+        const WAVE_SIZE = 3;
+        const waves: Array<() => Promise<boolean[]>> = [];
+        for (let i = 0; i < uncachedCharts.length; i += WAVE_SIZE) {
+          const batch = uncachedCharts.slice(i, i + WAVE_SIZE);
+          waves.push(() =>
+            Promise.all(
+              batch.map(async (chart) => {
+                try {
+                  const result = await fetchChartMetric(chart, {
+                    userId: currentUser,
+                    dateRange: activeRange,
+                    tzOffset
+                  });
+                  if (!controller.signal.aborted) {
+                    applyChartState(chart, { data: result, loading: false, error: null });
+                    loadedCount++;
+                  }
+                  return true;
+                } catch (err) {
+                  if (!controller.signal.aborted) {
+                    applyChartState(chart, {
+                      data: null,
+                      loading: false,
+                      error: err instanceof Error ? err.message : 'Failed to fetch chart data'
+                    });
+                    loadedCount++;
+                  }
+                  return false;
+                }
+              })
+            )
+          );
+        }
 
-        const delay = Math.min(200, Math.max(140, staggerDelayMs));
-        void runStaggeredQueue(tasks, delay, undefined, controller.signal);
+        const delay = Math.min(120, Math.max(40, Math.round(staggerDelayMs / 2)));
+        void runStaggeredQueue(waves, delay, undefined, controller.signal);
       }
     });
 

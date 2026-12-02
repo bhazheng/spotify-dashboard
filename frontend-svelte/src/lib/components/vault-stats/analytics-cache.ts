@@ -8,6 +8,8 @@ export interface ChartState<T> {
 }
 
 const chartCache = new Map<string, { cachedAt: number; data: unknown }>();
+const SESSION_CACHE_PREFIX = 'sv_chart_v1_';
+const SESSION_TTL_MS = 10 * 60 * 1000;
 
 export function getClientTzOffset(): number {
   return typeof window !== 'undefined' ? new Date().getTimezoneOffset() : 0;
@@ -26,15 +28,51 @@ export function buildAnalyticsCacheKey(
 
 export function getCachedAnalytics<T>(key: string): T | null {
   const hit = chartCache.get(key);
-  return hit ? (hit.data as T) : null;
+  if (hit) return hit.data as T;
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = sessionStorage.getItem(SESSION_CACHE_PREFIX + key);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { cachedAt: number; data: unknown };
+        if (parsed && Date.now() - parsed.cachedAt < SESSION_TTL_MS) {
+          chartCache.set(key, parsed);
+          return parsed.data as T;
+        }
+        sessionStorage.removeItem(SESSION_CACHE_PREFIX + key);
+      }
+    } catch {
+      // ignore storage read error
+    }
+  }
+  return null;
 }
 
 export function setCachedAnalytics<T>(key: string, data: T): void {
-  chartCache.set(key, { cachedAt: Date.now(), data });
+  const entry = { cachedAt: Date.now(), data };
+  chartCache.set(key, entry);
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.setItem(SESSION_CACHE_PREFIX + key, JSON.stringify(entry));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
 }
 
 export function clearAnalyticsCache(): void {
   chartCache.clear();
+  if (typeof window !== 'undefined') {
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(SESSION_CACHE_PREFIX)) {
+          sessionStorage.removeItem(k);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
 }
 
 export async function fetchChartMetric<T>(

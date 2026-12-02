@@ -59,7 +59,8 @@
     requestedTracks.add(key);
 
     if (!immediate) {
-      const delay = idx < 10 ? idx * 120 : Math.min(idx * 55, 2200);
+      // Defer artwork/preview lookups slightly so analytics charts get full browser connection priority
+      const delay = idx < 10 ? 1000 + idx * 180 : 1300 + Math.min(idx * 80, 2400);
       await new Promise((r) => setTimeout(r, delay));
     }
 
