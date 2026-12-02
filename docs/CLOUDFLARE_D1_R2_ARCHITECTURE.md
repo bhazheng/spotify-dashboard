@@ -1,125 +1,135 @@
-# Cloudflare D1 (SQL) + Cloudflare R2 (Blob) + Workers Architecture
+# Cloudflare D1 (SQL) + Cloudflare R2 (Blob) + Service Binding Architecture
 
-Dokumentasi arsitektur cloud-native untuk **Spotify Lifetime Vault & Analytics Dashboard** menggunakan ekosistem **Cloudflare Workers**, **Cloudflare D1 (Serverless SQLite)**, **Cloudflare R2 (Zero-Egress Object Storage)**, dan **OpenNext (`@opennextjs/cloudflare`)**.
+Dokumentasi arsitektur cloud-native untuk **Spotify Dashboard & Lifetime Audio Vault OS** menggunakan **SvelteKit 2 + Svelte 5 (`frontend-svelte/`)**, **Rust Cloudflare Worker (`backend-rs/`, `workers-rs` 0.5)**, **Cloudflare Service Bindings (`BACKEND`)**, **Cloudflare D1 (Serverless SQLite)**, dan **Cloudflare R2 (Zero-Egress Object Storage)**.
 
 ---
 
-## 🏛️ 1. Gambaran Arsitektur
+## 1. Gambaran Arsitektur
 
-Arsitektur ini menghubungkan aplikasi frontend Next.js 16 fullstack monolith dengan backend edge serverless:
+Arsitektur ini memisahkan lapisan presentasi edge dan lapisan komputasi/data melalui **Cloudflare Service Binding** internal (zero public internet hop, latensi sub-milidetik):
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                           FRONTEND: Next.js 16 (App Router)                 │
-│   - UI / Visualisasi Recharts & SVG (Gruvbox Flat Glass Theme)              │
-│   - Client Cache: IndexedDB (`spotify-vault-db`) & localStorage             │
-│   - 9 Server-Side ML Models (K-Means, Markov, Skip Classifier, MBTI, dll)   │
+│               FRONTEND: SvelteKit 2 + Svelte 5 (`frontend-svelte/`)         │
+│   - Gruvbox Flat Glass OS (Tailwind CSS v4 + lucide-svelte + SVG Charts)    │
+│   - Client Cache: sessionStorage (`sv_chart_v1_`), localStorage, IndexedDB  │
+│   - Server Hook Proxy (`src/hooks.server.ts`): `/api/*` -> `BACKEND`        │
 └──────────────────────┬───────────────────────────────▲──────────────────────┘
-                       │ 1. Direct Backup Upload       │ 4. SQL Aggregation
-                       │    (my_spotify_data.zip)      │    Response (<15ms)
+                       │ Cloudflare Service Binding    │ JSON / 302 Redirect
+                       │ (`BACKEND` -> `spotify-vault-worker`)
                        ▼                               │
 ┌──────────────────────────────────────────────────────┴──────────────────────┐
-│                  CLOUDFLARE WORKER (`worker/src/index.ts`)                  │
-│   - REST API Router & D1-REST Gateway (/query, /rest/:table)                │
-│   - Token Security & Auth Proxy (X-Secret-Key / X-D1-Secret)                │
-│   - Batch Data Ingestion Router (400-query chunked execution)               │
+│            BACKEND WORKER: Rust `workers-rs` 0.5 (`backend-rs/`)            │
+│   - Router (`src/lib.rs`) & Auth `sv_session` HMAC-SHA256 JWT (`src/auth.rs`)│
+│   - Pure-Rust Analytics & 9 ML Models (`crates/compute/`)                   │
+│   - D1 SQL Pushdown + 10k-row Batched Loader + D1-REST Gateway              │
 └──────────────────────┬───────────────────────────────▲──────────────────────┘
                        │                               │
             ┌──────────┴──────────┐         ┌──────────┴──────────┐
             ▼                     ▼         ▼                     ▼
 ┌───────────────────────┐ ┌───────────────────────────────────────────┐
 │     Cloudflare R2     │ │               Cloudflare D1               │
-│   (Object Storage)    │ │            (Serverless SQLite)            │
+│   (`BUCKET` binding)  │ │              (`DB` binding)               │
 ├───────────────────────┤ ├───────────────────────────────────────────┤
-│ • /backups/${userId}/ │ │ • artists (global catalog + lifetime ms)  │
-│ • /models/${userId}/  │ │ • albums (parent artist cascade)          │
-│ • /images/album-art   │ │ • tracks (audio features & Spotify IDs)   │
-│ • /exports/*.json     │ │ • plays (124k stream logs + covering idx) │
+│ • backups/${userId}/  │ │ • artists (global catalog)                │
+│ • models/${userId}/   │ │ • albums (FK -> artists.name)             │
+│   (9 ML JSON caches)  │ │ • tracks (FK -> artists, albums)          │
+│                       │ │ • plays (user_id + covering index)        │
 └───────────────────────┘ └───────────────────────────────────────────┘
 ```
 
 ---
 
-## 📁 2. Struktur Folder & Modul Terkait
+## 2. Struktur Folder & Modul Terkait
 
-```
+```text
 spotify-dashboard/
-├── worker/
+├── frontend-svelte/
 │   ├── src/
-│   │   ├── index.ts         # Gateway Worker (SQL /query, /rest/:table CRUD, Stats)
-│   │   └── rest.ts          # REST Handlers (GET, POST, PUT, DELETE)
-│   ├── schema.sql           # Skema SQLite D1 lengkap dengan covering indexes
-│   ├── wrangler.toml        # Binding D1 & R2 configuration
-│   └── package.json         # Script dev & deploy lokal
-├── scripts/
-│   └── apply-d1-schema.mjs  # Automated schema migration & index optimizer
-├── src/
-│   ├── app/api/
-│   │   ├── vault/           # Next.js Serverless Vault REST Endpoints
-│   │   ├── spotify/         # Spotify Proxy & Telemetry Endpoints
-│   │   └── d1/query/        # Next.js Direct D1 Proxy Route
-│   ├── server/              # 100% Server-side Services, ML Models & Cache
-│   │   ├── ml/              # 9 Machine Learning Services
-│   │   ├── services/        # Analytics, Preprocessing, Deep Dive, Vault
-│   │   └── rest/response.ts # Standardized RestResponse Envelope
-│   └── lib/
-│       ├── d1-client.ts     # Client adapter Next.js -> D1 REST Gateway
-│       ├── rest-d1.ts       # Table REST client wrapper
-│       └── vault-db.ts      # IndexedDB lokal (fallback offline)
+│   │   ├── hooks.server.ts        # Proxy `/api/*` ke `env.BACKEND` (prod) atau `:8787` (dev)
+│   │   ├── app.css                # Token tema Gruvbox Flat Glass OS & Tailwind v4
+│   │   ├── routes/
+│   │   │   ├── +page.svelte       # Live Spotify Telemetry Dashboard (`/`)
+│   │   │   └── vault/+page.svelte # Lifetime Audio Vault OS & Behavioral AI Hub (`/vault`)
+│   │   └── lib/
+│   │       ├── api/client.ts      # `authApi`, `spotifyApi`, `vaultApi`, `runStaggeredQueue`
+│   │       ├── stores/            # `auth.svelte.ts`, `audio.svelte.ts`
+│   │       ├── utils/             # `vault-preprocess.ts` (JSZip client preprocessing)
+│   │       └── components/        # `live/`, `vault/`, `vault-stats/`, `ml/`, `shell/`, `ui/`
+│   ├── svelte.config.js           # `@sveltejs/adapter-cloudflare`
+│   ├── wrangler.toml              # Binding `ASSETS` + Service Binding `BACKEND`
+│   └── package.json
+├── backend-rs/
+│   ├── Cargo.toml                 # Workspace: `spotify-vault-worker` + `crates/compute`
+│   ├── build-worker.mjs           # Build `wasm32-unknown-unknown` + `wasm-bindgen` + `shim.mjs`
+│   ├── wrangler.toml              # Worker `spotify-vault-worker` (D1 `DB` & R2 `BUCKET`)
+│   ├── schema.sql                 # Skema SQLite D1 lengkap dengan covering index
+│   ├── crates/compute/            # Crate Rust murni `spotify-vault-compute`
+│   │   └── src/
+│   │       ├── analytics.rs       # 9 agregator analitik Vault
+│   │       └── ml/                # 9 model ML (kmeans, markov, skip, taste, dll.)
+│   └── src/
+│       ├── lib.rs                 # Entrypoint `#[event(fetch)]` & registrasi route
+│       ├── auth.rs                # Spotify OAuth + `sv_session` HMAC-SHA256 JWT (24h strict)
+│       ├── cache.rs               # Cloudflare Edge Cache (`Cache::default()`) & helper R2
+│       ├── compute_bridge.rs      # Adapter `PlayLog` -> `spotify-vault-compute`
+│       ├── d1_utils.rs            # `build_multi_row_insert` (<= 90 vars), `d1_batch_execute`
+│       └── routes/
+│           ├── vault.rs           # Endpoint `/api/vault/*` + SQL pushdown + 10k batching
+│           ├── spotify.rs         # Proxy & telemetri `/api/spotify/*`
+│           └── d1.rs              # Gateway `/api/query`, `/api/d1/query`, `/rest/:table`
 └── docs/
-    └── CLOUDFLARE_D1_R2_ARCHITECTURE.md # Dokumen ini
+    ├── CLOUDFLARE_D1_R2_ARCHITECTURE.md
+    └── DEPLOY_CLOUDFLARE_GUIDE.md
 ```
 
 ---
 
-## 🗄️ 3. Skema Relasional Database D1 (`worker/schema.sql`)
+## 3. Skema Relasional Database D1 (`backend-rs/schema.sql`)
 
 Database D1 mengaktifkan integritas referensial penuh dengan `PRAGMA foreign_keys = ON`:
 
 ```sql
 PRAGMA foreign_keys = ON;
 
--- 1. Master Table: ARTISTS
+-- 1. Global Shared Catalog: Artists (Parent Entity)
 CREATE TABLE IF NOT EXISTS artists (
-    name TEXT PRIMARY KEY,
     id TEXT,
+    name TEXT PRIMARY KEY COLLATE NOCASE,
     total_ms_played INTEGER DEFAULT 0,
     total_plays INTEGER DEFAULT 0,
     genres TEXT,
     image_url TEXT,
     spotify_uri TEXT,
     followers INTEGER DEFAULT 0,
-    popularity INTEGER DEFAULT 0
+    popularity INTEGER DEFAULT 0,
+    needs_enrichment INTEGER DEFAULT 1
 );
-CREATE INDEX IF NOT EXISTS idx_artists_id ON artists(id);
-CREATE INDEX IF NOT EXISTS idx_artists_spotify_uri ON artists(spotify_uri);
-CREATE INDEX IF NOT EXISTS idx_artists_plays ON artists(total_plays);
-CREATE INDEX IF NOT EXISTS idx_artists_ms ON artists(total_ms_played);
 
--- 2. Master Table: ALBUMS
+-- 2. Global Shared Catalog: Albums (Child of Artists)
 CREATE TABLE IF NOT EXISTS albums (
     id TEXT PRIMARY KEY,
     spotify_id TEXT,
     spotify_uri TEXT,
-    name TEXT NOT NULL,
-    artist TEXT NOT NULL REFERENCES artists(name) ON UPDATE CASCADE ON DELETE CASCADE,
+    name TEXT NOT NULL COLLATE NOCASE,
+    artist TEXT NOT NULL COLLATE NOCASE,
     total_ms_played INTEGER DEFAULT 0,
     total_plays INTEGER DEFAULT 0,
     image_url TEXT,
-    release_date TEXT
+    release_date TEXT,
+    FOREIGN KEY (artist) REFERENCES artists(name) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_albums_spotify_id ON albums(spotify_id);
-CREATE INDEX IF NOT EXISTS idx_albums_artist ON albums(artist);
+CREATE INDEX IF NOT EXISTS idx_albums_artist ON albums(artist COLLATE NOCASE);
 
--- 3. Master Table: TRACKS
+-- 3. Global Shared Catalog: Tracks (Child of Artists and Albums)
 CREATE TABLE IF NOT EXISTS tracks (
     id TEXT PRIMARY KEY,
     spotify_id TEXT,
     spotify_uri TEXT,
-    name TEXT NOT NULL,
-    artist TEXT NOT NULL REFERENCES artists(name) ON UPDATE CASCADE ON DELETE CASCADE,
-    album_id TEXT REFERENCES albums(id) ON UPDATE CASCADE ON DELETE SET NULL,
-    album_name TEXT,
+    name TEXT NOT NULL COLLATE NOCASE,
+    artist TEXT NOT NULL COLLATE NOCASE,
+    album_id TEXT,
+    album_name TEXT COLLATE NOCASE,
     album_image_url TEXT,
     audio_preview_url TEXT,
     genres TEXT,
@@ -131,103 +141,99 @@ CREATE TABLE IF NOT EXISTS tracks (
     duration_ms INTEGER DEFAULT 0,
     popularity INTEGER DEFAULT 0,
     needs_enrichment INTEGER DEFAULT 1,
-    last_enriched_at INTEGER
+    last_enriched_at INTEGER,
+    FOREIGN KEY (artist) REFERENCES artists(name) ON UPDATE CASCADE ON DELETE CASCADE,
+    FOREIGN KEY (album_id) REFERENCES albums(id) ON UPDATE CASCADE ON DELETE SET NULL
 );
-CREATE INDEX IF NOT EXISTS idx_tracks_spotify_id ON tracks(spotify_id);
-CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);
-CREATE INDEX IF NOT EXISTS idx_tracks_album_id ON tracks(album_id);
-CREATE INDEX IF NOT EXISTS idx_tracks_enrichment ON tracks(needs_enrichment);
+CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist COLLATE NOCASE);
 
--- 4. User Playback History Table: PLAYS
+-- 4. User-Scoped Isolated Table: Plays (Child of Tracks)
 CREATE TABLE IF NOT EXISTS plays (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id TEXT NOT NULL DEFAULT 'default_user',
-    track_uri TEXT NOT NULL REFERENCES tracks(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    user_id TEXT NOT NULL,
+    track_uri TEXT NOT NULL,
     timestamp INTEGER NOT NULL,
     ms_played INTEGER NOT NULL,
     reason_start TEXT,
     reason_end TEXT,
     platform TEXT,
-    is_skip INTEGER GENERATED ALWAYS AS (CASE WHEN ms_played < 30000 OR reason_end = 'fwdbtn' THEN 1 ELSE 0 END) STORED,
-    UNIQUE(user_id, track_uri, timestamp)
+    is_skip INTEGER DEFAULT 0,
+    FOREIGN KEY (track_uri) REFERENCES tracks(id) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_plays_user_timestamp ON plays(user_id, timestamp);
-CREATE INDEX IF NOT EXISTS idx_plays_user_track ON plays(user_id, track_uri);
-CREATE INDEX IF NOT EXISTS idx_plays_covering_analytics ON plays(user_id, timestamp, track_uri, ms_played);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_plays_unique_event ON plays(user_id, timestamp);
+CREATE INDEX IF NOT EXISTS idx_plays_user_timestamp_ms ON plays(user_id, timestamp, ms_played);
+
+PRAGMA optimize;
 ```
 
 ---
 
-## 🔒 4. Gateway REST, Dedicated Chart APIs & Caching Tier
+## 4. Proxy Service Binding, Autentikasi `sv_session` & Caching 4-Tier
 
-### 4.1 4-Tier Cache-First Architecture
-Sistem menerapkan hierarki caching 4 lapis berurutan (*Cache First -> D1 Fallback*):
-1. **L1: Hot Isolate In-Memory Cache (`< 0.05ms`):** Map lookup sinkron di dalam V8 isolate memori untuk meredam pemanggilan ulang komponen.
-2. **L2: Cloudflare Edge CDN Cache (`< 2ms`):** `EdgeCache.match()` mengecek Cache Storage API global Cloudflare (`caches.default`) berdasarkan URL request.
-3. **L3: `VaultServerCache` In-Memory Plays Tier (`< 0.1ms`):** Memory cache riwayat streaming user dengan *single-flight deduplication* (`inFlightCacheFetches`).
-4. **L4: Cloudflare D1 Batched Queued Fallback:** Dieksekusi hanya saat seluruh cache miss, dalam chunk 10.000 row dengan *cooperative queue yielding* (`yieldToQueue()`) agar CPU time tetap < 5ms.
+### 4.1 SvelteKit Server Proxy (`frontend-svelte/src/hooks.server.ts`)
+Semua request browser ke `/api/*` ditangani oleh hook server SvelteKit:
+- Meneruskan header `X-Forwarded-Host` dan `X-Forwarded-Proto` agar callback OAuth tetap memakai origin browser (`http://127.0.0.1:3000` saat dev lokal, atau domain `workers.dev` di produksi).
+- Menggunakan `redirect: 'manual'` dan `getSetCookie()` agar respon `302` dan seluruh cookie (`sv_session`, `sv_oauth_state`) diteruskan langsung ke browser.
+- Pada runtime Cloudflare, request dikirim via `event.platform?.env?.BACKEND.fetch(...)` (**Service Binding** ke `spotify-vault-worker`). Pada pengembangan lokal, request diteruskan ke `http://127.0.0.1:8787`.
 
-### 4.2 Dedicated REST API per Visualisasi & Data List
-Setiap visualisasi analitik dan list data memiliki endpoint dedicated terpisah:
-* `GET /api/vault/stats`: Agregat KPI overview instan (`totalPlays`, `totalMsPlayed`, `minDate`, `maxDate`).
-* `GET /api/vault/top-artists`: Dedicated endpoint ranking Top Artists (support sorting `ms` / `plays`).
-* `GET /api/vault/top-tracks`: Dedicated endpoint ranking Top Tracks (support sorting `ms` / `plays`).
-* `GET /api/vault/analytics/velocity`: Dataset Monthly Velocity Barometer.
-* `GET /api/vault/analytics/calendar`: Dataset Calendar Streak Heatmap.
-* `GET /api/vault/analytics/duration`: Dataset Track Duration Spectrum.
-* `GET /api/vault/analytics/sessions`: Dataset Listening Session Analyzer.
-* `GET /api/vault/analytics/discovery`: Dataset Discovery vs Comfort Zone.
-* `GET /api/vault/analytics/golden-hour`: Dataset Circular Golden Hour 24h radar polygon.
-* `GET /api/vault/analytics/behavior`: Dataset Listening Behavior Breakdown.
-* `GET /api/vault/analytics/albums`: Dataset Top Albums Gallery.
-* `GET /api/vault/analytics/genres`: Dataset Top Genres Spectrum.
+### 4.2 Autentikasi `sv_session` (`backend-rs/src/auth.rs`)
+- Cookie sesi `sv_session` berisi JWT bertanda tangan HMAC-SHA256 (`HS256`) dengan `HttpOnly; SameSite=Lax; Path=/; Max-Age=86400` (`; Secure` saat HTTPS).
+- Kedaluwarsa **ketat 24 jam** (`SESSION_MAX_AGE_SEC = 86_400`, divalidasi terhadap `created_at + 86_400_000`, `session_expires_at`, dan `exp`). Token kedaluwarsa atau tidak valid langsung ditolak (`SessionExpiredError` / `InvalidSessionError`) dan cookie dihapus (`Max-Age=0`).
+- Access token & refresh token Spotify tersimpan di dalam JWT `sv_session` dan di-refresh otomatis bila tersisa <= 30 detik sebelum expired.
 
-### 4.3 Sequential Staggered (Runtut) Queue Execution
-Pada antarmuka Vault (`src/app/vault/page.tsx`), data dimuat secara berurutan (*staggered queue*) dengan micro-yield delay (100ms - 120ms) antar tahap:
-`Step 1 (Summary Stats)` ➔ `Step 2 (Top Artists)` ➔ `Step 3 (Top Tracks)` ➔ `Step 4 (Progressive Charts Stage 1-6)`.
+### 4.3 Hierarki Caching 4-Tier
+1. **L1 — Hot Isolate Memory:** `thread_local!` `ISOLATE_PLAYS_CACHE` (TTL 15 menit) dan `RESOLVED_USER_CACHE` di dalam isolate WebAssembly Rust Worker.
+2. **L2 — Cloudflare Edge CDN Cache:** `Cache::default()` (`edge_cache_match` / `edge_cache_put`) dengan canonical cache key yang mengisolasi user via parameter `__uid`.
+3. **L3 — Cloudflare R2 Read-Through (`BUCKET`):** Menyimpan hasil model ML (`models/${userId}/${model}.json`) serta arsip backup ZIP (`backups/${userId}/`).
+4. **L4 — Cloudflare D1 SQL Pushdown & Batched Fallback (`DB`):** Agregasi SQL langsung (`velocity`, `golden-hour`, `behavior`, `duration`, `albums`, `calendar`, `genres`, `discovery`, `sessions`) memanfaatkan `idx_plays_user_timestamp_ms`, atau pemuatan bertahap `load_plays_batched` per 10.000 baris dengan cooperative yielding (`Delay::from(Duration::from_millis(0)).await`).
 
-### 4.4 Gateway REST & Batch Authentication
-Gateway Worker (`worker/src/index.ts`) menyediakan akses terproteksi untuk eksekusi query raw dan batch:
-* **Headers:** `X-Secret-Key`, `X-D1-Secret`, atau `Authorization: Bearer <SECRET>`
-* **Endpoints:**
-  - `POST /query` & `POST /api/query`: Menerima payload `{ query: string, params?: any[] }` atau `{ batch: Array<{ query: string, params?: any[] }> }`.
-  - `GET, POST, PUT, DELETE /rest/:table` & `/rest/:table/:id`: Operasi RESTful CRUD dinamis langsung ke tabel database D1.
+### 4.4 Dedicated REST API per Chart & 3-Way Staggered Waves
+Setiap metrik Vault memiliki endpoint terpisah:
+- `GET /api/vault/stats` — KPI total (`totalPlays`, `totalMsPlayed`, `firstPlayDate`, `lastPlayDate`)
+- `GET /api/vault/top-artists` & `GET /api/vault/top-tracks` — Ranking teratas (`sortBy=ms|plays`)
+- `GET /api/vault/analytics/:chart` — Endpoint per chart: `albums`, `genres`, `velocity`, `calendar`, `discovery`, `duration`, `sessions`, `golden-hour`, `behavior`
+- `GET /api/vault/ml?model=...` — 9 model ML murni Rust (`personality`, `capsule`, `anomaly`, `obsession`, `markov`, `skip`, `migration`, `kmeans`, `taste`)
+
+Pada UI (`VaultDashboard.svelte` & `ProgressiveVaultAnalytics.svelte`), pemuatan mengikuti waterfall berurutan dengan `untrack()` dan `AbortController`:
+1. Stage 1: Summary KPI (`/api/vault/stats`)
+2. Stage 2 (jeda 40ms): Top Artists + Top Tracks paralel
+3. Stage 3 (jeda 40ms): Hydrate cache `sessionStorage` (`sv_chart_v1_`, TTL 10 menit), lalu eksekusi chart yang belum ter-cache dalam **gelombang 3 request paralel** (`WAVE_SIZE = 3`) dengan micro-delay antar gelombang.
+
+### 4.5 Gateway SQL & REST D1 (`backend-rs/src/routes/d1.rs`)
+Endpoint kontrol terproteksi oleh `X-Secret-Key`, `X-D1-Secret`, atau `Authorization: Bearer` (dicocokkan dengan `D1_REST_SECRET` / `AUTH_SECRET`):
+- `POST /api/query`, `POST /api/d1/query`, `POST /query` — Eksekusi SQL tunggal atau batch (maksimal 400 statement per chunk).
+- `GET, POST, PUT, PATCH, DELETE /api/rest/:table` & `/rest/:table/:id` — Operasi CRUD dinamis ke tabel D1.
 
 ---
 
-## 💻 5. Menjalankan di Lingkungan Lokal (Local Development)
+## 5. Build Pipeline Rust WASM & Pengembangan Lokal
 
-Wrangler menyediakan emulator SQLite D1 dan R2 lokal secara otomatis.
+`backend-rs/build-worker.mjs` menjalankan pipeline kompilasi Worker secara otomatis saat `wrangler dev` maupun `wrangler deploy`:
+1. Menjalankan `cargo build --target wasm32-unknown-unknown --release` (atau `--dev`). Di Windows, jika toolchain `stable-x86_64-pc-windows-gnu` tersedia, script otomatis memilihnya.
+2. Menjalankan `wasm-bindgen --no-typescript --target bundler --out-dir build/worker --out-name index` dan menyalin `index_bg.wasm` ke `index.wasm`.
+3. Menghasilkan `build/worker/shim.mjs` yang mengekspor `Entrypoint extends WorkerEntrypoint` (`fetch`, `queue`, `scheduled`) sesuai standar `worker` crate 0.5.
 
-### Langkah 1: Inisialisasi database lokal
+### Menjalankan Secara Lokal
 ```bash
-pnpm run init:d1
-```
+# 1. Inisialisasi skema D1 lokal
+cd backend-rs
+npx wrangler d1 execute spotify-vault-db --local --file=schema.sql
 
-### Langkah 2: Jalankan Next.js & Cloudflare Worker bersamaan
-```bash
-pnpm run dev
+# 2. Jalankan Rust Worker di :8787
+npx wrangler dev --port 8787
+
+# 3. Di terminal lain, jalankan SvelteKit dev server di :3000
+cd ../frontend-svelte
+pnpm install
+pnpm dev
 ```
-- Next.js: `http://127.0.0.1:3000`
-- Cloudflare Miniflare Worker: `http://127.0.0.1:8787`
 
 ---
 
-## 🌐 6. Deployment ke Cloudflare Edge (Production)
+## 6. Keunggulan Arsitektur Rust Worker + Svelte 5
 
-Deployment dilakukan secara otomatis melalui GitHub Actions (`.github/workflows/deploy.yml`) saat commit di-push ke branch `main`:
-1. `pnpm exec tsc --noEmit`
-2. Auto-discovery Cloudflare D1 Database ID
-3. `node scripts/apply-d1-schema.mjs`
-4. Runtime variable injection ke `wrangler.toml [vars]`
-5. `pnpm opennextjs-cloudflare build`
-6. `wrangler deploy` via `cloudflare/wrangler-action@v3`
-
----
-
-## 📊 7. Keunggulan Arsitektur D1 + R2 + OpenNext
-
-1. **Covering Indexes:** Menghasilkan query agregasi analitik nol table-scan (< 15ms).
-2. **Sinkronisasi Multi-Perangkat:** Buka dashboard dari perangkat mana pun tanpa upload ulang arsip ZIP.
-3. **Hybrid Resilience:** Jika koneksi internet terputus atau mode offline aktif, aplikasi otomatis fallback ke `IndexedDB` browser lokal.
-4. **Zero-Egress Cost:** Penyimpanan R2 dan komputasi D1 gratis dalam batas Cloudflare Free Tier.
+1. **Eksekusi Komputasi & ML di WebAssembly:** Semua 9 model ML dan agregasi ratusan ribu log berjalan di Rust (`spotify-vault-compute`) tanpa overhead garbage collector JS.
+2. **Service Binding Tanpa Overhead Jaringan:** SvelteKit berkomunikasi dengan `spotify-vault-worker` secara langsung di dalam jaringan edge Cloudflare melalui binding `BACKEND`.
+3. **Covering Indexes D1:** Agregasi analitik berjalan langsung di SQLite tanpa full table-scan.
+4. **Ketahanan Hybrid Offline:** Cache multi-layer di browser (`sessionStorage`, `localStorage`, `IndexedDB`) menjaga dashboard tetap responsif saat offline atau terkena limit API.
