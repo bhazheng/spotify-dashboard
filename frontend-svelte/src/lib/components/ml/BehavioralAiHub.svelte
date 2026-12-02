@@ -45,6 +45,7 @@
   let loadedModels = $state<MLModelType[]>([]);
 
   let activeData = $state<unknown>(null);
+  let activeDataModel = $state<MLModelType | null>(null);
   let loading = $state<boolean>(false);
   let errorObj = $state<{
     statusCode: number;
@@ -109,19 +110,20 @@
 
     if (!forceRefresh && mlCache.has(key)) {
       activeData = mlCache.get(key) ?? null;
+      activeDataModel = model;
       loading = false;
       markLoaded(model);
       return;
     }
 
-    // Preserve visible data when changing sub-parameters (e.g. capsule era or markov seed)
-    if (!mlCache.has(key)) {
-      const baseKey = buildCacheKey(model, uid, dr, undefined);
-      if (params && mlCache.has(baseKey)) {
-        activeData = mlCache.get(baseKey) ?? null;
-      } else {
-        activeData = null;
-      }
+    // Preserve visible data ONLY when changing sub-parameters of the SAME model (e.g. markov seed)
+    const baseKey = buildCacheKey(model, uid, dr, undefined);
+    if (params && mlCache.has(baseKey)) {
+      activeData = mlCache.get(baseKey) ?? null;
+      activeDataModel = model;
+    } else {
+      activeData = null;
+      activeDataModel = null;
     }
 
     loading = true;
@@ -153,6 +155,7 @@
       const result = await reqPromise;
       if (activeRequestKey === key) {
         activeData = result ?? null;
+        activeDataModel = model;
         markLoaded(model);
       }
     } catch (err) {
@@ -195,6 +198,20 @@
   }
 
   function handleSelectModel(model: MLModelType) {
+    if (model === selectedModel) return;
+    const dr = dateRange ? { start: dateRange.start, end: dateRange.end } : undefined;
+    const params = resolveParams(model, markovSeed);
+    const cacheKey = buildCacheKey(model, userId, dr, params);
+    errorObj = null;
+    if (mlCache.has(cacheKey)) {
+      activeData = mlCache.get(cacheKey) ?? null;
+      activeDataModel = model;
+      loading = false;
+    } else {
+      activeData = null;
+      activeDataModel = null;
+      loading = true;
+    }
     selectedModel = model;
   }
 </script>
@@ -247,7 +264,7 @@
       endpoint={errorObj.endpoint}
       onRetry={handleRetry}
     />
-  {:else if loading && activeData === null}
+  {:else if (loading && activeDataModel !== selectedModel) || (activeDataModel !== selectedModel && activeData === null)}
     <M3Card
       variant="filled"
       radius="2xl"
@@ -263,35 +280,37 @@
         Computing patterns across your listening history for the selected model.
       </p>
     </M3Card>
-  {:else if selectedModel === 'personality'}
-    <MusicalArchetypeProfiler data={activeData as PersonalityProfile | null} />
-  {:else if selectedModel === 'similarity'}
-    <ArtistSimilarityGraph
-      data={activeData as ArtistSimilarityResult | null}
-      {onSelectArtist}
-    />
-  {:else if selectedModel === 'drift'}
-    <TasteDriftTimeline
-      data={activeData as TasteDriftResult | null}
-      {onSelectArtist}
-    />
-  {:else if selectedModel === 'anomaly'}
-    <AnomalyRediscovery data={activeData as Artifact[] | null} {onSelectTrack} />
-  {:else if selectedModel === 'obsession'}
-    <ObsessionLifecycleRadar data={activeData as TrackLifecycle[] | null} {onSelectTrack} />
-  {:else if selectedModel === 'markov'}
-    <NextTrackRecommender
-      data={activeData as MarkovResult | null}
-      selectedSeed={markovSeed}
-      onSeedChange={(s) => (markovSeed = s)}
-      {loading}
-      {onSelectTrack}
-    />
-  {:else if selectedModel === 'skip'}
-    <DeepSkipClassifier data={activeData as SkipInsights | null} {onSelectArtist} />
-  {:else if selectedModel === 'migration'}
-    <GenreMigration data={activeData as EraMigrationNode[] | null} {onSelectArtist} />
-  {:else if selectedModel === 'kmeans'}
-    <ContextClusterer data={activeData as ClusteringResult | null} {onSelectArtist} />
+  {:else if activeDataModel === selectedModel}
+    {#if selectedModel === 'personality'}
+      <MusicalArchetypeProfiler data={activeData as PersonalityProfile | null} />
+    {:else if selectedModel === 'similarity'}
+      <ArtistSimilarityGraph
+        data={activeData as ArtistSimilarityResult | null}
+        {onSelectArtist}
+      />
+    {:else if selectedModel === 'drift'}
+      <TasteDriftTimeline
+        data={activeData as TasteDriftResult | null}
+        {onSelectArtist}
+      />
+    {:else if selectedModel === 'anomaly'}
+      <AnomalyRediscovery data={activeData as Artifact[] | null} {onSelectTrack} />
+    {:else if selectedModel === 'obsession'}
+      <ObsessionLifecycleRadar data={activeData as TrackLifecycle[] | null} {onSelectTrack} />
+    {:else if selectedModel === 'markov'}
+      <NextTrackRecommender
+        data={activeData as MarkovResult | null}
+        selectedSeed={markovSeed}
+        onSeedChange={(s) => (markovSeed = s)}
+        {loading}
+        {onSelectTrack}
+      />
+    {:else if selectedModel === 'skip'}
+      <DeepSkipClassifier data={activeData as SkipInsights | null} {onSelectArtist} />
+    {:else if selectedModel === 'migration'}
+      <GenreMigration data={activeData as EraMigrationNode[] | null} {onSelectArtist} />
+    {:else if selectedModel === 'kmeans'}
+      <ContextClusterer data={activeData as ClusteringResult | null} {onSelectArtist} />
+    {/if}
   {/if}
 </section>

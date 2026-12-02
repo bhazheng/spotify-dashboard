@@ -33,7 +33,7 @@
   let selectedTrackKey = $state<string | null>(null);
   let hoveredPointIdx = $state<number | null>(null);
 
-  let lifecycles = $derived(data ?? []);
+  let lifecycles = $derived(Array.isArray(data) ? data : []);
   let filtered = $derived(
     filterStage === 'ALL'
       ? lifecycles

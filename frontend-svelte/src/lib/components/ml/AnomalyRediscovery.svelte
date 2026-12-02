@@ -43,7 +43,7 @@
   let exportedUrl = $state<string | null>(null);
   let exportError = $state<string | null>(null);
 
-  let artifacts = $derived(data ?? []);
+  let artifacts = $derived(Array.isArray(data) ? data : []);
   let filtered = $derived(
     statusFilter === 'ALL'
       ? artifacts

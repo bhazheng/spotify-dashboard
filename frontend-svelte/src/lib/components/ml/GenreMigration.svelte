@@ -29,7 +29,7 @@
     return PALETTE[Math.abs(hash) % PALETTE.length];
   }
 
-  let flows = $derived(data ?? []);
+  let flows = $derived(Array.isArray(data) ? data : []);
 
   const COL_W = 148;
   const SVG_H = 232;
