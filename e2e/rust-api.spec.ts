@@ -271,19 +271,18 @@ test.describe.serial('Rust Workers-RS API Suite', () => {
     expect(Array.isArray(genres.genresList)).toBe(true);
   });
 
-  test('GET /api/vault/ml?model=... returns valid output for all 9 ML models', async ({
+  test('GET /api/vault/ml?model=... returns valid output for all 8 ML models', async ({
     request,
   }) => {
     const models = [
-      'kmeans',
+      'personality',
+      'similarity',
+      'drift',
+      'anomaly',
+      'obsession',
       'markov',
       'skip',
-      'taste',
-      'obsession',
-      'anomaly',
       'migration',
-      'personality',
-      'capsule',
     ] as const;
 
     const outputs: Record<string, unknown> = {};
@@ -291,11 +290,7 @@ test.describe.serial('Rust Workers-RS API Suite', () => {
       const extra =
         model === 'markov'
           ? `&seedTrack=${encodeURIComponent('Paranoid Android:::Radiohead')}`
-          : model === 'capsule'
-            ? '&targetPeriod=2023'
-            : model === 'kmeans'
-              ? '&k=3'
-              : '';
+          : '';
       const res = await request.get(`/api/vault/ml?userId=${TEST_USER_ID}&model=${model}${extra}`);
       expect(res.status(), `ml model ${model} status`).toBe(200);
       const data = await res.json();
@@ -303,9 +298,13 @@ test.describe.serial('Rust Workers-RS API Suite', () => {
       outputs[model] = data;
     }
 
-    const kmeans = outputs['kmeans'] as { totalAnalyzed: number; clusters: unknown[] };
-    expect(kmeans.totalAnalyzed).toBeGreaterThan(0);
-    expect(kmeans.clusters.length).toBeGreaterThan(0);
+    const similarity = outputs['similarity'] as { algorithm: string; nodes: unknown[] };
+    expect(similarity.algorithm).toBe('SESSION_PPMI_COSINE_V1');
+    expect(Array.isArray(similarity.nodes)).toBe(true);
+
+    const drift = outputs['drift'] as { algorithm: string; periods: unknown[] };
+    expect(drift.algorithm).toBe('JENSEN_SHANNON_DIVERGENCE_V1');
+    expect(Array.isArray(drift.periods)).toBe(true);
 
     const markov = outputs['markov'] as { summary: { totalTransitions: number } };
     expect(markov.summary.totalTransitions).toBeGreaterThan(0);
@@ -313,11 +312,6 @@ test.describe.serial('Rust Workers-RS API Suite', () => {
     const skip = outputs['skip'] as { totalAnalyzed: number; topSkippedArtists: unknown[] };
     expect(skip.totalAnalyzed).toBeGreaterThan(0);
     expect(Array.isArray(skip.topSkippedArtists)).toBe(true);
-
-    const taste = outputs['taste'] as { nodes: unknown[]; yearEras: unknown[] };
-    expect(Array.isArray(taste.nodes)).toBe(true);
-    expect(taste.nodes.length).toBeGreaterThan(0);
-    expect(taste.yearEras.length).toBeGreaterThanOrEqual(2);
 
     expect(Array.isArray(outputs['obsession'])).toBe(true);
     expect((outputs['obsession'] as unknown[]).length).toBeGreaterThan(0);
@@ -332,10 +326,6 @@ test.describe.serial('Rust Workers-RS API Suite', () => {
     };
     expect(personality.archetypeTitle.length).toBeGreaterThan(0);
     expect(personality.dimensions.length).toBeGreaterThan(0);
-
-    const capsule = outputs['capsule'] as { totalStreams: number; capsuleTracks: unknown[] };
-    expect(capsule.totalStreams).toBeGreaterThan(0);
-    expect(capsule.capsuleTracks.length).toBeGreaterThan(0);
   });
 
   test('Deep-dive endpoints (track, album, artist) return full entity telemetry', async ({

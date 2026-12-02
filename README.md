@@ -25,7 +25,7 @@ The application runs as a split edge architecture across two Cloudflare Workers 
 │               BACKEND WORKER (`backend-rs/` -> `spotify-vault-worker`)    │
 │  • Rust `workers-rs` 0.5 + `wasm-bindgen` (`wasm32-unknown-unknown`)      │
 │  • Auth: `sv_session` HMAC-SHA256 JWT (strict 24h / 86400s expiry)        │
-│  • Compute Engine: `spotify-vault-compute` (`crates/compute/` — 9 ML)     │
+│  • Compute Engine: `spotify-vault-compute` (`crates/compute/` — 8 ML)     │
 │  • D1 SQL Pushdown + 10k-row Batched Loader + Authenticated D1 Gateway    │
 └─────────────────────┬─────────────────────────────────▲───────────────────┘
                       │                                 │
@@ -42,7 +42,7 @@ The application runs as a split edge architecture across two Cloudflare Workers 
 
 * **Frontend Presentation & Proxy (`frontend-svelte/`):** SvelteKit 2 + Svelte 5 compiled with `@sveltejs/adapter-cloudflare`. `src/hooks.server.ts` proxies `/api/*` through `event.platform?.env?.BACKEND` in production (or `http://127.0.0.1:8787` locally) with `redirect: 'manual'`, preserving `302` OAuth redirects and `Set-Cookie` headers.
 * **Rust Edge Backend (`backend-rs/`):** `spotify-vault-worker` built via `node build-worker.mjs` (`cargo build --target wasm32-unknown-unknown` + `wasm-bindgen` + `WorkerEntrypoint` ES module `build/worker/shim.mjs`).
-* **Pure-Rust Compute Crate (`backend-rs/crates/compute/`):** `spotify-vault-compute` implements all Vault analytics aggregators and all 9 statistical/machine learning models in target-independent Rust.
+* **Pure-Rust Compute Crate (`backend-rs/crates/compute/`):** `spotify-vault-compute` implements all Vault analytics aggregators and all 8 statistical/machine learning models in target-independent Rust.
 * **Database & Storage (Cloudflare D1 + R2):** Relational SQLite (`backend-rs/schema.sql`) with `PRAGMA foreign_keys = ON` and composite covering index (`idx_plays_user_timestamp_ms`), paired with Cloudflare R2 (`spotify-vault-storage`) for ZIP archives and serialized ML model caches.
 
 ---
@@ -55,7 +55,7 @@ The application runs as a split edge architecture across two Cloudflare Workers 
 | **Styling & Icons** | Tailwind CSS v4 (`@tailwindcss/vite`), `lucide-svelte` | [`frontend-svelte/src/app.css`](file:///frontend-svelte/src/app.css) |
 | **Frontend Runtime** | `@sveltejs/adapter-cloudflare` (`BACKEND` Service Binding) | [`frontend-svelte/wrangler.toml`](file:///frontend-svelte/wrangler.toml) |
 | **Backend Worker** | Rust `workers-rs` 0.5 (`worker` crate), `wasm-bindgen` 0.2 | [`backend-rs/Cargo.toml`](file:///backend-rs/Cargo.toml) |
-| **Analytics & ML** | Pure-Rust `spotify-vault-compute` crate (9 ML models) | [`backend-rs/crates/compute/`](file:///backend-rs/crates/compute) |
+| **Analytics & ML** | Pure-Rust `spotify-vault-compute` crate (8 ML models) | [`backend-rs/crates/compute/`](file:///backend-rs/crates/compute) |
 | **Database** | Cloudflare D1 Serverless SQLite | [`backend-rs/schema.sql`](file:///backend-rs/schema.sql) |
 | **Object Storage** | Cloudflare R2 (`spotify-vault-storage`) | [`backend-rs/wrangler.toml`](file:///backend-rs/wrangler.toml) |
 | **Testing** | `cargo test --workspace`, `svelte-check`, Playwright E2E | [`e2e/`](file:///e2e) |
@@ -224,7 +224,7 @@ The Rust Worker registers routes under both `/api/...` (proxied from SvelteKit) 
 
 ## 6. Pure-Rust Machine Learning Intelligence Suite (`spotify-vault-compute`)
 
-All 9 models live in [`backend-rs/crates/compute/src/ml/`](file:///backend-rs/crates/compute/src/ml) and execute across your complete listening history with local timezone awareness (`tzOffset`) and R2 read-through caching (`models-v2/`). See [`docs/ML_MODELS.md`](file:///docs/ML_MODELS.md) for full mathematical formulas, thresholds, parameters, and output schemas.
+All 8 models live in [`backend-rs/crates/compute/src/ml/`](file:///backend-rs/crates/compute/src/ml) and execute across your complete listening history with local timezone awareness (`tzOffset`) and R2 read-through caching (`models-v2/`). See [`docs/ML_MODELS.md`](file:///docs/ML_MODELS.md) for full mathematical formulas, thresholds, parameters, and output schemas.
 
 1. **Musical Personality & Archetype (`personality` / `personality-profiler`)** — 4-axis local-time profiler with real 30-minute session endurance and top decade detection.
 2. **Artist Similarity Graph (`similarity` / `artist-similarity`)** — Session-based PPMI + Cosine Similarity network with weighted Label Propagation listening orbits.
@@ -234,7 +234,6 @@ All 9 models live in [`backend-rs/crates/compute/src/ml/`](file:///backend-rs/cr
 6. **Next-Track Sequence Predictor (`markov` / `next-track`)** — 1st-order Laplace-smoothed Markov chain with data-driven session co-occurrence fallback.
 7. **Skip & Fatigue Insights (`skip` / `skip-classifier`)** — Empirical Bayes Beta-Binomial smoothed skip/fatigue scoring and local time-of-day skip risk.
 8. **Era Drift & Shannon Diversity (`migration` / `genre-migration`)** — Multi-year artist migration ribbons paired with Pielou normalized Shannon evenness.
-9. **Listening Contexts (`kmeans` / `context-clusterer`)** — 7D circular-time K-Means++ clustering with dynamic centroid-based semantic labeling.
 
 ---
 

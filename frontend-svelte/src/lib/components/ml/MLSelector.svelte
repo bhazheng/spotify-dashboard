@@ -6,7 +6,6 @@
     FastForward,
     Flame,
     GitMerge,
-    Layers,
     Network,
     UserCheck
   } from 'lucide-svelte';
@@ -78,13 +77,6 @@
       badge: 'Shannon Entropy',
       description: 'Traces multi-year artist dominance shifts and normalized taste entropy.',
       shape: 'arch'
-    },
-    {
-      id: 'kmeans',
-      name: 'Listening Contexts',
-      badge: 'K-Means++',
-      description: 'Clusters listening rituals with circular 24h time encoding and device habits.',
-      shape: 'squircle'
     }
   ];
 
@@ -103,7 +95,7 @@
   }: Props = $props();
 </script>
 
-<div class={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5', className)}>
+<div class={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5', className)}>
   {#each ML_MODELS as model (model.id)}
     {@const isSelected = selectedModel === model.id}
     {@const isLoaded = loadedModels.includes(model.id)}
@@ -146,10 +138,8 @@
               <BrainCircuit class="h-5 w-5" />
             {:else if model.id === 'skip'}
               <FastForward class="h-5 w-5" />
-            {:else if model.id === 'migration'}
-              <GitMerge class="h-5 w-5" />
             {:else}
-              <Layers class="h-5 w-5" />
+              <GitMerge class="h-5 w-5" />
             {/if}
           </span>
         </M3Shape>

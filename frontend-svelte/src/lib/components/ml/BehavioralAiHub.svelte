@@ -6,7 +6,6 @@
   import type {
     Artifact,
     ArtistSimilarityResult,
-    ClusteringResult,
     DateRangeFilter,
     EraMigrationNode,
     MLModelType,
@@ -26,7 +25,6 @@
   import NextTrackRecommender from './NextTrackRecommender.svelte';
   import DeepSkipClassifier from './DeepSkipClassifier.svelte';
   import GenreMigration from './GenreMigration.svelte';
-  import ContextClusterer from './ContextClusterer.svelte';
 
   interface Props {
     userId?: string;
@@ -230,11 +228,11 @@
           </h2>
           <M3Chip selected variant="filter" size="sm">
             <Sparkles class="h-3.5 w-3.5 shrink-0" />
-            <span class="tabular-nums">9 Models</span>
+            <span class="tabular-nums">8 Models</span>
           </M3Chip>
         </div>
         <p class="type-body-medium text-on-surface-variant">
-          On-demand listening models exploring personality, similarity orbits, taste pivots, and habit clusters.
+          On-demand listening models exploring personality, similarity orbits, taste pivots, and obsession decay.
         </p>
       </div>
     </div>
@@ -242,13 +240,13 @@
     <div class="flex items-center gap-2 shrink-0">
       <M3Chip variant="suggestion" size="sm" class="pointer-events-none">
         <span class="tabular-nums">
-          <strong class="text-primary">{loadedModels.length}/9</strong> explored
+          <strong class="text-primary">{loadedModels.length}/8</strong> explored
         </span>
       </M3Chip>
     </div>
   </div>
 
-  <!-- 9-Model Selector Grid -->
+  <!-- 8-Model Selector Grid -->
   <MLSelector
     {selectedModel}
     onSelect={handleSelectModel}
@@ -309,8 +307,6 @@
       <DeepSkipClassifier data={activeData as SkipInsights | null} {onSelectArtist} />
     {:else if selectedModel === 'migration'}
       <GenreMigration data={activeData as EraMigrationNode[] | null} {onSelectArtist} />
-    {:else if selectedModel === 'kmeans'}
-      <ContextClusterer data={activeData as ClusteringResult | null} {onSelectArtist} />
     {/if}
   {/if}
 </section>

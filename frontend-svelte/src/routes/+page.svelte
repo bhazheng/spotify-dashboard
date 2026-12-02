@@ -31,7 +31,7 @@
   const HERO_FEATURES = [
     { label: 'Live Audio Telemetry', icon: Activity },
     { label: '10-Year D1 Vault', icon: Database },
-    { label: '9 ML Insights', icon: BrainCircuit }
+    { label: '8 ML Insights', icon: BrainCircuit }
   ];
 </script>
 

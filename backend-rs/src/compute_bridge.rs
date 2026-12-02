@@ -1,7 +1,7 @@
 //! Bridge module connecting the Worker HTTP layer to `spotify-vault-compute`.
 //!
 //! Converts `backend-rs`'s D1 `PlayLog` records into `spotify_vault_compute::PlayRecord`
-//! and delegates analytics + all 9 ML models directly to `spotify_vault_compute::*`.
+//! and delegates analytics + all 8 ML models directly to `spotify_vault_compute::*`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -11,16 +11,15 @@ use crate::types::{current_time_ms, ClientTimezoneInfo, DateRangeFilter, PlayLog
 pub use spotify_vault_compute::{
     AlbumSummary, ArchetypeDimension, Artifact, ArtifactStatus, ArtistSimilarityResult,
     BehaviorAnalytics, BehaviorItem, BusiestDay, CalendarAnalytics, CalendarDay, CapsuleTrack,
-    ClusterCharacteristics, ClusteringResult, CompletedArtistStat, ContextCluster, DayDistPoint,
-    DiscoveryAnalytics, DiscoveryTimelinePoint, DriftArtistShift, DriftPeriodPoint, DurationBin,
-    DurationSpectrumAnalytics, EraArtistShare, EraMigrationNode, FatigueRecommendation, GalaxyNode,
-    GenreItem, GoldenHourAnalytics, GoldenHourInfo, GoldenHourRadarPoint, HourlyDistPoint,
-    LifecycleStatus, LongestMarathon, MarkovModelSummary, MarkovPrediction, MarkovRecommendation,
-    MarkovResult, MarkovSequence, MonthlyPlayCount, MusicSignature, PersonalityProfile, PlayRecord,
-    SampleArtist, SessionCategory, SessionsAnalytics, SimilarityCommunity, SimilarityEdge,
-    SimilarityNode, SkipInsights, SkippedArtistStat, SoundCapsule, TasteDriftResult,
-    TasteEvolutionResult, TastePivotPoint, TimeOfDayRisk, TopGenresAnalytics, TrackDurationSummary,
-    TrackLifecycle, VaultAnalyticsResult, VelocityPoint,
+    CompletedArtistStat, DiscoveryAnalytics, DiscoveryTimelinePoint, DriftArtistShift,
+    DriftPeriodPoint, DurationBin, DurationSpectrumAnalytics, EraArtistShare, EraMigrationNode,
+    FatigueRecommendation, GalaxyNode, GenreItem, GoldenHourAnalytics, GoldenHourInfo,
+    GoldenHourRadarPoint, LifecycleStatus, LongestMarathon, MarkovModelSummary, MarkovPrediction,
+    MarkovRecommendation, MarkovResult, MarkovSequence, MonthlyPlayCount, MusicSignature,
+    PersonalityProfile, PlayRecord, SessionCategory, SessionsAnalytics, SimilarityCommunity,
+    SimilarityEdge, SimilarityNode, SkipInsights, SkippedArtistStat, SoundCapsule,
+    TasteDriftResult, TasteEvolutionResult, TastePivotPoint, TimeOfDayRisk, TopGenresAnalytics,
+    TrackDurationSummary, TrackLifecycle, VaultAnalyticsResult, VelocityPoint,
 };
 
 // Backwards-compatible type aliases for earlier stub names
@@ -32,25 +31,22 @@ pub type DiscoveryPoint = DiscoveryTimelinePoint;
 pub type GoldenHourPoint = GoldenHourRadarPoint;
 pub type NameValueColor = BehaviorItem;
 pub type SkipFatigueRecommendation = FatigueRecommendation;
-pub type HourDistPoint = HourlyDistPoint;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MlParams {
-    pub k: Option<usize>,
     pub seed_track: Option<String>,
     pub target_period: Option<String>,
     pub tz_offset: Option<i32>,
 }
 
-pub const ML_MODEL_NAMES: [&str; 9] = [
+pub const ML_MODEL_NAMES: [&str; 8] = [
     "personality",
     "anomaly",
     "obsession",
     "markov",
     "skip",
     "migration",
-    "kmeans",
     "similarity",
     "drift",
 ];
@@ -111,9 +107,6 @@ fn build_ml_params_value(
         }
     }
     if let Some(p) = params {
-        if let Some(k) = p.k {
-            map.insert("k".to_string(), Value::from(k as u64));
-        }
         if let Some(ref seed) = p.seed_track {
             map.insert("seedTrack".to_string(), Value::String(seed.clone()));
         }
@@ -140,19 +133,6 @@ pub fn compute_analytics(
 
 pub fn extract_chart_metric(analytics: &VaultAnalyticsResult, chart: Option<&str>) -> Value {
     spotify_vault_compute::extract_chart_metric(analytics, chart)
-}
-
-pub fn run_kmeans(
-    plays: &[PlayLog],
-    date_range: Option<&DateRangeFilter>,
-    k: usize,
-) -> ClusteringResult {
-    let records = play_logs_to_records(plays);
-    spotify_vault_compute::kmeans::run_context_clustering(
-        &records,
-        to_compute_date_range(date_range),
-        k,
-    )
 }
 
 pub fn run_markov(
@@ -482,29 +462,23 @@ mod tests {
     }
 
     #[test]
-    fn test_all_9_ml_models_dispatch_and_compute() {
+    fn test_all_8_ml_models_dispatch_and_compute() {
         let plays = build_realistic_play_logs();
 
-        // Empty dataset safety for all 9 models
+        // Empty dataset safety for all 8 active models
         for model in ML_MODEL_NAMES {
             let out = run_ml_model(model, &[], None, None);
             assert!(out.is_ok(), "Empty-dataset model {model} failed: {:?}", out.err());
         }
         assert!(run_ml_model("nonexistent", &[], None, None).is_err());
 
-        // 1. kmeans
-        let kmeans = run_ml_model(
-            "kmeans",
-            &plays,
-            None,
-            Some(&MlParams {
-                k: Some(4),
-                ..Default::default()
-            }),
-        )
-        .unwrap();
-        assert!(kmeans["totalAnalyzed"].as_u64().unwrap_or(0) > 0);
-        assert!(!kmeans["clusters"].as_array().unwrap().is_empty());
+        // 1. similarity (PPMI + Cosine)
+        let sim = run_ml_model("similarity", &plays, None, None).unwrap();
+        assert_eq!(sim["algorithm"], "SESSION_PPMI_COSINE_V1");
+
+        // 1b. drift (Quarterly JSD)
+        let drift = run_ml_model("drift", &plays, None, None).unwrap();
+        assert_eq!(drift["algorithm"], "JENSEN_SHANNON_DIVERGENCE_V1");
 
         // 2. markov
         let markov = run_ml_model(

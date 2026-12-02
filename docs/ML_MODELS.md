@@ -1,6 +1,6 @@
 # Machine Learning Intelligence Suite (`spotify-vault-compute`)
 
-> **Complete technical reference for all 9 pure-Rust behavioral & statistical ML models running on Cloudflare Workers (WASM) over the user's full Lifetime Audio Vault.**
+> **Complete technical reference for all 8 pure-Rust behavioral & statistical ML models running on Cloudflare Workers (WASM) over the user's full Lifetime Audio Vault.**
 
 ---
 
@@ -18,10 +18,9 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 | `model` | `string` | Yes | Canonical model ID or alias (see summary table below). |
 | `userId` | `string` | No | Falls back to authenticated `sv_session` user ID. |
 | `start`, `end` | `i64` (epoch ms) | No | Optional date-range filter (`0` or omitted = full all-time history). |
-| `tzOffset` | `i32` (minutes) | No | JS `Date.getTimezoneOffset()` convention (`-420` = `UTC+7`). Applied to time-of-day models (`personality`, `kmeans`, `skip`). |
-| `k` | `usize` | No | Cluster count for `kmeans` (clamped `1..=6`, default `4`). |
+| `tzOffset` | `i32` (minutes) | No | JS `Date.getTimezoneOffset()` convention (`-420` = `UTC+7`). Applied to time-of-day models (`personality`, `skip`). |
 | `seedTrack` | `string` | No | Seed track key (`TrackName:::ArtistName`) for `markov`. |
-| `params` | JSON string | No | Optional JSON bag supporting `{ k, seedTrack, tzOffset, targetPeriod }`. |
+| `params` | JSON string | No | Optional JSON bag supporting `{ seedTrack, tzOffset, targetPeriod }`. |
 
 ### 4-Tier Caching & Full-History Loading
 1. **L1 Hot Isolate Memory:** `load_plays_batched(&db, &user_id, None)` loads the user's complete play history in `10,000`-row chunks (`D1_PLAY_CHUNK_SIZE = 10_000`) with cooperative event-loop yielding and caches it in `ISOLATE_PLAYS_CACHE` (15-minute TTL).
@@ -43,7 +42,6 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 | 6 | **Next-Track Sequence Predictor** | `markov` (`next-track`) | [`markov.rs`](../backend-rs/crates/compute/src/ml/markov.rs) | [`NextTrackRecommender.svelte`](../frontend-svelte/src/lib/components/ml/NextTrackRecommender.svelte) | 1st-order Laplace-smoothed Markov Chain + session co-occurrence fallback | No |
 | 7 | **Skip & Fatigue Insights** | `skip` (`skip-classifier`) | [`skip_classifier.rs`](../backend-rs/crates/compute/src/ml/skip_classifier.rs) | [`DeepSkipClassifier.svelte`](../frontend-svelte/src/lib/components/ml/DeepSkipClassifier.svelte) | Empirical Bayes Beta-Binomial shrinkage + local circadian skip risk | Yes |
 | 8 | **Era Drift & Shannon Diversity** | `migration` (`genre-migration`) | [`genre_migration.rs`](../backend-rs/crates/compute/src/ml/genre_migration.rs) | [`GenreMigration.svelte`](../frontend-svelte/src/lib/components/ml/GenreMigration.svelte) | Yearly top-4 artist migration + Pielou normalized Shannon evenness | No |
-| 9 | **Listening Contexts** | `kmeans` (`context-clusterer`) | [`kmeans.rs`](../backend-rs/crates/compute/src/ml/kmeans.rs) | [`ContextClusterer.svelte`](../frontend-svelte/src/lib/components/ml/ContextClusterer.svelte) | 7D circular-time K-Means++ + dynamic centroid semantic labeling | Yes |
 
 > **Legacy Compatibility Aliases:** `capsule` (`sound_capsule.rs`) and `taste` (`taste_evolution.rs`) remain callable in `run_ml_model` for backward API compatibility, but are retired from the active UI in favor of Vault date filters, **Artist Similarity Graph**, and **Taste Drift & Pivots**.
 
@@ -195,25 +193,9 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 
 ---
 
-### 3.9 Listening Contexts (`kmeans`)
-- **Source:** [`backend-rs/crates/compute/src/ml/kmeans.rs`](../backend-rs/crates/compute/src/ml/kmeans.rs)
-- **UI:** [`ContextClusterer.svelte`](../frontend-svelte/src/lib/components/ml/ContextClusterer.svelte)
-- **Play Filter:** `ms_played >= 10,000`; uniform stride sampling up to `12,000` plays across the full history (`MAX_SAMPLED_VECTORS = 12_000`) while computing exact 24-hour and 7-day histograms across 100% of plays.
-- **Methodology:**
-  1. **7D Circular-Time Feature Vector (local `tzOffset`):**
-     $$\mathbf{x} = \Bigl[\, 1.15\sin\!\left(\tfrac{2\pi h}{24}\right),\; 1.15\cos\!\left(\tfrac{2\pi h}{24}\right),\; 0.45\sin\!\left(\tfrac{2\pi d}{7}\right),\; 0.45\cos\!\left(\tfrac{2\pi d}{7}\right),\; 0.4\min\!\left(1, \tfrac{\text{sec}}{420}\right),\; 1.1\cdot\mathbb{I}_{\text{weekend}},\; \pm 1.2\cdot\text{platform} \,\Bigr]$$
-     Circular `(sin, cos)` encoding preserves continuity across midnight (`23:00 ↔ 00:00`) and week boundaries (`Sat ↔ Sun`).
-  2. **Deterministic K-Means++ Initialization:** Seeds centroid 1 at the point closest to the global mean, then iteratively chooses the point maximizing minimum squared Euclidean distance to existing centroids. Runs up to `24` Lloyd iterations until convergence.
-  3. **Full-Catalog Share & Session Estimation:** Cluster `percentage` is computed over the sampled population (summing to `~100%`), `size` and artist counts are scaled back by `total_analyzed / sample_len`, and `avgSessionMinutes` scales the `30-min` inter-play gap proportionally to the sampling stride.
-  4. **Dynamic Centroid-Driven Naming:** Scores each cluster against 6 behavioral archetypes (*Nocturnal Odyssey*, *Weekend Vitality*, *Deep Focus & Flow*, *Daily Commute & Transit*, *Morning Momentum*, *Evening Unwind*) using actual `nightOwlScore`, `weekendAffinity`, `desktopRatio`, `mobileRatio`, and `peakHour` — assigning unique semantic names without relying on cluster array indices.
-- **Output (`ClusteringResult`):**
-  `{ totalAnalyzed, clusters[{ id, name, description, icon, color, size, percentage, peakHour, topPlatform, topDay, sampleArtists[], avgSessionMinutes, avgDurationSec, characteristics: { nightOwlScore, weekendAffinity, desktopRatio, mobileRatio } }], hourlyDistribution[], dayDistribution[] }`
-
----
-
 ## 4. Verification & Testing
 
-Run the pure-Rust compute and worker test suite (covers empty datasets, all 9 canonical models + legacy aliases, K-Means++ percentage sum, Empirical Bayes bounds, PPMI similarity, JSD drift, and timezone offsets):
+Run the pure-Rust compute and worker test suite (covers empty datasets, all 8 active models, Empirical Bayes bounds, PPMI similarity, JSD drift, and timezone offsets):
 
 ```bash
 # Windows (GNU toolchain)

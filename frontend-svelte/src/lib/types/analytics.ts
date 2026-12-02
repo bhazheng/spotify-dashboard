@@ -101,7 +101,7 @@ export interface VaultAnalyticsResult {
   topGenres: TopGenresAnalytics;
 }
 
-/* ===== 9 Machine Learning Models ===== */
+/* ===== 8 Machine Learning Models ===== */
 export type MLModelType =
   | 'personality'
   | 'anomaly'
@@ -109,38 +109,8 @@ export type MLModelType =
   | 'markov'
   | 'skip'
   | 'migration'
-  | 'kmeans'
   | 'similarity'
   | 'drift';
-
-export interface ContextCluster {
-  id: number;
-  name: string;
-  description: string;
-  icon: string;
-  color: string;
-  size: number;
-  percentage: number;
-  peakHour: number;
-  topPlatform: string;
-  topDay: string;
-  sampleArtists: Array<{ name: string; count: number; imageUrl?: string }>;
-  avgSessionMinutes: number;
-  avgDurationSec: number;
-  characteristics: {
-    nightOwlScore: number;
-    weekendAffinity: number;
-    desktopRatio: number;
-    mobileRatio: number;
-  };
-}
-
-export interface ClusteringResult {
-  totalAnalyzed: number;
-  clusters: ContextCluster[];
-  hourlyDistribution: Array<{ hour: number; label: string; count: number }>;
-  dayDistribution: Array<{ day: string; count: number }>;
-}
 
 export interface MarkovPrediction {
   track: string;

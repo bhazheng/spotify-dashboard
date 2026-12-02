@@ -299,15 +299,14 @@ fn all_9_ml_models_handle_empty_dataset() {
     let empty_params = json!({});
 
     for model in [
-        "kmeans",
         "markov",
         "skip",
-        "taste",
+        "similarity",
+        "drift",
         "obsession",
         "anomaly",
         "migration",
         "personality",
-        "capsule",
     ] {
         let out = run_ml_model(model, &[], &empty_params, now_ms)
             .unwrap_or_else(|e| panic!("model {model} failed on empty input: {e}"));
@@ -410,26 +409,13 @@ fn all_9_ml_models_produce_expected_outputs() {
     assert_eq!(eras[1]["year"], "2024");
     assert!(eras[0]["diversityIndex"].as_u64().unwrap() <= 100);
 
-    // 8. KMeans++ Context Clusterer (percentages sum to ~100%)
-    let kmeans = run_ml_model("kmeans", &plays, &json!({ "k": 4, "tzOffset": -420 }), now_ms).unwrap();
-    assert!(kmeans["totalAnalyzed"].as_u64().unwrap() > 0);
-    let clusters = kmeans["clusters"].as_array().unwrap();
-    assert!(!clusters.is_empty());
-    let pct_sum: u64 = clusters
-        .iter()
-        .map(|c| c["percentage"].as_u64().unwrap_or(0))
-        .sum();
-    assert!((96..=104).contains(&pct_sum), "cluster percentages should sum to ~100%, got {pct_sum}");
-    assert_eq!(kmeans["hourlyDistribution"].as_array().unwrap().len(), 24);
-    assert_eq!(kmeans["dayDistribution"].as_array().unwrap().len(), 7);
-
-    // 9. Artist Similarity Graph (Session PPMI + Cosine)
+    // 8. Artist Similarity Graph (Session PPMI + Cosine)
     let similarity = run_ml_model("similarity", &plays, &json!({}), now_ms).unwrap();
     assert_eq!(similarity["algorithm"], "SESSION_PPMI_COSINE_V1");
     assert!(!similarity["nodes"].as_array().unwrap().is_empty());
     assert!(similarity["totalSessionsAnalyzed"].as_u64().unwrap() > 0);
 
-    // 10. Taste Drift & Change-Point Detection (Quarterly JSD)
+    // 9. Taste Drift & Change-Point Detection (Quarterly JSD)
     let drift = run_ml_model("drift", &plays, &json!({}), now_ms).unwrap();
     assert_eq!(drift["algorithm"], "JENSEN_SHANNON_DIVERGENCE_V1");
     assert!(drift["periods"].as_array().unwrap().len() >= 2);
@@ -458,34 +444,5 @@ fn timezone_offset_shifts_golden_hour_and_calendar_date() {
     assert_eq!(gh.hour_label, "03:00 – 04:00");
     let busiest = res.calendar.busiest_day.expect("busiest day");
     assert_eq!(busiest.date_str, "2024-06-02");
-}
-
-#[test]
-fn kmeans_small_input_below_k_returns_empty_clusters() {
-    let plays = vec![
-        make_play(
-            ts_utc(2024, 1, 1, 10, 0),
-            120_000,
-            "Artist A",
-            "Track 1",
-            "Album 1",
-            "trackdone",
-            "ios",
-            "uri:1",
-        ),
-        make_play(
-            ts_utc(2024, 1, 2, 11, 0),
-            130_000,
-            "Artist B",
-            "Track 2",
-            "Album 2",
-            "trackdone",
-            "windows",
-            "uri:2",
-        ),
-    ];
-    let res = run_ml_model("kmeans", &plays, &json!({ "k": 4 }), ts_utc(2024, 2, 1, 0, 0)).unwrap();
-    assert_eq!(res["totalAnalyzed"], 2);
-    assert_eq!(res["clusters"].as_array().unwrap().len(), 0);
 }
 

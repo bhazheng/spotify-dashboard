@@ -540,67 +540,6 @@ pub struct EraMigrationNode {
     pub diversity_index: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SampleArtist {
-    pub name: String,
-    pub count: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub image_url: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ClusterCharacteristics {
-    pub night_owl_score: u64,
-    pub weekend_affinity: u64,
-    pub desktop_ratio: u64,
-    pub mobile_ratio: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ContextCluster {
-    pub id: usize,
-    pub name: String,
-    pub description: String,
-    pub icon: String,
-    pub color: String,
-    pub size: usize,
-    pub percentage: u64,
-    pub peak_hour: usize,
-    pub top_platform: String,
-    pub top_day: String,
-    pub sample_artists: Vec<SampleArtist>,
-    pub avg_session_minutes: u64,
-    pub avg_duration_sec: u64,
-    pub characteristics: ClusterCharacteristics,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HourlyDistPoint {
-    pub hour: usize,
-    pub label: String,
-    pub count: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DayDistPoint {
-    pub day: String,
-    pub count: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ClusteringResult {
-    pub total_analyzed: usize,
-    pub clusters: Vec<ContextCluster>,
-    pub hourly_distribution: Vec<HourlyDistPoint>,
-    pub day_distribution: Vec<DayDistPoint>,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GalaxyNode {

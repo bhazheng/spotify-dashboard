@@ -1,7 +1,6 @@
 pub mod anomaly_rediscovery;
 pub mod artist_similarity;
 pub mod genre_migration;
-pub mod kmeans;
 pub mod markov;
 pub mod obsession_lifecycle;
 pub mod personality_profiler;
@@ -13,7 +12,6 @@ pub mod taste_evolution;
 pub use anomaly_rediscovery::run_rediscovery;
 pub use artist_similarity::run_artist_similarity;
 pub use genre_migration::run_genre_migration;
-pub use kmeans::{run_context_clustering, run_context_clustering_with_tz};
 pub use markov::build_transition_matrix;
 pub use obsession_lifecycle::run_obsession_lifecycle;
 pub use personality_profiler::{run_profiling, run_profiling_with_tz};
@@ -59,16 +57,6 @@ pub fn run_ml_model(
     let model_key = model.trim().to_ascii_lowercase();
 
     match model_key.as_str() {
-        "kmeans" | "context-clusterer" => {
-            let k = params
-                .get("k")
-                .and_then(|v| v.as_u64())
-                .map(|v| v as usize)
-                .filter(|&v| v > 0)
-                .unwrap_or(4);
-            let res = run_context_clustering_with_tz(plays, date_range, k, tz_offset);
-            serde_json::to_value(res).map_err(|e| e.to_string())
-        }
         "markov" | "next-track" => {
             let seed_track = params
                 .get("seedTrack")

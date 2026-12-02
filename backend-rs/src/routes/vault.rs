@@ -1737,9 +1737,6 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
         .as_deref()
         .and_then(|raw| serde_json::from_str::<MlParams>(raw).ok())
         .unwrap_or_default();
-    if ml_params.k.is_none() {
-        ml_params.k = query_param(&req, "k").and_then(|v| v.parse::<usize>().ok());
-    }
     if ml_params.seed_track.is_none() {
         ml_params.seed_track = query_param(&req, "seedTrack").filter(|s| !s.is_empty());
     }
@@ -1751,8 +1748,7 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
     });
     ml_params.tz_offset = tz_offset;
 
-    let has_custom_params = ml_params.k.is_some()
-        || ml_params.seed_track.is_some()
+    let has_custom_params = ml_params.seed_track.is_some()
         || ml_params.target_period.is_some();
     let ml_params_opt = if has_custom_params || tz_offset.is_some() {
         Some(ml_params)
@@ -1763,7 +1759,7 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
     let is_standard_all_time = all_time && !has_custom_params;
     let is_tz_sensitive = matches!(
         model.trim().to_ascii_lowercase().as_str(),
-        "personality" | "personality-profiler" | "kmeans" | "context-clusterer" | "skip" | "skip-classifier"
+        "personality" | "personality-profiler" | "skip" | "skip-classifier"
     );
     let tz_suffix = if is_tz_sensitive {
         format!("_tz{}", tz_offset.unwrap_or(0))
