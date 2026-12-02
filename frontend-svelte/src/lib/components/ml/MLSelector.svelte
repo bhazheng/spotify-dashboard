@@ -92,7 +92,7 @@
   }: Props = $props();
 </script>
 
-<div class={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3', className)}>
+<div class={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3', className)}>
   {#each ML_MODELS as model (model.id)}
     {@const isSelected = selectedModel === model.id}
     {@const isCached = loadedModels.includes(model.id)}
@@ -101,17 +101,20 @@
       aria-pressed={isSelected}
       onclick={() => onSelect(model.id)}
       class={cn(
-        'p-3 sm:p-3.5 rounded-xl text-left transition-all border flex flex-col justify-between gap-2.5 relative overflow-hidden group cursor-pointer select-none',
+        'p-4 text-left border flex flex-col justify-between gap-3 relative overflow-hidden group cursor-pointer select-none',
+        'transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-[0.98]',
         isSelected
-          ? 'bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/25 scale-[1.005]'
-          : 'bg-white/5 border-white/8 hover:border-white/20 hover:bg-white/8 text-foreground'
+          ? 'rounded-[28px] bg-[#00522f] text-[#8afdb9] border-[#6de09f]/50 shadow-sm'
+          : 'rounded-[20px] bg-[#191d1a] text-[#e2e3df] border-[#404942]/40 hover:bg-[#1d211e] hover:border-[#8a938b]/60 hover:rounded-[24px]'
       )}
     >
       <div class="flex items-start justify-between w-full gap-2">
         <div
           class={cn(
-            'p-1.5 sm:p-2 rounded-lg shrink-0 transition-colors',
-            isSelected ? 'bg-black/20 text-primary-foreground' : 'bg-black/30 text-primary'
+            'p-2.5 shrink-0 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
+            isSelected
+              ? 'rounded-[18px] bg-[#6de09f] text-[#00391f] scale-105'
+              : 'rounded-[14px] bg-[#272c28] text-[#6de09f] group-hover:bg-[#323733]'
           )}
         >
           {#if model.id === 'personality'}
@@ -138,17 +141,17 @@
         <div class="flex items-center gap-1.5 min-w-0">
           {#if isCached && !isSelected}
             <span
-              class="h-1.5 w-1.5 rounded-full bg-[#b8bb26] shrink-0"
+              class="h-2 w-2 rounded-full bg-[#6de09f] shrink-0"
               title="Cached locally"
               aria-label="Cached locally"
             ></span>
           {/if}
           <span
             class={cn(
-              'text-[9px] font-mono font-bold px-2 py-0.5 rounded-md truncate',
+              'text-[10px] font-mono tabular-nums font-semibold px-2.5 py-0.5 rounded-full border truncate transition-colors',
               isSelected
-                ? 'bg-black/25 text-primary-foreground border border-black/15'
-                : 'bg-white/5 text-muted-foreground border border-white/10'
+                ? 'bg-[#6de09f]/20 text-[#8afdb9] border-[#6de09f]/40'
+                : 'bg-[#272c28] text-[#c0c9c0] border-[#404942]/40'
             )}
           >
             {model.badge}
@@ -158,17 +161,17 @@
 
       <div class="space-y-1 min-w-0">
         <div class="flex items-center justify-between gap-2">
-          <h4 class="font-mono text-xs sm:text-sm font-bold truncate leading-tight">
+          <h4 class="text-sm font-bold tracking-tight truncate leading-snug">
             {model.name}
           </h4>
           {#if isSelected}
-            <span class="h-2 w-2 rounded-full bg-primary-foreground shrink-0"></span>
+            <span class="h-2 w-2 rounded-full bg-[#8afdb9] shrink-0"></span>
           {/if}
         </div>
         <p
           class={cn(
-            'text-[10px] font-mono line-clamp-2 leading-snug',
-            isSelected ? 'text-primary-foreground/85' : 'text-muted-foreground'
+            'text-xs line-clamp-2 leading-relaxed',
+            isSelected ? 'text-[#8afdb9]/85' : 'text-[#c0c9c0]'
           )}
         >
           {model.description}

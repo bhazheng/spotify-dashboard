@@ -7,12 +7,13 @@
 - **Analytics & ML Engine:** Pure-Rust workspace crate `spotify-vault-compute` (`backend-rs/crates/compute/`) housing all 9 statistical/ML models and analytics aggregators
 - **Database:** Cloudflare D1 Serverless SQLite (`backend-rs/schema.sql`) with `PRAGMA foreign_keys = ON` and covering index (`idx_plays_user_timestamp_ms`)
 - **Storage:** Cloudflare R2 (`spotify-vault-storage`, `BUCKET` binding) for raw ZIP backups (`backups/${userId}/`) and cached ML models (`models/${userId}/`)
-- **Design System:** Gruvbox Flat Glass OS (documented in [`DESIGN.md`](file:///DESIGN.md))
+- **Design System:** Material Design 3 Expressive (documented in [`DESIGN.md`](file:///DESIGN.md))
 
 ## 2. Coding Conventions & Architecture Rules
-1. **Design Tokens (Gruvbox Flat Glass OS):**
-   - Frosted acrylic panels: `rgba(40, 40, 40, 0.65)` with `backdrop-filter: blur(16px) saturate(140%)` and 1px hairline border `rgba(235, 219, 178, 0.08)`.
-   - **Solid Filled Pills Rule:** Active toggles/badges use solid `#fabd2f` with dark `#282828` text. Inactive pills use translucent white border (`rgba(255, 255, 255, 0.08)`).
+1. **Design Tokens (Material Design 3 Expressive):**
+   - Dark tonal surfaces: `#111412` (Surface), `#0c0f0d` (Container Lowest), `#191d1a` (Container Low), `#1d211e` (Container), `#272c28` (Container High), `#323733` (Container Highest), with `1px` `Outline Variant` hairlines (`#404942`/40).
+   - **Typography & Organic Radii:** `Plus Jakarta Sans` (`font-bold tracking-tight` headings, sans prose) + `JetBrains Mono` (`tabular-nums` telemetry readouts), paired with `28px` hero cards, `20px` nested cards, `full` pills, and spring-physics shape morphing (`cubic-bezier(0.34, 1.56, 0.64, 1)`).
+   - **Expressive Chromatics & Pills:** Primary Spring Mint (`#6de09f` / container `#00522f` with `#8afdb9`), Secondary Periwinkle (`#b7c4ff`), Tertiary Warm Coral (`#ffb599`), Marigold (`#ffd97d`), Orchid (`#f2a2e8`), Sky Cyan (`#7ad4f0`), and Soft Red-Coral (`#ffb4ab`).
    - **No Emoticons:** Exclusively use `lucide-svelte` vector SVG icons.
 2. **Strict 1-Day Session Expiration (`sv_session`):**
    - Authentication in `backend-rs/src/auth.rs` issues an HMAC-SHA256 (`HS256`) JWT stored in the `sv_session` HTTP-only cookie (`SameSite=Lax; Path=/; Max-Age=86400`).

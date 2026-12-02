@@ -54,7 +54,7 @@
       const barH = (slot.skipRate / maxRisk) * innerH;
       const y = PAD_T + innerH - barH;
       const color =
-        slot.skipRate > 40 ? '#fb4934' : slot.skipRate > 20 ? '#fabd2f' : '#b8bb26';
+        slot.skipRate > 40 ? '#ffb4ab' : slot.skipRate > 20 ? '#ffd97d' : '#6de09f';
       const shortLabel = slot.timeSlot.split(' (')[0];
       return { ...slot, cx, x: cx - barW / 2, y, barW, barH, color, shortLabel };
     })
@@ -74,64 +74,72 @@
         (1 - Math.min(1, (data?.personalizedThreshold ?? 30) / maxRisk))
   );
 
-  function riskBadgeVariant(level: string): 'destructive' | 'primary' | 'secondary' {
-    if (level === 'HIGH') return 'destructive';
-    if (level === 'MODERATE') return 'primary';
-    return 'secondary';
+  function riskBadgeClasses(level: string): string {
+    if (level === 'HIGH') return 'bg-[#93000a] text-[#ffdad6] border-[#ffb4ab]/40';
+    if (level === 'MODERATE') return 'bg-[#ffd97d]/20 text-[#ffd97d] border-[#ffd97d]/45';
+    return 'bg-[#00522f] text-[#8afdb9] border-[#6de09f]/40';
   }
 </script>
 
-<GlassCard padding="none" class="overflow-hidden border border-white/10">
-  <div class="p-4 sm:p-5 border-b border-white/5 bg-black/15 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+<GlassCard padding="none" class="overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40">
+  <div class="p-5 sm:p-6 border-b border-[#404942]/40 bg-[#1d211e] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <div>
-      <h3 class="text-base sm:text-lg font-mono font-bold text-primary flex items-center gap-2 flex-wrap">
-        <FastForward class="h-5 w-5 text-primary shrink-0" />
+      <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2.5 flex-wrap">
+        <FastForward class="h-5 w-5 text-[#ffb599] shrink-0" />
         <span>Deep Skip &amp; Fatigue Classifier</span>
-        <Badge variant="primary" class="text-[8px]">Supervised Multi-Class</Badge>
+        <Badge
+          variant="outline"
+          class="rounded-full bg-[#72351c] text-[#ffdbce] border-[#ffb599]/35 text-[10px] px-2.5 py-0.5"
+        >
+          Supervised Multi-Class
+        </Badge>
       </h3>
-      <p class="text-xs font-mono text-muted-foreground mt-1">
+      <p class="text-xs text-[#c0c9c0] mt-1">
         Classifies listen-through loyalty, skip probability drivers, and time-of-day fatigue curves.
       </p>
     </div>
 
     {#if data}
-      <div class="flex items-center gap-2 font-mono text-[10px] text-muted-foreground flex-wrap">
-        <span class="bg-black/35 px-2.5 py-1 rounded-lg border border-white/5">
-          Evaluated: <strong class="text-foreground">{formatNumber(data.totalAnalyzed)} plays</strong>
+      <div class="flex items-center gap-2 font-mono tabular-nums text-[11px] text-[#c0c9c0] flex-wrap">
+        <span class="bg-[#272c28] px-3 py-1 rounded-full border border-[#404942]/40">
+          Evaluated: <strong class="text-[#e2e3df]">{formatNumber(data.totalAnalyzed)} plays</strong>
         </span>
-        <span class="bg-black/35 px-2.5 py-1 rounded-lg border border-white/5">
-          Threshold: <strong class="text-primary">{data.personalizedThreshold}%</strong>
+        <span class="bg-[#272c28] px-3 py-1 rounded-full border border-[#404942]/40">
+          Threshold: <strong class="text-[#ffd97d]">{data.personalizedThreshold}%</strong>
         </span>
-        <Badge variant="secondary" class="text-[9px]">
+        <Badge
+          variant="secondary"
+          class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/35 text-[10px] px-2.5 py-0.5"
+        >
           {Math.max(0, 100 - data.overallSkipRate)}% Loyal Completion
         </Badge>
       </div>
     {/if}
   </div>
 
-  <div class="p-4 sm:p-6 space-y-6">
+  <div class="p-5 sm:p-6 space-y-6">
     {#if !data}
       <div class="h-52 flex flex-col items-center justify-center gap-2 text-center">
-        <FastForward class="h-8 w-8 text-muted-foreground/30" />
-        <p class="text-xs font-mono font-bold text-muted-foreground">
+        <FastForward class="h-8 w-8 text-[#8a938b]/50" />
+        <p class="text-sm font-bold tracking-tight text-[#c0c9c0]">
           No skip classification telemetry available yet.
         </p>
-        <p class="text-[10px] font-mono text-muted-foreground/70">
+        <p class="text-xs text-[#8a938b]">
           Ingest streaming logs to profile skip fatigue and artist completion loyalty.
         </p>
       </div>
     {:else}
       <!-- Fatigue Probability Drivers -->
-      <div class="space-y-2.5">
-        <h4 class="text-xs font-mono text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-          <AlertTriangle class="h-3.5 w-3.5 text-accent" />
+      <div class="space-y-3">
+        <h4 class="text-xs font-bold text-[#8a938b] uppercase tracking-wider flex items-center gap-1.5">
+          <AlertTriangle class="h-3.5 w-3.5 text-[#ffb599]" />
           <span>Skip Probability Drivers &amp; Fatigue Warnings</span>
         </h4>
 
         {#if data.fatigueRecommendations.length === 0}
-          <div class="p-4 rounded-xl bg-black/25 border border-white/5 text-xs font-mono text-muted-foreground flex items-center gap-2">
-            <ShieldCheck class="h-4 w-4 text-[#b8bb26] shrink-0" />
-            <span>No artists exceed your {data.personalizedThreshold}% personalized fatigue threshold.</span>
+          <div class="p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 text-xs text-[#c0c9c0] flex items-center gap-2.5">
+            <ShieldCheck class="h-4 w-4 text-[#6de09f] shrink-0" />
+            <span>No artists exceed your <span class="font-mono tabular-nums text-[#e2e3df]">{data.personalizedThreshold}%</span> personalized fatigue threshold.</span>
           </div>
         {:else}
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -139,29 +147,32 @@
               <button
                 type="button"
                 onclick={() => onSelectArtist?.(rec.artist)}
-                class="p-3.5 rounded-xl bg-black/25 border border-white/5 hover:border-primary/35 hover:bg-white/5 transition-all space-y-2 text-left cursor-pointer"
+                class="p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 hover:border-[#6de09f]/45 hover:bg-[#272c28] transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] space-y-2.5 text-left cursor-pointer"
               >
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-mono text-xs font-bold text-foreground truncate">
+                  <span class="text-xs sm:text-sm font-bold tracking-tight text-[#e2e3df] truncate">
                     {rec.artist}
                   </span>
-                  <Badge variant={riskBadgeVariant(rec.riskLevel)}>
+                  <span
+                    class={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-mono font-bold uppercase shrink-0 ${riskBadgeClasses(rec.riskLevel)}`}
+                  >
                     {rec.riskLevel} FATIGUE
-                  </Badge>
+                  </span>
                 </div>
-                <p class="text-[10px] font-mono text-muted-foreground leading-relaxed">
+                <p class="text-xs text-[#c0c9c0] leading-relaxed">
                   {rec.advice}
                 </p>
-                <div class="space-y-1 pt-1">
-                  <div class="flex justify-between text-[9px] font-mono">
-                    <span class="text-muted-foreground">Skip Risk</span>
-                    <span class="text-destructive font-bold">{rec.skipRate}%</span>
+                <div class="space-y-1.5 pt-1">
+                  <div class="flex justify-between text-[10px] font-mono tabular-nums">
+                    <span class="text-[#8a938b]">Skip Risk</span>
+                    <span class="text-[#ffb4ab] font-bold">{rec.skipRate}%</span>
                   </div>
                   <ProgressBar
                     value={rec.skipRate}
                     max={100}
                     heightClass="h-1.5"
-                    colorClass={rec.riskLevel === 'HIGH' ? 'bg-destructive' : 'bg-primary'}
+                    class="bg-[#323733]"
+                    colorClass={rec.riskLevel === 'HIGH' ? 'bg-[#ffb4ab]' : 'bg-[#ffd97d]'}
                   />
                 </div>
               </button>
@@ -171,14 +182,14 @@
       </div>
 
       <!-- Circadian Fatigue Curve SVG -->
-      <div class="p-4 rounded-xl bg-black/25 border border-white/5 space-y-3">
+      <div class="p-4 sm:p-5 rounded-[24px] bg-[#1d211e] border border-[#404942]/40 space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span class="text-xs font-mono text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-            <Activity class="h-3.5 w-3.5 text-primary" />
+          <span class="text-xs font-bold text-[#8a938b] uppercase tracking-wider flex items-center gap-1.5">
+            <Activity class="h-3.5 w-3.5 text-[#6de09f]" />
             <span>Circadian Skip Fatigue Curve</span>
           </span>
-          <span class="text-[10px] font-mono text-muted-foreground">
-            Dashed threshold: <strong class="text-primary">{data.personalizedThreshold}%</strong>
+          <span class="text-[11px] font-mono tabular-nums text-[#c0c9c0]">
+            Dashed threshold: <strong class="text-[#ffd97d]">{data.personalizedThreshold}%</strong>
           </span>
         </div>
 
@@ -198,13 +209,13 @@
                   y1={gy}
                   x2={SVG_W - PAD_R}
                   y2={gy}
-                  stroke="rgba(235, 219, 178, 0.06)"
+                  stroke="rgba(192, 201, 192, 0.12)"
                 />
                 <text
                   x={PAD_L - 6}
                   y={gy + 3}
                   text-anchor="end"
-                  fill="rgba(235, 219, 178, 0.45)"
+                  fill="#8a938b"
                   font-size="8.5"
                   font-family="ui-monospace, monospace"
                 >
@@ -219,10 +230,10 @@
               y1={thresholdY}
               x2={SVG_W - PAD_R}
               y2={thresholdY}
-              stroke="#fabd2f"
+              stroke="#ffd97d"
               stroke-dasharray="4 4"
-              stroke-opacity="0.7"
-              stroke-width="1.2"
+              stroke-opacity="0.75"
+              stroke-width="1.3"
             />
 
             <!-- Bars -->
@@ -242,9 +253,9 @@
                   y={slot.y}
                   width={slot.barW}
                   height={Math.max(4, slot.barH)}
-                  rx={5}
+                  rx={8}
                   fill={slot.color}
-                  opacity={hoveredSlotIdx === null || hoveredSlotIdx === idx ? 0.88 : 0.45}
+                  opacity={hoveredSlotIdx === null || hoveredSlotIdx === idx ? 0.9 : 0.45}
                 />
                 <text
                   x={slot.cx}
@@ -261,7 +272,7 @@
                   x={slot.cx}
                   y={SVG_H - 12}
                   text-anchor="middle"
-                  fill="rgba(235, 219, 178, 0.65)"
+                  fill="#c0c9c0"
                   font-size="9.5"
                   font-family="ui-monospace, monospace"
                 >
@@ -275,8 +286,8 @@
               <path
                 d={fatigueCurvePath}
                 fill="none"
-                stroke="#ebdbb2"
-                stroke-opacity="0.65"
+                stroke="#e2e3df"
+                stroke-opacity="0.7"
                 stroke-width="1.8"
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -286,8 +297,8 @@
                   cx={slot.cx}
                   cy={slot.y}
                   r="3.2"
-                  fill="#ebdbb2"
-                  stroke="#282828"
+                  fill="#e2e3df"
+                  stroke="#111412"
                   stroke-width="1.2"
                 />
               {/each}
@@ -296,9 +307,9 @@
 
           {#if hoveredSlotIdx !== null && slotGeometry[hoveredSlotIdx]}
             {@const hs = slotGeometry[hoveredSlotIdx]}
-            <div class="px-3 py-1.5 rounded-lg bg-black/80 border border-white/10 text-[10px] font-mono flex items-center justify-between">
-              <span class="text-foreground font-bold">{hs.timeSlot}</span>
-              <span class="text-primary font-bold">{hs.skipRate}% skip rate</span>
+            <div class="px-3.5 py-2 rounded-[14px] bg-[#272c28] border border-[#404942]/50 text-xs font-mono tabular-nums flex items-center justify-between">
+              <span class="text-[#e2e3df] font-bold">{hs.timeSlot}</span>
+              <span class="text-[#6de09f] font-bold">{hs.skipRate}% skip rate</span>
             </div>
           {/if}
         {/if}
@@ -306,12 +317,12 @@
 
       <!-- Rapid-Skip vs High-Retention Artists -->
       <div class="space-y-4">
-        <div class="flex flex-wrap items-center gap-2 border-b border-white/5 pb-3">
-          <Pill active={activeTab === 'skipped'} size="md" onclick={() => (activeTab = 'skipped')}>
-            Rapid-Skip Artists ({data.topSkippedArtists.length})
+        <div class="flex flex-wrap items-center gap-2 border-b border-[#404942]/40 pb-3">
+          <Pill active={activeTab === 'skipped'} size="md" class="rounded-full" onclick={() => (activeTab = 'skipped')}>
+            Rapid-Skip Artists (<span class="font-mono tabular-nums">{data.topSkippedArtists.length}</span>)
           </Pill>
-          <Pill active={activeTab === 'completed'} size="md" onclick={() => (activeTab = 'completed')}>
-            High-Retention Loyalty ({data.topCompletedArtists.length})
+          <Pill active={activeTab === 'completed'} size="md" class="rounded-full" onclick={() => (activeTab = 'completed')}>
+            High-Retention Loyalty (<span class="font-mono tabular-nums">{data.topCompletedArtists.length}</span>)
           </Pill>
         </div>
 
@@ -321,25 +332,30 @@
               <button
                 type="button"
                 onclick={() => onSelectArtist?.(art.artist)}
-                class="flex items-center justify-between p-3 rounded-xl bg-black/25 border border-white/5 text-xs font-mono hover:bg-white/5 hover:border-destructive/40 transition-all group cursor-pointer text-left"
+                class="flex items-center justify-between p-3.5 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 text-xs hover:bg-[#272c28] hover:border-[#ffb4ab]/45 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group cursor-pointer text-left"
               >
                 <div class="flex items-center gap-3 min-w-0">
-                  <span class="text-muted-foreground w-5 text-center shrink-0">#{idx + 1}</span>
-                  <div class="h-8 w-8 rounded-full bg-black/50 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center font-bold text-[10px] text-destructive">
+                  <span class="font-mono tabular-nums text-[#8a938b] w-5 text-center shrink-0">#{idx + 1}</span>
+                  <div class="h-8 w-8 rounded-full bg-[#111412] border border-[#404942]/40 shrink-0 overflow-hidden flex items-center justify-center font-bold text-[10px] text-[#ffb4ab]">
                     {#if art.imageUrl}
                       <img src={art.imageUrl} alt={art.artist} class="h-full w-full object-cover" />
                     {:else}
                       {art.artist.slice(0, 2).toUpperCase()}
                     {/if}
                   </div>
-                  <span class="font-bold text-foreground truncate group-hover:text-destructive transition-colors">
+                  <span class="font-bold tracking-tight text-[#e2e3df] truncate group-hover:text-[#ffb4ab] transition-colors">
                     {art.artist}
                   </span>
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0 ml-2">
-                  <span class="text-[10px] text-muted-foreground">{art.totalPlays} plays</span>
-                  <Badge variant="destructive">{art.skipRate}% skip</Badge>
+                  <span class="text-[11px] font-mono tabular-nums text-[#8a938b]">{art.totalPlays} plays</span>
+                  <Badge
+                    variant="destructive"
+                    class="rounded-full bg-[#93000a] text-[#ffdad6] border-[#ffb4ab]/40 font-mono tabular-nums text-[10px] px-2.5 py-0.5"
+                  >
+                    {art.skipRate}% skip
+                  </Badge>
                 </div>
               </button>
             {/each}
@@ -350,25 +366,30 @@
               <button
                 type="button"
                 onclick={() => onSelectArtist?.(art.artist)}
-                class="flex items-center justify-between p-3 rounded-xl bg-black/25 border border-white/5 text-xs font-mono hover:bg-white/5 hover:border-secondary/40 transition-all group cursor-pointer text-left"
+                class="flex items-center justify-between p-3.5 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 text-xs hover:bg-[#272c28] hover:border-[#6de09f]/45 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group cursor-pointer text-left"
               >
                 <div class="flex items-center gap-3 min-w-0">
-                  <span class="text-muted-foreground w-5 text-center shrink-0">#{idx + 1}</span>
-                  <div class="h-8 w-8 rounded-full bg-black/50 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center font-bold text-[10px] text-secondary">
+                  <span class="font-mono tabular-nums text-[#8a938b] w-5 text-center shrink-0">#{idx + 1}</span>
+                  <div class="h-8 w-8 rounded-full bg-[#111412] border border-[#404942]/40 shrink-0 overflow-hidden flex items-center justify-center font-bold text-[10px] text-[#6de09f]">
                     {#if art.imageUrl}
                       <img src={art.imageUrl} alt={art.artist} class="h-full w-full object-cover" />
                     {:else}
                       {art.artist.slice(0, 2).toUpperCase()}
                     {/if}
                   </div>
-                  <span class="font-bold text-foreground truncate group-hover:text-secondary transition-colors">
+                  <span class="font-bold tracking-tight text-[#e2e3df] truncate group-hover:text-[#6de09f] transition-colors">
                     {art.artist}
                   </span>
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0 ml-2">
-                  <span class="text-[10px] text-muted-foreground">{art.totalPlays} plays</span>
-                  <Badge variant="secondary">{art.completionRate}% kept</Badge>
+                  <span class="text-[11px] font-mono tabular-nums text-[#8a938b]">{art.totalPlays} plays</span>
+                  <Badge
+                    variant="secondary"
+                    class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/40 font-mono tabular-nums text-[10px] px-2.5 py-0.5"
+                  >
+                    {art.completionRate}% kept
+                  </Badge>
                 </div>
               </button>
             {/each}

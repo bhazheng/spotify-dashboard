@@ -12,7 +12,7 @@
 
   let hoveredArtist = $state<string | null>(null);
 
-  const PALETTE = ['#fabd2f', '#8ec07c', '#fe8019', '#d3869b', '#83a598', '#b8bb26'];
+  const PALETTE = ['#ffd97d', '#7ad4f0', '#ffb599', '#f2a2e8', '#b7c4ff', '#6de09f'];
 
   function artistColor(name: string): string {
     let hash = 0;
@@ -95,43 +95,51 @@
   );
 </script>
 
-<GlassCard padding="none" class="overflow-hidden border border-white/10">
-  <div class="p-4 sm:p-5 border-b border-white/5 bg-black/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<GlassCard padding="none" class="overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40">
+  <div class="p-5 sm:p-6 border-b border-[#404942]/40 bg-[#1d211e] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div>
-      <h3 class="text-base sm:text-lg font-mono font-bold text-primary flex items-center gap-2 flex-wrap">
-        <GitMerge class="h-5 w-5 text-primary shrink-0" />
+      <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2.5 flex-wrap">
+        <GitMerge class="h-5 w-5 text-[#7ad4f0] shrink-0" />
         <span>Musical DNA &amp; Genre Migration Flow</span>
-        <Badge variant="primary" class="text-[8px]">Era Drift Modeler</Badge>
+        <Badge
+          variant="outline"
+          class="rounded-full bg-[#354479] text-[#dce1ff] border-[#b7c4ff]/35 text-[10px] px-2.5 py-0.5"
+        >
+          Era Drift Modeler
+        </Badge>
       </h3>
-      <p class="text-xs font-mono text-muted-foreground mt-1">
+      <p class="text-xs text-[#c0c9c0] mt-1">
         Tectonic era-to-era drift of your dominant soundscapes and sonic diversity index.
       </p>
     </div>
 
     {#if flows.length > 0}
-      <Badge variant="outline" class="text-[10px] self-start sm:self-auto">
+      <Badge
+        variant="outline"
+        class="rounded-full bg-[#272c28] text-[#7ad4f0] border-[#404942]/50 text-xs px-3 py-1 font-mono tabular-nums self-start sm:self-auto"
+      >
         <Sparkles class="h-3 w-3" />
         <span>{flows.length} Chronological Eras</span>
       </Badge>
     {/if}
   </div>
 
-  <div class="p-4 sm:p-6 space-y-6">
+  <div class="p-5 sm:p-6 space-y-6">
     {#if flows.length === 0}
       <div class="h-52 flex flex-col items-center justify-center gap-2 text-center">
-        <GitMerge class="h-8 w-8 text-muted-foreground/30" />
-        <p class="text-xs font-mono font-bold text-muted-foreground">Insufficient era span.</p>
-        <p class="text-[10px] font-mono text-muted-foreground/70 max-w-sm">
+        <GitMerge class="h-8 w-8 text-[#8a938b]/50" />
+        <p class="text-sm font-bold tracking-tight text-[#c0c9c0]">Insufficient era span.</p>
+        <p class="text-xs text-[#8a938b] max-w-sm">
           Requires multi-year listening history (15+ plays per era) to map migration ribbons.
         </p>
       </div>
     {:else}
       <!-- Interactive SVG Era-to-Era Flow Diagram -->
-      <div class="p-4 rounded-xl bg-black/30 border border-white/8 overflow-x-auto custom-scrollbar">
-        <div class="flex items-center justify-between gap-2 mb-2 text-[10px] font-mono text-muted-foreground">
+      <div class="p-4 sm:p-5 rounded-[24px] bg-[#1d211e] border border-[#404942]/40 overflow-x-auto custom-scrollbar">
+        <div class="flex items-center justify-between gap-2 mb-2 text-xs text-[#c0c9c0]">
           <span>Hover any artist node to trace cross-era continuity ribbons</span>
           {#if hoveredArtist}
-            <span class="text-primary font-bold">Tracing: {hoveredArtist}</span>
+            <span class="text-[#6de09f] font-bold">Tracing: {hoveredArtist}</span>
           {/if}
         </div>
 
@@ -149,7 +157,7 @@
               fill="none"
               stroke={link.color}
               stroke-width={hoveredArtist === link.artist ? link.strokeWidth + 1.5 : link.strokeWidth}
-              stroke-opacity={highlighted ? 0.55 : 0.1}
+              stroke-opacity={highlighted ? 0.58 : 0.12}
               stroke-linecap="round"
             />
           {/each}
@@ -159,10 +167,10 @@
             <path
               d={diversityLine}
               fill="none"
-              stroke="#8ec07c"
+              stroke="#7ad4f0"
               stroke-dasharray="3 3"
-              stroke-width="1.4"
-              stroke-opacity="0.65"
+              stroke-width="1.5"
+              stroke-opacity="0.7"
             />
           {/if}
 
@@ -174,22 +182,22 @@
               y1={28}
               x2={cx}
               y2={SVG_H - 38}
-              stroke="rgba(235, 219, 178, 0.08)"
+              stroke="rgba(192, 201, 192, 0.14)"
               stroke-width="1"
             />
             <rect
-              x={cx - 26}
-              y={6}
-              width={52}
-              height={18}
-              rx={5}
-              fill="#fabd2f"
+              x={cx - 28}
+              y={5}
+              width={56}
+              height={20}
+              rx={10}
+              fill="#6de09f"
             />
             <text
               x={cx}
-              y={18}
+              y={18.5}
               text-anchor="middle"
-              fill="#282828"
+              fill="#00391f"
               font-size="10"
               font-family="ui-monospace, monospace"
               font-weight="bold"
@@ -223,9 +231,9 @@
                   y={cy - 12}
                   width={112}
                   height={24}
-                  rx={6}
-                  fill="rgba(29, 32, 33, 0.9)"
-                  stroke={hoveredArtist === art.name ? color : 'rgba(235, 219, 178, 0.14)'}
+                  rx={10}
+                  fill="#272c28"
+                  stroke={hoveredArtist === art.name ? color : 'rgba(64, 73, 66, 0.65)'}
                   stroke-width={hoveredArtist === art.name ? 1.8 : 1}
                   opacity={isDimmed ? 0.35 : 1}
                 />
@@ -233,7 +241,7 @@
                 <text
                   x={cx - 36}
                   y={cy + 3}
-                  fill="#ebdbb2"
+                  fill="#e2e3df"
                   font-size="8.5"
                   font-family="ui-monospace, monospace"
                   opacity={isDimmed ? 0.4 : 1}
@@ -259,7 +267,7 @@
               x={cx}
               y={SVG_H - 6}
               text-anchor="middle"
-              fill="#8ec07c"
+              fill="#7ad4f0"
               font-size="8.5"
               font-family="ui-monospace, monospace"
             >
@@ -272,10 +280,15 @@
       <!-- Era Breakdown Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {#each flows as flow (flow.year)}
-          <div class="p-3.5 rounded-xl bg-black/25 border border-white/8 hover:border-primary/30 transition-colors space-y-3">
-            <div class="flex items-center justify-between gap-2 border-b border-white/5 pb-2">
-              <Badge variant="primary">Era {flow.year}</Badge>
-              <span class="font-mono text-[10px] text-muted-foreground truncate">
+          <div class="p-4 rounded-[20px] bg-[#1d211e] border border-[#404942]/40 hover:border-[#6de09f]/40 transition-colors space-y-3">
+            <div class="flex items-center justify-between gap-2 border-b border-[#404942]/40 pb-2.5">
+              <Badge
+                variant="primary"
+                class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/35 font-mono tabular-nums text-[10px] px-2.5 py-0.5"
+              >
+                Era {flow.year}
+              </Badge>
+              <span class="text-[11px] text-[#c0c9c0] truncate">
                 {flow.soundDominance}
               </span>
             </div>
@@ -287,27 +300,28 @@
                   onclick={() => onSelectArtist?.(art.name)}
                   class="w-full text-left space-y-1 group cursor-pointer"
                 >
-                  <div class="flex justify-between text-[10px] font-mono">
-                    <span class="text-foreground truncate group-hover:text-primary transition-colors">
+                  <div class="flex justify-between text-xs">
+                    <span class="font-semibold text-[#e2e3df] truncate group-hover:text-[#6de09f] transition-colors">
                       {art.name}
                     </span>
-                    <span class="text-muted-foreground font-bold shrink-0 ml-2">
+                    <span class="font-mono tabular-nums text-[#8a938b] font-bold shrink-0 ml-2 text-[11px]">
                       {art.share}% ({art.plays}x)
                     </span>
                   </div>
                   <ProgressBar
                     value={art.share}
                     max={100}
-                    heightClass="h-1"
-                    colorClass="bg-primary"
+                    heightClass="h-1.5"
+                    class="bg-[#323733]"
+                    colorClass="bg-[#6de09f]"
                   />
                 </button>
               {/each}
             </div>
 
-            <div class="pt-2 border-t border-white/5 flex justify-between text-[9px] font-mono text-muted-foreground">
+            <div class="pt-2 border-t border-[#404942]/40 flex justify-between text-[11px] text-[#8a938b]">
               <span>Sonic Diversity</span>
-              <span class="text-secondary font-bold">{flow.diversityIndex}/100</span>
+              <span class="font-mono tabular-nums text-[#7ad4f0] font-bold">{flow.diversityIndex}/100</span>
             </div>
           </div>
         {/each}

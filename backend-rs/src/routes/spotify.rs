@@ -11,7 +11,7 @@ use crate::spotify::spotify_fetch;
 use crate::types::current_time_ms;
 
 const MATRIX_COLORS: [&str; 8] = [
-    "#fabd2f", "#8ec07c", "#fe8019", "#b8bb26", "#d3869b", "#83a598", "#fb4934", "#928374",
+    "#ffd97d", "#7ad4f0", "#ffb599", "#6de09f", "#f2a2e8", "#b7c4ff", "#ffb4ab", "#8a938b",
 ];
 
 #[derive(Clone)]

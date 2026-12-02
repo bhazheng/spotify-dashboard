@@ -107,67 +107,77 @@
     }
   }
 
-  function confidenceVariant(conf: string): 'secondary' | 'primary' | 'muted' {
-    if (conf === 'High') return 'secondary';
-    if (conf === 'Medium') return 'primary';
-    return 'muted';
+  function confidenceBadgeClasses(conf: string): string {
+    if (conf === 'High') return 'bg-[#00522f] text-[#8afdb9] border-[#6de09f]/40';
+    if (conf === 'Medium') return 'bg-[#354479] text-[#dce1ff] border-[#b7c4ff]/40';
+    return 'bg-[#272c28] text-[#8a938b] border-[#404942]/50';
   }
 </script>
 
-<GlassCard padding="none" class="overflow-hidden border border-white/10">
-  <div class="p-4 sm:p-5 border-b border-white/5 bg-black/15 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+<GlassCard padding="none" class="overflow-hidden rounded-[28px] bg-[#191d1a] border border-[#404942]/40">
+  <div class="p-5 sm:p-6 border-b border-[#404942]/40 bg-[#1d211e] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <div>
-      <h3 class="text-base sm:text-lg font-mono font-bold text-primary flex items-center gap-2 flex-wrap">
-        <BrainCircuit class="h-5 w-5 text-primary shrink-0" />
+      <h3 class="text-base sm:text-lg font-bold tracking-tight text-[#e2e3df] flex items-center gap-2.5 flex-wrap">
+        <BrainCircuit class="h-5 w-5 text-[#6de09f] shrink-0" />
         <span>Markov Chain Next-Track Recommender</span>
-        <Badge variant="primary" class="text-[8px]">Bayesian Fine-Tuned</Badge>
+        <Badge
+          variant="outline"
+          class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/35 text-[10px] px-2.5 py-0.5"
+        >
+          Bayesian Fine-Tuned
+        </Badge>
         {#if loading}
-          <Loader2 class="h-3.5 w-3.5 animate-spin text-primary" />
+          <Loader2 class="h-4 w-4 animate-spin text-[#6de09f]" />
         {/if}
       </h3>
-      <p class="text-xs font-mono text-muted-foreground mt-1">
+      <p class="text-xs text-[#c0c9c0] mt-1">
         Computes session sequence transition probabilities with adaptive global harmonic priors.
       </p>
     </div>
 
     {#if summary}
-      <div class="flex items-center gap-2 font-mono text-[10px] text-muted-foreground flex-wrap">
-        <Badge variant="primary" class="text-[9px]">{summary.tuningStatus}</Badge>
-        <span class="bg-black/35 px-2.5 py-1 rounded-lg border border-white/5">
-          Density: <strong class="text-foreground">{summary.matrixDensity}%</strong>
+      <div class="flex items-center gap-2 font-mono tabular-nums text-[11px] text-[#c0c9c0] flex-wrap">
+        <Badge
+          variant="primary"
+          class="rounded-full bg-[#6de09f] text-[#00391f] border-[#6de09f] text-[10px] px-2.5 py-0.5"
+        >
+          {summary.tuningStatus}
+        </Badge>
+        <span class="bg-[#272c28] px-3 py-1 rounded-full border border-[#404942]/40">
+          Density: <strong class="text-[#e2e3df]">{summary.matrixDensity}%</strong>
         </span>
-        <span class="bg-black/35 px-2.5 py-1 rounded-lg border border-white/5">
-          Transitions: <strong class="text-foreground">{formatNumber(summary.totalTransitions)}</strong>
+        <span class="bg-[#272c28] px-3 py-1 rounded-full border border-[#404942]/40">
+          Transitions: <strong class="text-[#e2e3df]">{formatNumber(summary.totalTransitions)}</strong>
         </span>
       </div>
     {/if}
   </div>
 
-  <div class="p-4 sm:p-6 space-y-6">
+  <div class="p-5 sm:p-6 space-y-6">
     {#if !data}
       <div class="h-52 flex flex-col items-center justify-center gap-2 text-center">
-        <BrainCircuit class="h-8 w-8 text-muted-foreground/30" />
-        <p class="text-xs font-mono font-bold text-muted-foreground">
+        <BrainCircuit class="h-8 w-8 text-[#8a938b]/50" />
+        <p class="text-sm font-bold tracking-tight text-[#c0c9c0]">
           No Markov transition matrix available yet.
         </p>
-        <p class="text-[10px] font-mono text-muted-foreground/70">
+        <p class="text-xs text-[#8a938b]">
           Requires sequential session plays to model track-to-track transition probabilities.
         </p>
       </div>
     {:else}
       <!-- Interactive Seed Track Picker -->
-      <div class="space-y-2.5">
+      <div class="space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span class="text-xs font-mono text-muted-foreground uppercase tracking-wider">
-            Select Starting Seed Track ({topTrackList.length} indexed)
+          <span class="text-xs font-bold text-[#8a938b] uppercase tracking-wider">
+            Select Starting Seed Track (<span class="font-mono tabular-nums">{topTrackList.length}</span> indexed)
           </span>
           <label class="relative flex items-center">
-            <Search class="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
+            <Search class="h-3.5 w-3.5 text-[#8a938b] absolute left-3 pointer-events-none" />
             <input
               type="text"
               placeholder="Filter seed tracks..."
               bind:value={seedFilter}
-              class="pl-8 pr-3 py-1 rounded-lg bg-black/35 border border-white/10 text-[11px] font-mono text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary/50 w-full sm:w-56"
+              class="pl-8 pr-3.5 py-1.5 rounded-full bg-[#272c28] border border-[#404942]/50 text-xs text-[#e2e3df] placeholder:text-[#8a938b] focus:outline-none focus:border-[#6de09f]/60 w-full sm:w-56"
             />
           </label>
         </div>
@@ -177,7 +187,7 @@
             {@const isSelected =
               selectedSeed === tr ||
               (!selectedSeed && recommendation?.seedTrack === tr.replace(':::', ' - '))}
-            <Pill active={isSelected} onclick={() => selectSeed(tr)}>
+            <Pill active={isSelected} class="rounded-full" onclick={() => selectSeed(tr)}>
               <span class="truncate max-w-[220px]">{tr.replace(':::', ' - ')}</span>
             </Pill>
           {/each}
@@ -185,10 +195,10 @@
       </div>
 
       <!-- Current Seed & Transition Probability Matrix -->
-      <div class="bg-black/25 border border-white/5 rounded-xl p-4 sm:p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/5 pb-3">
+      <div class="bg-[#1d211e] border border-[#404942]/40 rounded-[24px] p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#404942]/40 pb-3">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="h-11 w-11 rounded-lg bg-black/40 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center">
+            <div class="h-11 w-11 rounded-[14px] bg-[#111412] border border-[#404942]/40 shrink-0 overflow-hidden flex items-center justify-center">
               {#if recommendation?.seedAlbumImageUrl}
                 <img
                   src={recommendation.seedAlbumImageUrl}
@@ -196,14 +206,14 @@
                   class="h-full w-full object-cover"
                 />
               {:else}
-                <Disc3 class="h-5 w-5 text-primary" />
+                <Disc3 class="h-5 w-5 text-[#6de09f]" />
               {/if}
             </div>
             <div class="min-w-0">
-              <span class="text-[10px] font-mono text-muted-foreground uppercase">
+              <span class="text-[10px] font-bold text-[#8a938b] uppercase tracking-wider">
                 Current Seed Track
               </span>
-              <h4 class="text-sm sm:text-base font-mono font-bold text-foreground truncate">
+              <h4 class="text-sm sm:text-base font-bold tracking-tight text-[#e2e3df] truncate">
                 {recommendation?.seedTrack || selectedSeed.replace(':::', ' - ') || 'Select a track'}
               </h4>
             </div>
@@ -215,9 +225,9 @@
                 href={exportedUrl}
                 target="_blank"
                 rel="noreferrer"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#b8bb26]/20 text-[#b8bb26] border border-[#b8bb26]/40 text-[10px] font-mono font-bold hover:bg-[#b8bb26]/30 transition-colors"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#00522f] text-[#8afdb9] border border-[#6de09f]/40 text-xs font-bold hover:bg-[#00522f]/80 transition-colors"
               >
-                <CheckCircle2 class="h-3 w-3" />
+                <CheckCircle2 class="h-3.5 w-3.5" />
                 <span>Saved!</span>
                 <ExternalLink class="h-2.5 w-2.5" />
               </a>
@@ -225,6 +235,7 @@
               <Button
                 size="sm"
                 variant="primary"
+                class="rounded-full bg-[#6de09f] text-[#00391f] hover:bg-[#6de09f]/90"
                 disabled={isExporting}
                 onclick={handleExportMix}
               >
@@ -238,7 +249,10 @@
               </Button>
             {/if}
 
-            <Badge variant="outline" class="text-[9px]">
+            <Badge
+              variant="outline"
+              class="rounded-full bg-[#272c28] text-[#b7c4ff] border-[#404942]/50 text-[10px] font-mono px-2.5 py-0.5"
+            >
               <Sparkles class="h-3 w-3" />
               <span>{recommendation?.tuningModel || 'MARKOV_PRIOR'}</span>
             </Badge>
@@ -246,11 +260,11 @@
         </div>
 
         {#if exportError}
-          <p class="text-[11px] font-mono text-destructive">{exportError}</p>
+          <p class="text-xs text-[#ffb4ab]">{exportError}</p>
         {/if}
 
         {#if !recommendation || recommendation.predictions.length === 0}
-          <p class="text-xs font-mono text-muted-foreground py-6 text-center">
+          <p class="text-xs text-[#8a938b] py-6 text-center">
             No subsequent transitions recorded for this seed track yet.
           </p>
         {:else}
@@ -260,10 +274,10 @@
               {@const isPlayingThis = audioStore.playingTrackId === trackKey && audioStore.isPlaying}
 
               <div
-                class="group bg-white/5 hover:bg-primary/8 border border-white/8 hover:border-primary/35 rounded-xl p-3.5 transition-all flex flex-col justify-between gap-3"
+                class="group bg-[#272c28]/75 hover:bg-[#272c28] border border-[#404942]/40 hover:border-[#6de09f]/50 rounded-[20px] p-4 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] flex flex-col justify-between gap-3"
               >
                 <div class="flex items-start gap-3 min-w-0">
-                  <div class="h-10 w-10 rounded-lg bg-black/45 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center">
+                  <div class="h-10 w-10 rounded-[12px] bg-[#111412] border border-[#404942]/40 shrink-0 overflow-hidden flex items-center justify-center">
                     {#if pred.albumImageUrl}
                       <img
                         src={pred.albumImageUrl}
@@ -271,7 +285,7 @@
                         class="h-full w-full object-cover group-hover:scale-105 transition-transform"
                       />
                     {:else}
-                      <Disc3 class="h-5 w-5 text-primary/60" />
+                      <Disc3 class="h-5 w-5 text-[#6de09f]/60" />
                     {/if}
                   </div>
 
@@ -285,13 +299,18 @@
                             artist: pred.artist,
                             uri: pred.spotifyUri
                           })}
-                        class="font-mono text-xs font-bold text-foreground truncate hover:text-primary transition-colors text-left cursor-pointer"
+                        class="text-xs font-bold tracking-tight text-[#e2e3df] truncate hover:text-[#6de09f] transition-colors text-left cursor-pointer"
                       >
                         {pred.track}
                       </button>
-                      <Badge variant="primary">{pred.probability}%</Badge>
+                      <Badge
+                        variant="primary"
+                        class="rounded-full bg-[#00522f] text-[#8afdb9] border-[#6de09f]/35 font-mono tabular-nums text-[10px] px-2 py-0.5"
+                      >
+                        {pred.probability}%
+                      </Badge>
                     </div>
-                    <p class="font-mono text-[10px] text-muted-foreground truncate mt-0.5">
+                    <p class="text-[11px] text-[#c0c9c0] truncate mt-0.5">
                       {pred.artist}
                     </p>
                   </div>
@@ -299,21 +318,26 @@
 
                 <!-- Transition Probability Bar -->
                 <div class="space-y-1.5">
-                  <div class="flex items-center justify-between text-[9px] font-mono text-muted-foreground">
-                    <span>Fine-tuned score: <strong class="text-foreground">{pred.fineTunedScore}</strong></span>
-                    <Badge variant={confidenceVariant(pred.confidence)}>{pred.confidence}</Badge>
+                  <div class="flex items-center justify-between text-[10px] font-mono tabular-nums text-[#8a938b]">
+                    <span>Fine-tuned score: <strong class="text-[#e2e3df]">{pred.fineTunedScore}</strong></span>
+                    <span
+                      class={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-mono font-bold uppercase ${confidenceBadgeClasses(pred.confidence)}`}
+                    >
+                      {pred.confidence}
+                    </span>
                   </div>
                   <ProgressBar
                     value={pred.probability}
                     max={100}
                     heightClass="h-1.5"
-                    colorClass="bg-primary"
+                    class="bg-[#323733]"
+                    colorClass="bg-[#6de09f]"
                   />
                 </div>
 
-                <div class="flex items-center justify-between gap-2 text-[9px] font-mono text-muted-foreground border-t border-white/5 pt-2">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-[#8a938b] border-t border-[#404942]/35 pt-2.5">
                   <span>
-                    Seq: <strong class="text-foreground">{pred.count}x</strong>
+                    Seq: <strong class="text-[#e2e3df]">{pred.count}x</strong>
                   </span>
 
                   <div class="flex items-center gap-1.5">
@@ -326,14 +350,14 @@
                           artist: pred.artist,
                           uri: pred.spotifyUri
                         })}
-                      class="h-6 px-2 rounded-md bg-white/5 hover:bg-primary hover:text-primary-foreground text-foreground inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      class="h-7 px-2.5 rounded-full bg-[#323733] hover:bg-[#6de09f] hover:text-[#00391f] text-[#e2e3df] inline-flex items-center gap-1 transition-colors cursor-pointer font-sans font-semibold"
                     >
                       {#if loadingPreviewKey === trackKey}
-                        <Loader2 class="h-2.5 w-2.5 animate-spin" />
+                        <Loader2 class="h-3 w-3 animate-spin" />
                       {:else if isPlayingThis}
-                        <Pause class="h-2.5 w-2.5" />
+                        <Pause class="h-3 w-3" />
                       {:else}
-                        <Play class="h-2.5 w-2.5" />
+                        <Play class="h-3 w-3" />
                       {/if}
                       <span>{isPlayingThis ? 'Pause' : 'Preview'}</span>
                     </button>
@@ -341,10 +365,10 @@
                     <button
                       type="button"
                       onclick={() => selectSeed(`${pred.track}:::${pred.artist}`)}
-                      class="h-6 px-2 rounded-md bg-primary/15 hover:bg-primary text-primary hover:text-primary-foreground inline-flex items-center gap-1 transition-colors cursor-pointer font-bold"
+                      class="h-7 px-2.5 rounded-full bg-[#00522f] hover:bg-[#6de09f] text-[#8afdb9] hover:text-[#00391f] inline-flex items-center gap-1 transition-colors cursor-pointer font-sans font-bold"
                     >
                       <span>Pivot</span>
-                      <ArrowRight class="h-2.5 w-2.5" />
+                      <ArrowRight class="h-3 w-3" />
                     </button>
                   </div>
                 </div>
@@ -355,14 +379,14 @@
 
         <!-- Top Recurring Sequences -->
         {#if summary && summary.topSequences.length > 0}
-          <div class="pt-3 border-t border-white/5 space-y-2">
-            <span class="text-[10px] font-mono text-muted-foreground uppercase tracking-wider block">
+          <div class="pt-3 border-t border-[#404942]/40 space-y-2">
+            <span class="text-[11px] font-bold text-[#8a938b] uppercase tracking-wider block">
               Top Recurring Markov Transitions
             </span>
             <div class="flex flex-wrap gap-1.5">
               {#each summary.topSequences.slice(0, 6) as seq (`${seq.sequence}-${seq.count}`)}
-                <span class="px-2.5 py-1 rounded-md bg-black/35 border border-white/5 text-[10px] font-mono text-muted-foreground">
-                  <strong class="text-foreground">{seq.sequence}</strong> ({seq.count}x)
+                <span class="px-3 py-1 rounded-full bg-[#272c28] border border-[#404942]/40 text-[11px] text-[#c0c9c0]">
+                  <strong class="text-[#e2e3df]">{seq.sequence}</strong> (<span class="font-mono tabular-nums">{seq.count}x</span>)
                 </span>
               {/each}
             </div>

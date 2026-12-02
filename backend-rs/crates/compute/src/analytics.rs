@@ -17,18 +17,18 @@ const CROSSFADE_OVERLAP_MS: i64 = -300_000;
 const YEAR_2000_MS: i64 = 946_684_800_000;
 
 const DURATION_BINS: [(&str, &str); 6] = [
-    ("< 2 min", "#8ec07c"),
-    ("2 - 3 min", "#fabd2f"),
-    ("3 - 4 min", "#fe8019"),
-    ("4 - 5 min", "#b8bb26"),
-    ("5 - 7 min", "#d3869b"),
-    ("> 7 min", "#83a598"),
+    ("< 2 min", "#7ad4f0"),
+    ("2 - 3 min", "#ffd97d"),
+    ("3 - 4 min", "#ffb599"),
+    ("4 - 5 min", "#6de09f"),
+    ("5 - 7 min", "#f2a2e8"),
+    ("> 7 min", "#b7c4ff"),
 ];
 
-const SESSION_COLORS: [&str; 4] = ["#8ec07c", "#fabd2f", "#fe8019", "#fb4934"];
+const SESSION_COLORS: [&str; 4] = ["#7ad4f0", "#ffd97d", "#ffb599", "#ffb4ab"];
 
 const PLATFORM_COLORS: [&str; 6] = [
-    "#8ec07c", "#fabd2f", "#d3869b", "#fe8019", "#83a598", "#928374",
+    "#7ad4f0", "#ffd97d", "#f2a2e8", "#ffb599", "#b7c4ff", "#8a938b",
 ];
 
 const GENRE_DICTIONARY: [(&str, &[&str]); 8] = [
@@ -231,11 +231,11 @@ const GENRE_DICTIONARY: [(&str, &[&str]); 8] = [
 
 fn reason_color(label: &str) -> &'static str {
     match label {
-        "Completed (trackdone)" => "#b8bb26",
-        "Skipped (fwdbtn)" => "#fb4934",
-        "Paused / Stopped (endplay)" => "#fabd2f",
-        "Back Button (backbtn)" => "#fe8019",
-        _ => "#928374",
+        "Completed (trackdone)" => "#6de09f",
+        "Skipped (fwdbtn)" => "#ffb4ab",
+        "Paused / Stopped (endplay)" => "#ffd97d",
+        "Back Button (backbtn)" => "#ffb599",
+        _ => "#8a938b",
     }
 }
 
