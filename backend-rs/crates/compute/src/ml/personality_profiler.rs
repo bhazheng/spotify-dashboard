@@ -41,9 +41,6 @@ pub fn run_profiling_with_tz(
                 continue;
             }
         }
-        if p.ms_played < 10_000 {
-            continue;
-        }
 
         total_plays += 1;
         valid_plays.push((p.ts, p.ms_played));

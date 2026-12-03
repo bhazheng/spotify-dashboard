@@ -53,6 +53,7 @@ fn invalidate_isolate_cache(user_id: &str) {
 async fn invalidate_user_caches(env: &worker::Env, user_id: &str) {
     invalidate_isolate_cache(user_id);
     if !user_id.is_empty() {
+        r2_delete_prefix(env, &format!("vault-cache-v2/{user_id}/")).await;
         r2_delete_prefix(env, &format!("vault-cache-v1/{user_id}/")).await;
         r2_delete_prefix(env, &format!("models-v2/{user_id}/")).await;
         r2_delete_prefix(env, &format!("snapshots/{user_id}/")).await;
@@ -639,7 +640,7 @@ pub async fn handle_stats(req: Request, ctx: RouteContext<()>) -> worker::Result
     let raw_end = parse_timestamp_param(query_param(&req, "end").as_deref());
     let all_time = is_all_time_range(raw_start, raw_end, current_time_ms());
 
-    let r2_key = format!("vault-cache-v1/{raw_user}/stats.json");
+    let r2_key = format!("vault-cache-v2/{raw_user}/stats.json");
     if all_time && !raw_user.is_empty() {
         if let Some(cached_val) = r2_get_json::<Value>(&ctx.env, &r2_key).await {
             edge_cache_put(&cache_url, &cached_val.to_string(), 1800).await;
@@ -657,9 +658,9 @@ pub async fn handle_stats(req: Request, ctx: RouteContext<()>) -> worker::Result
     let user_id = resolve_effective_user_id(&db, &raw_user).await;
 
     let sql = if all_time {
-        "SELECT COUNT(*) as totalPlays, SUM(ms_played) as totalMsPlayed, MIN(timestamp) as minDate, MAX(timestamp) as maxDate FROM plays WHERE user_id = ? AND ms_played >= 10000"
+        "SELECT COUNT(*) as totalPlays, SUM(ms_played) as totalMsPlayed, MIN(timestamp) as minDate, MAX(timestamp) as maxDate FROM plays WHERE user_id = ?"
     } else {
-        "SELECT COUNT(*) as totalPlays, SUM(ms_played) as totalMsPlayed, MIN(timestamp) as minDate, MAX(timestamp) as maxDate FROM plays WHERE user_id = ? AND timestamp >= ? AND timestamp <= ? AND ms_played >= 10000"
+        "SELECT COUNT(*) as totalPlays, SUM(ms_played) as totalMsPlayed, MIN(timestamp) as minDate, MAX(timestamp) as maxDate FROM plays WHERE user_id = ? AND timestamp >= ? AND timestamp <= ?"
     };
     let params = if all_time {
         vec![json!(user_id)]
@@ -696,7 +697,7 @@ pub async fn handle_stats(req: Request, ctx: RouteContext<()>) -> worker::Result
 
             if total_plays > 0 {
                 if all_time {
-                    let final_r2_key = format!("vault-cache-v1/{user_id}/stats.json");
+                    let final_r2_key = format!("vault-cache-v2/{user_id}/stats.json");
                     let _ = r2_put_json(&ctx.env, &final_r2_key, &payload, vec![]).await;
                 }
                 edge_cache_put(&cache_url, &payload.to_string(), 1800).await;
@@ -756,7 +757,7 @@ pub async fn handle_top_artists(req: Request, ctx: RouteContext<()>) -> worker::
         .unwrap_or(100)
         .clamp(1, 500);
 
-    let r2_key = format!("vault-cache-v1/{raw_user}/top-artists_{sort_by}_{limit}.json");
+    let r2_key = format!("vault-cache-v2/{raw_user}/top-artists_{sort_by}_{limit}.json");
     if all_time && !raw_user.is_empty() {
         if let Some(cached_val) = r2_get_json::<Value>(&ctx.env, &r2_key).await {
             edge_cache_put(&cache_url, &cached_val.to_string(), 1800).await;
@@ -786,7 +787,7 @@ pub async fn handle_top_artists(req: Request, ctx: RouteContext<()>) -> worker::
                 SUM(p.ms_played) as ms
             FROM plays p
             JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? {time_clause} AND p.ms_played >= 10000
+            WHERE p.user_id = ? {time_clause}
             GROUP BY t.artist
             ORDER BY {sort_by} DESC
             LIMIT ?
@@ -813,7 +814,7 @@ pub async fn handle_top_artists(req: Request, ctx: RouteContext<()>) -> worker::
             if has_rows {
                 if all_time {
                     let final_r2_key =
-                        format!("vault-cache-v1/{user_id}/top-artists_{sort_by}_{limit}.json");
+                        format!("vault-cache-v2/{user_id}/top-artists_{sort_by}_{limit}.json");
                     let _ = r2_put_json(&ctx.env, &final_r2_key, &payload, vec![]).await;
                 }
                 edge_cache_put(&cache_url, &payload.to_string(), 1800).await;
@@ -867,7 +868,7 @@ pub async fn handle_top_tracks(req: Request, ctx: RouteContext<()>) -> worker::R
         .unwrap_or(100)
         .clamp(1, 500);
 
-    let r2_key = format!("vault-cache-v1/{raw_user}/top-tracks_{sort_by}_{limit}.json");
+    let r2_key = format!("vault-cache-v2/{raw_user}/top-tracks_{sort_by}_{limit}.json");
     if all_time && !raw_user.is_empty() {
         if let Some(cached_val) = r2_get_json::<Value>(&ctx.env, &r2_key).await {
             edge_cache_put(&cache_url, &cached_val.to_string(), 1800).await;
@@ -896,7 +897,7 @@ pub async fn handle_top_tracks(req: Request, ctx: RouteContext<()>) -> worker::R
                 COUNT(*) as plays,
                 SUM(p.ms_played) as ms
             FROM plays p
-            WHERE p.user_id = ? {time_clause} AND p.ms_played >= 10000
+            WHERE p.user_id = ? {time_clause}
             GROUP BY p.track_uri
             ORDER BY {sort_by} DESC
             LIMIT ?
@@ -926,7 +927,7 @@ pub async fn handle_top_tracks(req: Request, ctx: RouteContext<()>) -> worker::R
             if has_rows {
                 if all_time {
                     let final_r2_key =
-                        format!("vault-cache-v1/{user_id}/top-tracks_{sort_by}_{limit}.json");
+                        format!("vault-cache-v2/{user_id}/top-tracks_{sort_by}_{limit}.json");
                     let _ = r2_put_json(&ctx.env, &final_r2_key, &payload, vec![]).await;
                 }
                 edge_cache_put(&cache_url, &payload.to_string(), 1800).await;
@@ -1066,7 +1067,7 @@ pub async fn handle_analytics(req: Request, ctx: RouteContext<()>) -> worker::Re
     } else {
         String::new()
     };
-    let r2_key = format!("vault-cache-v1/{raw_user}/chart_{chart_slug}{tz_key}.json");
+    let r2_key = format!("vault-cache-v2/{raw_user}/chart_{chart_slug}{tz_key}.json");
     if all_time && !raw_user.is_empty() {
         if let Some(cached_val) = r2_get_json::<Value>(&ctx.env, &r2_key).await {
             edge_cache_put(&cache_url, &cached_val.to_string(), 86400).await;
@@ -1131,7 +1132,7 @@ pub async fn handle_analytics(req: Request, ctx: RouteContext<()>) -> worker::Re
         if should_cache {
             if all_time {
                 let final_r2_key =
-                    format!("vault-cache-v1/{user_id}/chart_{chart_slug}{tz_key}.json");
+                    format!("vault-cache-v2/{user_id}/chart_{chart_slug}{tz_key}.json");
                 let _ = r2_put_json(&ctx.env, &final_r2_key, &payload, vec![]).await;
             }
             edge_cache_put(&cache_url, &payload.to_string(), 86400).await;
@@ -1177,7 +1178,7 @@ pub async fn handle_analytics(req: Request, ctx: RouteContext<()>) -> worker::Re
     let chart_data = extract_chart_metric(&full_analytics, chart_opt);
 
     if all_time && !chart_data.is_null() {
-        let final_r2_key = format!("vault-cache-v1/{user_id}/chart_{chart_slug}{tz_key}.json");
+        let final_r2_key = format!("vault-cache-v2/{user_id}/chart_{chart_slug}{tz_key}.json");
         let _ = r2_put_json(&ctx.env, &final_r2_key, &chart_data, vec![]).await;
     }
     edge_cache_put(&cache_url, &chart_data.to_string(), 86400).await;
@@ -1213,7 +1214,7 @@ async fn compute_velocity_sql(
             COUNT(*) as plays,
             SUM(p.ms_played) as ms
         FROM plays p
-        WHERE p.user_id = ? AND p.ms_played >= 10000 {time_clause}
+        WHERE p.user_id = ? {time_clause}
         GROUP BY month
         ORDER BY month ASC"
     );
@@ -1267,7 +1268,7 @@ async fn compute_golden_hour_sql(
             COUNT(*) as plays,
             SUM(p.ms_played) as ms
         FROM plays p
-        WHERE p.user_id = ? AND p.ms_played >= 10000 {time_clause}
+        WHERE p.user_id = ? {time_clause}
         GROUP BY hour
         ORDER BY hour ASC"
     );
@@ -1641,7 +1642,7 @@ async fn compute_calendar_sql(
         target_year = civil_from_days(start.div_euclid(86_400_000)).0;
     } else if let Ok(rows) = d1_query::<LatestTsRow>(
         db,
-        "SELECT timestamp as ts FROM plays WHERE user_id = ? AND ms_played >= 10000 ORDER BY timestamp DESC LIMIT 1",
+        "SELECT timestamp as ts FROM plays WHERE user_id = ? ORDER BY timestamp DESC LIMIT 1",
         &[json!(user_id)],
     )
     .await
@@ -1667,7 +1668,7 @@ async fn compute_calendar_sql(
             COUNT(*) as plays,
             SUM(p.ms_played) as ms
         FROM plays p
-        WHERE p.user_id = ? AND p.ms_played >= 10000
+        WHERE p.user_id = ?
           AND p.timestamp >= ? AND p.timestamp <= ?
         GROUP BY dateStr
         ORDER BY dateStr ASC",
@@ -1961,7 +1962,7 @@ async fn compute_discovery_sql(
             COUNT(DISTINCT t.artist) as uniqueArtists
         FROM plays p
         JOIN tracks t ON p.track_uri = t.id
-        WHERE p.user_id = ? AND p.ms_played >= 10000 {time_clause}
+        WHERE p.user_id = ? {time_clause}
         GROUP BY month
         ORDER BY month ASC"
     );
@@ -1972,7 +1973,7 @@ async fn compute_discovery_sql(
             COUNT(p.track_uri) as totalPlays
         FROM plays p
         JOIN tracks t ON p.track_uri = t.id
-        WHERE p.user_id = ? AND p.ms_played >= 10000 {time_clause}"
+        WHERE p.user_id = ? {time_clause}"
     );
     let params = if all_time {
         vec![json!(user_id)]
@@ -2071,7 +2072,7 @@ async fn compute_sessions_sql(
             COUNT(*) as trackCount,
             SUM(p.ms_played) as durationMs
         FROM plays p
-        WHERE p.user_id = ? AND p.ms_played >= 10000 {time_clause}
+        WHERE p.user_id = ? {time_clause}
         GROUP BY dateStr
         ORDER BY dateStr ASC"
     );

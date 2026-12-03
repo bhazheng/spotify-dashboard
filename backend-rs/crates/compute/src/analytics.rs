@@ -446,8 +446,8 @@ pub fn compute_vault_analytics(
         let ym = format!("{:04}-{:02}", yr, mo);
         let date_str = format!("{}-{:02}", ym, dy);
 
-        // A. Monthly Velocity & Peak, B. Calendar Heatmap, C. Golden Hour
-        if ms >= 10_000 {
+        // A. Monthly Velocity & Peak, B. Calendar Heatmap, C. Golden Hour (includes instant skips)
+        {
             let m_entry = monthly_map.entry(ym.clone()).or_insert_with(|| MonthlyStat {
                 plays: 0,
                 ms: 0,
@@ -576,8 +576,8 @@ pub fn compute_vault_analytics(
             platform_counts.push((plat_label, 1));
         }
 
-        // G. Discovery vs Comfort
-        if ms >= 10_000 {
+        // G. Discovery vs Comfort (includes instant skips)
+        {
             let tm = t_monthly.entry(ym.clone()).or_insert((0, 0));
             let am = a_monthly.entry(ym).or_insert((0, 0));
 
@@ -604,8 +604,8 @@ pub fn compute_vault_analytics(
             }
         }
 
-        // H. In-Line Session Reconstructor
-        if ms >= 10_000 {
+        // H. In-Line Session Reconstructor (includes instant skips)
+        {
             let track_start_time = time - ms_i64;
             let track_end_time = time;
 

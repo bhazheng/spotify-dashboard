@@ -77,7 +77,7 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 
 ### 4.1 Musical Personality & Archetype (`personality`)
 - **Source:** [`personality_profiler.rs`](../backend-rs/crates/compute/src/ml/personality_profiler.rs) · **UI:** [`MusicalArchetypeProfiler.svelte`](../frontend-svelte/src/lib/components/ml/MusicalArchetypeProfiler.svelte)
-- **Play Filter:** `ms_played >= 10,000` (10 seconds).
+- **Play Filter:** All plays within date range (includes instant skips `< 10s` for faithful patience/skip-tolerance analysis).
 
 #### Methodology
 1. **Local Circadian Conversion:** Shifts every play timestamp by `-(tz_offset_minutes) * 60_000` ms. Local hours `>= 21` or `<= 5` increment `nocturnal_plays`.
