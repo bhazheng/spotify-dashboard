@@ -656,6 +656,19 @@ pub async fn handle_stats(req: Request, ctx: RouteContext<()>) -> worker::Result
 
     let db = ctx.env.d1("DB")?;
     let user_id = resolve_effective_user_id(&db, &raw_user).await;
+    if all_time && user_id != raw_user && !user_id.is_empty() {
+        let resolved_r2_key = format!("vault-cache-v2/{user_id}/stats.json");
+        if let Some(cached_val) = r2_get_json::<Value>(&ctx.env, &resolved_r2_key).await {
+            edge_cache_put(&cache_url, &cached_val.to_string(), 1800).await;
+            let mut res = json_with_cache(
+                &cached_val,
+                200,
+                "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
+            )?;
+            let _ = res.headers_mut().set("X-Vault-Cache", "HIT-R2");
+            return Ok(res);
+        }
+    }
 
     let sql = if all_time {
         "SELECT COUNT(*) as totalPlays, SUM(ms_played) as totalMsPlayed, MIN(timestamp) as minDate, MAX(timestamp) as maxDate FROM plays WHERE user_id = ?"
@@ -773,21 +786,44 @@ pub async fn handle_top_artists(req: Request, ctx: RouteContext<()>) -> worker::
 
     let db = ctx.env.d1("DB")?;
     let user_id = resolve_effective_user_id(&db, &raw_user).await;
+    if all_time && user_id != raw_user && !user_id.is_empty() {
+        let resolved_r2_key =
+            format!("vault-cache-v2/{user_id}/top-artists_{sort_by}_{limit}.json");
+        if let Some(cached_val) = r2_get_json::<Value>(&ctx.env, &resolved_r2_key).await {
+            edge_cache_put(&cache_url, &cached_val.to_string(), 1800).await;
+            let mut res = json_with_cache(
+                &cached_val,
+                200,
+                "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
+            )?;
+            let _ = res.headers_mut().set("X-Vault-Cache", "HIT-R2");
+            return Ok(res);
+        }
+    }
 
     let time_clause = if all_time {
         ""
     } else {
         "AND p.timestamp >= ? AND p.timestamp <= ?"
     };
+    // 2-stage aggregation: collapse plays -> unique track_uri on covering index first (~10x fewer tracks lookups)
     let sql = format!(
-        "WITH top_a AS (
+        "WITH per_track AS (
             SELECT
-                t.artist as name,
+                p.track_uri,
                 COUNT(*) as plays,
                 SUM(p.ms_played) as ms
             FROM plays p
-            JOIN tracks t ON p.track_uri = t.id
             WHERE p.user_id = ? {time_clause}
+            GROUP BY p.track_uri
+        ),
+        top_a AS (
+            SELECT
+                t.artist as name,
+                SUM(pt.plays) as plays,
+                SUM(pt.ms) as ms
+            FROM per_track pt
+            JOIN tracks t ON pt.track_uri = t.id
             GROUP BY t.artist
             ORDER BY {sort_by} DESC
             LIMIT ?
@@ -884,6 +920,20 @@ pub async fn handle_top_tracks(req: Request, ctx: RouteContext<()>) -> worker::R
 
     let db = ctx.env.d1("DB")?;
     let user_id = resolve_effective_user_id(&db, &raw_user).await;
+    if all_time && user_id != raw_user && !user_id.is_empty() {
+        let resolved_r2_key =
+            format!("vault-cache-v2/{user_id}/top-tracks_{sort_by}_{limit}.json");
+        if let Some(cached_val) = r2_get_json::<Value>(&ctx.env, &resolved_r2_key).await {
+            edge_cache_put(&cache_url, &cached_val.to_string(), 1800).await;
+            let mut res = json_with_cache(
+                &cached_val,
+                200,
+                "public, s-maxage=1800, max-age=1800, stale-while-revalidate=86400",
+            )?;
+            let _ = res.headers_mut().set("X-Vault-Cache", "HIT-R2");
+            return Ok(res);
+        }
+    }
 
     let time_clause = if all_time {
         ""
@@ -1083,6 +1133,19 @@ pub async fn handle_analytics(req: Request, ctx: RouteContext<()>) -> worker::Re
 
     let db = ctx.env.d1("DB")?;
     let user_id = resolve_effective_user_id(&db, &raw_user).await;
+    if all_time && user_id != raw_user && !user_id.is_empty() {
+        let resolved_r2_key = format!("vault-cache-v2/{user_id}/chart_{chart_slug}{tz_key}.json");
+        if let Some(cached_val) = r2_get_json::<Value>(&ctx.env, &resolved_r2_key).await {
+            edge_cache_put(&cache_url, &cached_val.to_string(), 86400).await;
+            let mut res = json_with_cache(
+                &cached_val,
+                200,
+                "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800",
+            )?;
+            let _ = res.headers_mut().set("X-Vault-Cache", "HIT-R2");
+            return Ok(res);
+        }
+    }
 
     let sql_fast_result: Option<Value> = match chart.as_str() {
         "velocity" => compute_velocity_sql(&db, &user_id, raw_start, raw_end, all_time)
@@ -1262,9 +1325,10 @@ async fn compute_golden_hour_sql(
     } else {
         "AND p.timestamp >= ? AND p.timestamp <= ?"
     };
+    // Pure 64-bit integer hour extraction avoids 128k+ datetime()/strftime() string parses
     let sql = format!(
         "SELECT
-            CAST(strftime('%H', datetime(p.timestamp / 1000 - (? * 60), 'unixepoch')) AS INTEGER) as hour,
+            ((((p.timestamp / 1000) - (? * 60)) % 86400 + 86400) % 86400) / 3600 as hour,
             COUNT(*) as plays,
             SUM(p.ms_played) as ms
         FROM plays p
@@ -1565,18 +1629,28 @@ async fn compute_albums_sql(
     } else {
         "AND p.timestamp >= ? AND p.timestamp <= ?"
     };
+    // 2-stage aggregation: collapse plays -> unique track_uri on covering index before joining tracks
     let sql = format!(
-        "WITH top_alb AS (
+        "WITH per_track AS (
+            SELECT
+                p.track_uri,
+                COUNT(*) as plays,
+                SUM(p.ms_played) as ms
+            FROM plays p
+            WHERE p.user_id = ? AND p.ms_played >= 20000
+            {time_clause}
+            GROUP BY p.track_uri
+        ),
+        top_alb AS (
             SELECT
                 t.album_name as name,
                 t.artist as artist,
-                COUNT(*) as plays,
-                SUM(p.ms_played) as ms,
+                SUM(pt.plays) as plays,
+                SUM(pt.ms) as ms,
                 MAX(NULLIF(t.album_image_url, '')) as track_img
-            FROM plays p
-            JOIN tracks t ON p.track_uri = t.id
-            WHERE p.user_id = ? AND p.ms_played >= 20000 AND t.album_name IS NOT NULL AND t.album_name != ''
-            {time_clause}
+            FROM per_track pt
+            JOIN tracks t ON pt.track_uri = t.id
+            WHERE t.album_name IS NOT NULL AND t.album_name != ''
             GROUP BY t.album_name, t.artist
             ORDER BY ms DESC
             LIMIT ?
@@ -1833,14 +1907,23 @@ async fn compute_genres_sql(
     } else {
         "AND p.timestamp >= ? AND p.timestamp <= ?"
     };
+    // 2-stage aggregation: collapse plays -> unique track_uri on covering index before joining tracks
     let sql = format!(
-        "SELECT
+        "WITH per_track AS (
+            SELECT
+                p.track_uri,
+                COUNT(*) as plays,
+                SUM(p.ms_played) as ms
+            FROM plays p
+            WHERE p.user_id = ? AND p.ms_played >= 15000 {time_clause}
+            GROUP BY p.track_uri
+        )
+        SELECT
             t.artist as name,
-            COUNT(p.track_uri) as plays,
-            SUM(p.ms_played) as ms
-        FROM plays p
-        JOIN tracks t ON p.track_uri = t.id
-        WHERE p.user_id = ? AND p.ms_played >= 15000 {time_clause}
+            SUM(pt.plays) as plays,
+            SUM(pt.ms) as ms
+        FROM per_track pt
+        JOIN tracks t ON pt.track_uri = t.id
         GROUP BY t.artist
         ORDER BY ms DESC
         LIMIT 250"
@@ -1967,13 +2050,18 @@ async fn compute_discovery_sql(
         ORDER BY month ASC"
     );
     let sql_totals = format!(
-        "SELECT
-            COUNT(DISTINCT p.track_uri) as totalTracks,
+        "WITH per_track AS (
+            SELECT p.track_uri, COUNT(*) as plays
+            FROM plays p
+            WHERE p.user_id = ? {time_clause}
+            GROUP BY p.track_uri
+        )
+        SELECT
+            COUNT(*) as totalTracks,
             COUNT(DISTINCT t.artist) as totalArtists,
-            COUNT(p.track_uri) as totalPlays
-        FROM plays p
-        JOIN tracks t ON p.track_uri = t.id
-        WHERE p.user_id = ? {time_clause}"
+            SUM(pt.plays) as totalPlays
+        FROM per_track pt
+        JOIN tracks t ON pt.track_uri = t.id"
     );
     let params = if all_time {
         vec![json!(user_id)]

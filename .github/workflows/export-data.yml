@@ -75,10 +75,11 @@ jobs:
           if [ -n "$TARGET_USER" ]; then
             SAFE_USER="${TARGET_USER//\'/\'\'}"
             echo "Exporting data for specific User: $TARGET_USER"
-            wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT COUNT(*) as total_plays FROM plays WHERE user_id = '$SAFE_USER';" > exports/d1/user_summary.json
-            wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT * FROM plays WHERE user_id = '$SAFE_USER' LIMIT 10000;" > exports/d1/plays_user.json
+            wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT COUNT(*) as total_plays, SUM(ms_played) as total_ms_played, MIN(timestamp) as first_ts, MAX(timestamp) as last_ts FROM plays WHERE user_id = '$SAFE_USER';" > exports/d1/user_summary.json
+            wrangler d1 export spotify-vault-db --config backend-rs/wrangler.toml --remote --output=exports/d1/spotify-vault-db.sql
           else
-            echo "Exporting full database summary and tables..."
+            echo "Exporting full remote D1 SQL dump and summary stats..."
+            wrangler d1 export spotify-vault-db --config backend-rs/wrangler.toml --remote --output=exports/d1/spotify-vault-db.sql
             wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT COUNT(*) as total_tracks FROM tracks;" > exports/d1/tracks_summary.json
             wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT COUNT(*) as total_plays, COUNT(DISTINCT user_id) as total_users FROM plays;" > exports/d1/plays_summary.json
             wrangler d1 execute spotify-vault-db --config backend-rs/wrangler.toml --remote --json --command="SELECT * FROM artists ORDER BY total_plays DESC LIMIT 100;" > exports/d1/top_artists_catalog.json
@@ -96,9 +97,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          echo "Listing objects from Cloudflare R2 bucket 'spotify-vault-storage'..."
-          wrangler r2 object list spotify-vault-storage --json > exports/r2/bucket_manifest.json 2>/dev/null || echo '{"note":"R2 object listing unavailable in current wrangler version"}' > exports/r2/bucket_manifest.json
-          cat exports/r2/bucket_manifest.json
+          echo "Listing objects from Cloudflare R2 bucket 'spotify-vault-storage' via Cloudflare REST API..."
+          curl -fsSL \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/r2/buckets/spotify-vault-storage/objects?per_page=1000" \
+            > exports/r2/bucket_manifest.json || echo '{"note":"R2 API listing failed; verify R2 read token scope"}' > exports/r2/bucket_manifest.json
+          head -c 2000 exports/r2/bucket_manifest.json
 
       # 3. Create Export Summary in GitHub Actions
       - name: Generate Export Summary

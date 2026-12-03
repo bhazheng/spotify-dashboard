@@ -8,6 +8,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      apply_d1_schema:
+        description: "Run backend-rs/schema.sql (incl. ANALYZE) against Remote D1?"
+        required: false
+        type: boolean
+        default: false
 
 # Concurrency control: cancel previous in-flight runs on the same branch
 concurrency:
@@ -23,7 +29,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 2
 
       - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v4
@@ -66,7 +72,7 @@ jobs:
         working-directory: backend-rs
         run: node build-worker.mjs
 
-      - name: Provision D1 Database ID & Apply SQL Schema
+      - name: Provision D1 Database ID, Apply Schema (on Change) & Sync Secrets
         if: github.ref == 'refs/heads/main'
         shell: bash
         env:
@@ -78,6 +84,7 @@ jobs:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           D1_REST_SECRET: ${{ secrets.D1_REST_SECRET }}
           AUTH_URL: ${{ secrets.NEXTAUTH_URL }}
+          FORCE_APPLY_SCHEMA: ${{ github.event.inputs.apply_d1_schema }}
         run: |
           echo "Provisioning D1 Database ID for backend-rs/wrangler.toml..."
           if [ -n "$CUSTOM_D1_ID" ]; then
@@ -93,23 +100,42 @@ jobs:
             fi
           fi
 
-          echo "Applying schema to Remote D1 Database..."
-          npx --yes wrangler d1 execute spotify-vault-db --remote --file=backend-rs/schema.sql --config backend-rs/wrangler.toml -y || echo "Schema migration warning (continuing build)..."
+          SCHEMA_CHANGED=false
+          if [ "$FORCE_APPLY_SCHEMA" = "true" ]; then
+            SCHEMA_CHANGED=true
+          elif git rev-parse HEAD~1 >/dev/null 2>&1; then
+            if git diff --name-only HEAD~1 HEAD -- backend-rs/schema.sql | grep -q .; then
+              SCHEMA_CHANGED=true
+            fi
+          fi
 
-          echo "Configuring runtime [vars] in backend-rs/wrangler.toml..."
+          if [ "$SCHEMA_CHANGED" = "true" ]; then
+            echo "Applying backend-rs/schema.sql to Remote D1 Database..."
+            npx --yes wrangler d1 execute spotify-vault-db --remote --file=backend-rs/schema.sql --config backend-rs/wrangler.toml -y
+          else
+            echo "Skipping Remote D1 schema migration (backend-rs/schema.sql unchanged; avoids ~1.1M ANALYZE row reads)."
+          fi
+
+          echo "Configuring non-secret runtime [vars] in backend-rs/wrangler.toml..."
           {
             echo ""
             echo "[vars]"
-            echo "AUTH_URL = \"${AUTH_URL:-https://spotify-dashboard.bhazheng.workers.dev}\""
+            echo "AUTH_URL = \"${AUTH_URL:-https://spotify-dashboard-svelte.bhazheng.workers.dev}\""
             if [ -n "$SPOTIFY_CLIENT_ID" ]; then echo "SPOTIFY_CLIENT_ID = \"$SPOTIFY_CLIENT_ID\""; fi
-            if [ -n "$SPOTIFY_CLIENT_SECRET" ]; then echo "SPOTIFY_CLIENT_SECRET = \"$SPOTIFY_CLIENT_SECRET\""; fi
-            if [ -n "$AUTH_SECRET" ]; then echo "AUTH_SECRET = \"$AUTH_SECRET\""; fi
-            if [ -n "$D1_REST_SECRET" ]; then
-              echo "D1_REST_SECRET = \"$D1_REST_SECRET\""
-            elif [ -n "$AUTH_SECRET" ]; then
-              echo "D1_REST_SECRET = \"$AUTH_SECRET\""
-            fi
           } >> backend-rs/wrangler.toml
+
+          echo "Syncing encrypted Worker secrets via wrangler secret bulk..."
+          SECRETS_JSON=$(node -e '
+            const out = {};
+            if (process.env.SPOTIFY_CLIENT_SECRET) out.SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET;
+            if (process.env.AUTH_SECRET) out.AUTH_SECRET = process.env.AUTH_SECRET;
+            const d1 = process.env.D1_REST_SECRET || process.env.AUTH_SECRET;
+            if (d1) out.D1_REST_SECRET = d1;
+            process.stdout.write(JSON.stringify(out));
+          ')
+          if [ "$SECRETS_JSON" != "{}" ]; then
+            printf '%s' "$SECRETS_JSON" | npx --yes wrangler secret bulk --config backend-rs/wrangler.toml
+          fi
 
       - name: Deploy Rust Worker to Cloudflare
         if: github.ref == 'refs/heads/main'
@@ -153,7 +179,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 2
 
       - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v4
