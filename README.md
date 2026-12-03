@@ -4,6 +4,38 @@
 
 ---
 
+## Screenshots & UI Showcase
+
+Built with **Material Design 3 Expressive** (dark tonal surfaces, organic pill & bento geometry, and spring-physics motion), shown below running on 10+ years of real Extended Streaming History (`128,466` streams / `5,933 hrs`).
+
+### Lifetime Audio Vault Overview (`/vault`)
+![Lifetime Audio Vault Overview](./docs/screenshots/vault-overview.png)
+*KPI Bento (`128,466` Total Streams, `5,933 hrs`, `Mar 30, 2016 → Dec 3, 2026`), timeframe filters, Top Artists & Top Tracks with play/time toggles.*
+
+### Core Views & Pure-Rust Behavioral Intelligence
+
+| Live Studio (`/`) | Deep Vault Analytics (`/vault`) |
+| :---: | :---: |
+| ![Live Studio](./docs/screenshots/live-studio.png) | ![Deep Vault Analytics](./docs/screenshots/vault-analytics.png) |
+| *Real-time Spotify telemetry hero, M3 Expressive Navigation Rail, and quick Vault launchpad.* | *Top Genres Spectrum and multi-year Listening Velocity & Peak Barometer (`2016–2026`).* |
+
+| Behavioral Intelligence (8-Model Suite) | Artist Similarity Graph (`PPMI + Cosine`) |
+| :---: | :---: |
+| ![Behavioral Intelligence — Personality & Archetype](./docs/screenshots/ml-personality.png) | ![Artist Similarity Graph](./docs/screenshots/ml-similarity-graph.png) |
+| *`2×4` ML model selector grid and 4-axis Musical Personality Profiler (**The Daylight Connoisseur**).* | *Circular chord network of session co-occurrences, `5` Label Propagation listening orbits, and strongest pairings.* |
+
+### Taste Drift & Change-Point Detection (`Jensen-Shannon Divergence`)
+![Taste Drift & Change-Point Detection](./docs/screenshots/ml-taste-drift.png)
+*Quarterly Jensen-Shannon Divergence timeline across 42 quarters with Z-score pivot detection and top artist shift attribution.*
+
+### Mobile Responsive Experience (`390×844`)
+<p align="center">
+  <img src="./docs/screenshots/vault-mobile.png" alt="Mobile Responsive Lifetime Vault" width="320" />
+</p>
+<p align="center"><em>Adaptive mobile layout with compact theme palette switcher and M3 Expressive Bottom Navigation Bar.</em></p>
+
+---
+
 ## 1. System Architecture Topology
 
 ![System Architecture](./docs/architecture.svg)
