@@ -3254,8 +3254,49 @@ pub async fn handle_sync_recent(req: Request, ctx: RouteContext<()>) -> worker::
         return Response::from_json(&json!({
             "success": true,
             "synced": 0,
+            "skippedDuplicates": 0,
             "message": "No recent plays found on Spotify.",
         }));
+    }
+
+    // Pre-check existing timestamps in D1 so clicking "Sync Recent" when 0 new plays exist
+    // executes 0 D1 writes and preserves warm R2 chart/ML/snapshot caches!
+    let mut parsed_recent: Vec<(i64, RecentPlayedItem)> = Vec::with_capacity(recent.len());
+    let mut min_ts = i64::MAX;
+    let mut max_ts = i64::MIN;
+    let mut seen_ts: HashSet<i64> = HashSet::with_capacity(recent.len());
+    let mut skipped_duplicates: usize = 0;
+
+    for item in recent {
+        let Some(played_at) = parse_iso8601_millis(&item.played_at) else {
+            continue;
+        };
+        if !seen_ts.insert(played_at) {
+            skipped_duplicates += 1;
+            continue;
+        }
+        if played_at < min_ts {
+            min_ts = played_at;
+        }
+        if played_at > max_ts {
+            max_ts = played_at;
+        }
+        parsed_recent.push((played_at, item));
+    }
+
+    let mut existing_ts: HashSet<i64> = HashSet::new();
+    if min_ts <= max_ts {
+        if let Ok(rows) = d1_query::<ExistingTsRow>(
+            &db,
+            "SELECT timestamp FROM plays WHERE user_id = ? AND timestamp >= ? AND timestamp <= ?",
+            &[json!(user_id), json!(min_ts), json!(max_ts)],
+        )
+        .await
+        {
+            for r in rows {
+                existing_ts.insert(r.timestamp);
+            }
+        }
     }
 
     let mut artist_rows: Vec<Vec<Value>> = Vec::new();
@@ -3265,17 +3306,19 @@ pub async fn handle_sync_recent(req: Request, ctx: RouteContext<()>) -> worker::
 
     let mut artist_set: HashSet<String> = HashSet::new();
     let mut album_set: HashSet<String> = HashSet::new();
+    let mut track_set: HashSet<String> = HashSet::new();
     let mut valid_count = 0usize;
 
-    for item in recent {
+    for (played_at, item) in parsed_recent {
+        if existing_ts.contains(&played_at) {
+            skipped_duplicates += 1;
+            continue;
+        }
         let Some(track) = item.track else { continue };
         let track_name = track.name.trim().to_string();
         if track_name.is_empty() {
             continue;
         }
-        let Some(played_at) = parse_iso8601_millis(&item.played_at) else {
-            continue;
-        };
 
         let artist_name = track
             .artists
@@ -3319,7 +3362,7 @@ pub async fn handle_sync_recent(req: Request, ctx: RouteContext<()>) -> worker::
 
         valid_count += 1;
 
-        if artist_set.insert(artist_name.clone()) {
+        if artist_set.insert(artist_name.to_lowercase()) {
             artist_rows.push(vec![json!(artist_name)]);
         }
         let album_key = format!("{}:::{}", album_name.to_lowercase(), artist_name.to_lowercase());
@@ -3332,16 +3375,18 @@ pub async fn handle_sync_recent(req: Request, ctx: RouteContext<()>) -> worker::
             ]);
         }
 
-        track_rows.push(vec![
-            json!(track_uri),
-            json!(spotify_id),
-            json!(track_uri),
-            json!(track_name),
-            json!(artist_name),
-            json!(album_name),
-            json!(album_image_url),
-            json!(duration_ms),
-        ]);
+        if track_set.insert(track_uri.clone()) {
+            track_rows.push(vec![
+                json!(track_uri),
+                json!(spotify_id),
+                json!(track_uri),
+                json!(track_name),
+                json!(artist_name),
+                json!(album_name),
+                json!(album_image_url),
+                json!(duration_ms),
+            ]);
+        }
 
         play_rows.push(vec![
             json!(user_id),
@@ -3352,6 +3397,16 @@ pub async fn handle_sync_recent(req: Request, ctx: RouteContext<()>) -> worker::
             json!("trackdone"),
             json!("Spotify Live"),
         ]);
+    }
+
+    if play_rows.is_empty() {
+        return Response::from_json(&json!({
+            "success": true,
+            "synced": 0,
+            "skippedDuplicates": skipped_duplicates,
+            "timestamp": current_time_ms(),
+            "message": format!("Vault is already up to date ({skipped_duplicates} recent plays already saved)."),
+        }));
     }
 
     let mut all_stmts: Vec<SqlStatement> = Vec::new();
@@ -3397,14 +3452,15 @@ pub async fn handle_sync_recent(req: Request, ctx: RouteContext<()>) -> worker::
         "OR IGNORE",
     ));
 
-    d1_batch_execute(&db, &all_stmts, 25).await?;
+    d1_batch_execute(&db, &all_stmts, 80).await?;
     invalidate_user_caches(&ctx.env, &user_id).await;
 
     Response::from_json(&json!({
         "success": true,
         "synced": valid_count,
+        "skippedDuplicates": skipped_duplicates,
         "timestamp": current_time_ms(),
-        "message": format!("Successfully synchronized {valid_count} recent plays into your Vault."),
+        "message": format!("Successfully synchronized {valid_count} new recent plays ({skipped_duplicates} already saved)."),
     }))
 }
 
@@ -3587,17 +3643,36 @@ pub async fn handle_catalog_sync(
         albums: None,
     });
 
+    let mut seen_artists: HashSet<String> = HashSet::new();
     let artist_rows: Vec<Vec<Value>> = body
         .artists
         .unwrap_or_default()
         .into_iter()
-        .map(|a| vec![json!(a.name)])
+        .filter(|a| !a.name.trim().is_empty() && seen_artists.insert(a.name.trim().to_lowercase()))
+        .map(|a| vec![json!(a.name.trim())])
         .collect();
+    let mut seen_albums: HashSet<String> = HashSet::new();
     let album_rows: Vec<Vec<Value>> = body
         .albums
         .unwrap_or_default()
         .into_iter()
-        .map(|alb| vec![json!(alb.id), json!(alb.name), json!(alb.artist)])
+        .filter_map(|alb| {
+            let name = alb.name.trim().to_string();
+            let artist = alb.artist.trim().to_string();
+            if name.is_empty() || artist.is_empty() {
+                return None;
+            }
+            let canonical_id = if !alb.id.is_empty() && !alb.id.contains(":::") {
+                alb.id
+            } else {
+                format!("{}:::{}", name.to_lowercase(), artist.to_lowercase())
+            };
+            if seen_albums.insert(canonical_id.clone()) {
+                Some(vec![json!(canonical_id), json!(name), json!(artist)])
+            } else {
+                None
+            }
+        })
         .collect();
 
     let mut all_stmts = build_multi_row_insert("artists", &["name"], &artist_rows, "OR IGNORE");
@@ -3610,7 +3685,7 @@ pub async fn handle_catalog_sync(
 
     if !all_stmts.is_empty() {
         let db = ctx.env.d1("DB")?;
-        d1_batch_execute(&db, &all_stmts, 25).await?;
+        d1_batch_execute(&db, &all_stmts, 80).await?;
     }
 
     Response::from_json(&json!({
@@ -3641,8 +3716,8 @@ pub async fn handle_batch_ingest(
         .unwrap_or_default();
     let body: Value = req.json().await.unwrap_or_else(|_| json!({}));
 
-    let (raw_records, request_user_id) = if let Some(arr) = body.as_array() {
-        (arr.clone(), ident.user_id)
+    let (raw_records, request_user_id, should_finalize) = if let Some(arr) = body.as_array() {
+        (arr.clone(), ident.user_id, true)
     } else {
         let arr = body
             .get("records")
@@ -3655,7 +3730,11 @@ pub async fn handle_batch_ingest(
             .and_then(|u| u.as_str())
             .map(String::from)
             .unwrap_or(ident.user_id);
-        (arr, uid)
+        let finalize = body
+            .get("finalize")
+            .and_then(|f| f.as_bool())
+            .unwrap_or(true);
+        (arr, uid, finalize)
     };
 
     if raw_records.is_empty() {
@@ -3819,7 +3898,7 @@ pub async fn handle_batch_ingest(
 
         cleaned_count += 1;
 
-        if artist_set.insert(artist_name.clone()) {
+        if artist_set.insert(artist_name.to_lowercase()) {
             artist_rows.push(vec![json!(artist_name)]);
         }
 
@@ -3907,19 +3986,24 @@ pub async fn handle_batch_ingest(
 
     let flat_stmts: Vec<SqlStatement> = all_stmts.into_values().flatten().collect();
     if !flat_stmts.is_empty() {
-        d1_batch_execute(&db, &flat_stmts, 25).await?;
+        d1_batch_execute(&db, &flat_stmts, 80).await?;
     }
 
-    invalidate_user_caches(&ctx.env, &request_user_id).await;
-    if !req_origin.is_empty() {
-        let stats_url_1 = canonical_cache_url(
-            &format!("{req_origin}/api/vault/stats?userId={request_user_id}"),
-            &request_user_id,
-        );
-        let stats_url_2 =
-            canonical_cache_url(&format!("{req_origin}/api/vault/stats"), &request_user_id);
-        edge_cache_delete(&stats_url_1).await;
-        edge_cache_delete(&stats_url_2).await;
+    // Only invalidate R2/edge caches once on the final chunk (avoids 100+ redundant R2 LIST/DELETE sweeps)
+    if should_finalize {
+        invalidate_user_caches(&ctx.env, &request_user_id).await;
+        if !req_origin.is_empty() {
+            let stats_url_1 = canonical_cache_url(
+                &format!("{req_origin}/api/vault/stats?userId={request_user_id}"),
+                &request_user_id,
+            );
+            let stats_url_2 =
+                canonical_cache_url(&format!("{req_origin}/api/vault/stats"), &request_user_id);
+            edge_cache_delete(&stats_url_1).await;
+            edge_cache_delete(&stats_url_2).await;
+        }
+    } else {
+        invalidate_isolate_cache(&request_user_id);
     }
 
     Response::from_json(&json!({

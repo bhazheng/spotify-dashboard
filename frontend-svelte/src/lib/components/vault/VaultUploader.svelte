@@ -185,76 +185,28 @@
         }
       }
 
-      // Derive artists & albums ONLY from genuinely new plays so we don't re-sync existing catalog rows
-      const newArtistNames = new Set<string>();
-      const newAlbumMap = new Map<string, { id: string; name: string; artist: string }>();
-      for (const p of playsToIngest) {
-        const artistName = p.master_metadata_album_artist_name;
-        const albumName = p.master_metadata_album_album_name;
-        if (artistName) newArtistNames.add(artistName);
-        if (albumName && artistName) {
-          const albId = `${albumName}:::${artistName}`;
-          if (!newAlbumMap.has(albId)) {
-            newAlbumMap.set(albId, { id: albId, name: albumName, artist: artistName });
-          }
-        }
-      }
-      const artistsToSync = Array.from(newArtistNames);
-      const albumsToSync = Array.from(newAlbumMap.values());
-
-      // Phase 1/3: Sync only newly introduced artists in 300-record chunks
-      if (playsToIngest.length > 0 && artistsToSync.length > 0) {
-        const ARTIST_CHUNK = 300;
-        for (let i = 0; i < artistsToSync.length; i += ARTIST_CHUNK) {
-          const batch = artistsToSync.slice(i, i + ARTIST_CHUNK);
-          const currentCount = Math.min(artistsToSync.length, i + batch.length);
-          progressText = `Step 1 of 3: Saving new artists ${formatNumber(currentCount)} of ${formatNumber(artistsToSync.length)}...`;
-
-          await apiFetch('/api/vault/catalog-sync', {
-            method: 'POST',
-            body: JSON.stringify({ artists: batch.map((name) => ({ name })) })
-          }).catch(() => {});
-
-          uploadProgress = Math.min(43, 35 + Math.round((currentCount / artistsToSync.length) * 8));
-          await new Promise((r) => setTimeout(r, 10));
-        }
-      }
-
-      // Phase 2/3: Sync only newly introduced albums in 300-record chunks
-      if (playsToIngest.length > 0 && albumsToSync.length > 0) {
-        const ALBUM_CHUNK = 300;
-        for (let i = 0; i < albumsToSync.length; i += ALBUM_CHUNK) {
-          const batch = albumsToSync.slice(i, i + ALBUM_CHUNK);
-          const currentCount = Math.min(albumsToSync.length, i + batch.length);
-          progressText = `Step 2 of 3: Saving new albums ${formatNumber(currentCount)} of ${formatNumber(albumsToSync.length)}...`;
-
-          await apiFetch('/api/vault/catalog-sync', {
-            method: 'POST',
-            body: JSON.stringify({ albums: batch })
-          }).catch(() => {});
-
-          uploadProgress = Math.min(50, 43 + Math.round((currentCount / albumsToSync.length) * 7));
-          await new Promise((r) => setTimeout(r, 10));
-        }
-      }
-
-      // Phase 3/3: Batch ingest new plays in 500-record chunks (server also pre-checks D1 timestamps)
+      // Single-pass atomic batch ingest (inserts artists, albums, tracks & plays together in 1,000-row chunks;
+      // server also pre-checks D1 timestamps and only invalidates R2/edge caches on the final chunk).
       let totalInserted = 0;
       let totalServerSkipped = 0;
       if (playsToIngest.length > 0) {
-        const BATCH_SIZE = 500;
+        const BATCH_SIZE = 1000;
         const totalBatches = Math.ceil(playsToIngest.length / BATCH_SIZE);
         let completedPlays = 0;
 
         for (let b = 0; b < totalBatches; b++) {
           const chunk = playsToIngest.slice(b * BATCH_SIZE, (b + 1) * BATCH_SIZE);
-          const ingestRes = await vaultApi.batchIngest({ userId: effectiveUserId, records: chunk });
+          const ingestRes = await vaultApi.batchIngest({
+            userId: effectiveUserId,
+            records: chunk,
+            finalize: b === totalBatches - 1
+          });
           totalInserted += ingestRes?.inserted ?? ingestRes?.processed ?? 0;
           totalServerSkipped += ingestRes?.skippedDuplicates ?? 0;
           completedPlays += chunk.length;
 
-          progressText = `Step 3 of 3: Saving play ${formatNumber(completedPlays)} of ${formatNumber(playsToIngest.length)} (${b + 1}/${totalBatches})...`;
-          uploadProgress = Math.min(94, 50 + Math.round((completedPlays / playsToIngest.length) * 44));
+          progressText = `Syncing play ${formatNumber(completedPlays)} of ${formatNumber(playsToIngest.length)} (batch ${b + 1}/${totalBatches})...`;
+          uploadProgress = Math.min(94, 38 + Math.round((completedPlays / playsToIngest.length) * 56));
           await new Promise((r) => setTimeout(r, 0));
         }
       }
