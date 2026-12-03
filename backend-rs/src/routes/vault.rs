@@ -3,7 +3,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 
-use futures_util::future::join3;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use worker::{D1Database, Delay, Headers, Method, Request, Response, RouteContext};
@@ -780,18 +779,26 @@ pub async fn handle_top_artists(req: Request, ctx: RouteContext<()>) -> worker::
         "AND p.timestamp >= ? AND p.timestamp <= ?"
     };
     let sql = format!(
-        "SELECT
-            t.artist as name,
-            COUNT(p.track_uri) as plays,
-            SUM(p.ms_played) as ms,
+        "WITH top_a AS (
+            SELECT
+                t.artist as name,
+                COUNT(*) as plays,
+                SUM(p.ms_played) as ms
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ? {time_clause} AND p.ms_played >= 10000
+            GROUP BY t.artist
+            ORDER BY {sort_by} DESC
+            LIMIT ?
+        )
+        SELECT
+            top_a.name,
+            top_a.plays,
+            top_a.ms,
             a.image_url as imageUrl
-        FROM plays p
-        JOIN tracks t ON p.track_uri = t.id
-        LEFT JOIN artists a ON t.artist = a.name
-        WHERE p.user_id = ? {time_clause} AND p.ms_played >= 10000
-        GROUP BY t.artist
-        ORDER BY {sort_by} DESC
-        LIMIT ?"
+        FROM top_a
+        LEFT JOIN artists a ON a.name = top_a.name
+        ORDER BY top_a.{sort_by} DESC"
     );
     let params = if all_time {
         vec![json!(user_id), json!(limit)]
@@ -883,20 +890,28 @@ pub async fn handle_top_tracks(req: Request, ctx: RouteContext<()>) -> worker::R
         "AND p.timestamp >= ? AND p.timestamp <= ?"
     };
     let sql = format!(
-        "SELECT
+        "WITH top_t AS (
+            SELECT
+                p.track_uri as uri,
+                COUNT(*) as plays,
+                SUM(p.ms_played) as ms
+            FROM plays p
+            WHERE p.user_id = ? {time_clause} AND p.ms_played >= 10000
+            GROUP BY p.track_uri
+            ORDER BY {sort_by} DESC
+            LIMIT ?
+        )
+        SELECT
             t.name as name,
             t.artist as artist,
             t.id as uri,
             t.album_image_url as albumImageUrl,
             t.audio_preview_url as audioPreviewUrl,
-            COUNT(p.track_uri) as plays,
-            SUM(p.ms_played) as ms
-        FROM plays p
-        JOIN tracks t ON p.track_uri = t.id
-        WHERE p.user_id = ? {time_clause} AND p.ms_played >= 10000
-        GROUP BY t.id
-        ORDER BY {sort_by} DESC
-        LIMIT ?"
+            top_t.plays,
+            top_t.ms
+        FROM top_t
+        JOIN tracks t ON t.id = top_t.uri
+        ORDER BY top_t.{sort_by} DESC"
     );
     let params = if all_time {
         vec![json!(user_id), json!(limit)]
@@ -1195,7 +1210,7 @@ async fn compute_velocity_sql(
     let sql = format!(
         "SELECT
             strftime('%Y-%m', datetime(p.timestamp / 1000, 'unixepoch')) as month,
-            COUNT(p.track_uri) as plays,
+            COUNT(*) as plays,
             SUM(p.ms_played) as ms
         FROM plays p
         WHERE p.user_id = ? AND p.ms_played >= 10000 {time_clause}
@@ -1249,7 +1264,7 @@ async fn compute_golden_hour_sql(
     let sql = format!(
         "SELECT
             CAST(strftime('%H', datetime(p.timestamp / 1000 - (? * 60), 'unixepoch')) AS INTEGER) as hour,
-            COUNT(p.track_uri) as plays,
+            COUNT(*) as plays,
             SUM(p.ms_played) as ms
         FROM plays p
         WHERE p.user_id = ? AND p.ms_played >= 10000 {time_clause}
@@ -1316,14 +1331,10 @@ async fn compute_golden_hour_sql(
 }
 
 #[derive(Debug, Deserialize)]
-struct MetricCountRow {
-    name: String,
-    value: Option<i64>,
-}
-
-#[derive(Debug, Deserialize)]
-struct CompletionSqlRow {
-    total: Option<i64>,
+struct BehaviorBucketRow {
+    reason_name: String,
+    platform_name: String,
+    cnt: Option<i64>,
     completions: Option<i64>,
 }
 
@@ -1339,7 +1350,8 @@ async fn compute_behavior_sql(
     } else {
         "AND p.timestamp >= ? AND p.timestamp <= ?"
     };
-    let sql_reason = format!(
+    // Single-pass aggregation across reason, platform, and completion (3x fewer D1 rows read)
+    let sql = format!(
         "SELECT
             CASE
                 WHEN LOWER(p.reason_end) = 'trackdone' THEN 'Completed (trackdone)'
@@ -1347,15 +1359,7 @@ async fn compute_behavior_sql(
                 WHEN LOWER(p.reason_end) = 'endplay' THEN 'Paused / Stopped (endplay)'
                 WHEN LOWER(p.reason_end) = 'backbtn' THEN 'Back Button (backbtn)'
                 ELSE 'Other / Unexpected'
-            END as name,
-            COUNT(*) as value
-        FROM plays p
-        WHERE p.user_id = ? {time_clause}
-        GROUP BY name
-        ORDER BY value DESC"
-    );
-    let sql_platform = format!(
-        "SELECT
+            END as reason_name,
             CASE
                 WHEN LOWER(p.platform) LIKE '%android%' THEN 'Android'
                 WHEN LOWER(p.platform) LIKE '%ios%' OR LOWER(p.platform) LIKE '%iphone%' OR LOWER(p.platform) LIKE '%ipad%' THEN 'iOS / Apple'
@@ -1364,19 +1368,12 @@ async fn compute_behavior_sql(
                 WHEN LOWER(p.platform) LIKE '%web%' OR LOWER(p.platform) LIKE '%chrome%' OR LOWER(p.platform) LIKE '%firefox%' THEN 'Web Player'
                 WHEN LOWER(p.platform) LIKE '%cast%' OR LOWER(p.platform) LIKE '%tv%' OR LOWER(p.platform) LIKE '%speaker%' THEN 'Smart TV / Cast'
                 ELSE 'Other Devices'
-            END as name,
-            COUNT(*) as value
-        FROM plays p
-        WHERE p.user_id = ? {time_clause}
-        GROUP BY name
-        ORDER BY value DESC"
-    );
-    let sql_comp = format!(
-        "SELECT
-            COUNT(*) as total,
+            END as platform_name,
+            COUNT(*) as cnt,
             SUM(CASE WHEN LOWER(p.reason_end) = 'trackdone' OR p.ms_played >= 30000 THEN 1 ELSE 0 END) as completions
         FROM plays p
-        WHERE p.user_id = ? {time_clause}"
+        WHERE p.user_id = ? {time_clause}
+        GROUP BY reason_name, platform_name"
     );
     let params = if all_time {
         vec![json!(user_id)]
@@ -1384,12 +1381,21 @@ async fn compute_behavior_sql(
         vec![json!(user_id), json!(start), json!(end)]
     };
 
-    let (r_res, p_res, c_res) = join3(
-        d1_query::<MetricCountRow>(db, &sql_reason, &params),
-        d1_query::<MetricCountRow>(db, &sql_platform, &params),
-        d1_query::<CompletionSqlRow>(db, &sql_comp, &params),
-    )
-    .await;
+    let rows = d1_query::<BehaviorBucketRow>(db, &sql, &params).await?;
+
+    let mut reason_totals: HashMap<String, i64> = HashMap::new();
+    let mut platform_totals: HashMap<String, i64> = HashMap::new();
+    let mut total: i64 = 0;
+    let mut completions: i64 = 0;
+
+    for row in rows {
+        let c = row.cnt.unwrap_or(0);
+        let comp = row.completions.unwrap_or(0);
+        total += c;
+        completions += comp;
+        *reason_totals.entry(row.reason_name).or_insert(0) += c;
+        *platform_totals.entry(row.platform_name).or_insert(0) += c;
+    }
 
     let reason_color = |name: &str| match name {
         "Completed (trackdone)" => "#6de09f",
@@ -1402,29 +1408,30 @@ async fn compute_behavior_sql(
         "#7ad4f0", "#ffd97d", "#f2a2e8", "#ffb599", "#b7c4ff", "#8a938b",
     ];
 
-    let reason_data: Vec<Value> = r_res?
+    let mut reason_vec: Vec<(String, i64)> = reason_totals.into_iter().collect();
+    reason_vec.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let reason_data: Vec<Value> = reason_vec
         .into_iter()
-        .map(|r| {
-            let color = reason_color(&r.name);
-            json!({ "name": r.name, "value": r.value.unwrap_or(0), "color": color })
+        .map(|(name, value)| {
+            let color = reason_color(&name);
+            json!({ "name": name, "value": value, "color": color })
         })
         .collect();
 
-    let platform_data: Vec<Value> = p_res?
+    let mut platform_vec: Vec<(String, i64)> = platform_totals.into_iter().collect();
+    platform_vec.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let platform_data: Vec<Value> = platform_vec
         .into_iter()
         .enumerate()
-        .map(|(idx, r)| {
+        .map(|(idx, (name, value))| {
             json!({
-                "name": r.name,
-                "value": r.value.unwrap_or(0),
+                "name": name,
+                "value": value,
                 "color": platform_colors[idx % platform_colors.len()],
             })
         })
         .collect();
 
-    let comp_row = c_res?.into_iter().next();
-    let total = comp_row.as_ref().and_then(|c| c.total).unwrap_or(0);
-    let completions = comp_row.as_ref().and_then(|c| c.completions).unwrap_or(0);
     let completion_rate = if total > 0 {
         (completions as f64 / total as f64) * 100.0
     } else {
@@ -1558,20 +1565,29 @@ async fn compute_albums_sql(
         "AND p.timestamp >= ? AND p.timestamp <= ?"
     };
     let sql = format!(
-        "SELECT
-            t.album_name as name,
-            t.artist as artist,
-            COUNT(p.track_uri) as plays,
-            SUM(p.ms_played) as ms,
-            COALESCE(MAX(NULLIF(t.album_image_url, '')), MAX(NULLIF(a.image_url, ''))) as imageUrl
-        FROM plays p
-        JOIN tracks t ON p.track_uri = t.id
-        LEFT JOIN albums a ON a.id = (t.album_name || ':::' || t.artist)
-        WHERE p.user_id = ? AND p.ms_played >= 20000 AND t.album_name IS NOT NULL AND t.album_name != ''
-        {time_clause}
-        GROUP BY t.album_name, t.artist
-        ORDER BY ms DESC
-        LIMIT ?"
+        "WITH top_alb AS (
+            SELECT
+                t.album_name as name,
+                t.artist as artist,
+                COUNT(*) as plays,
+                SUM(p.ms_played) as ms,
+                MAX(NULLIF(t.album_image_url, '')) as track_img
+            FROM plays p
+            JOIN tracks t ON p.track_uri = t.id
+            WHERE p.user_id = ? AND p.ms_played >= 20000 AND t.album_name IS NOT NULL AND t.album_name != ''
+            {time_clause}
+            GROUP BY t.album_name, t.artist
+            ORDER BY ms DESC
+            LIMIT ?
+        )
+        SELECT
+            top_alb.name,
+            top_alb.artist,
+            top_alb.plays,
+            top_alb.ms,
+            COALESCE(top_alb.track_img, (SELECT NULLIF(a.image_url, '') FROM albums a WHERE a.name = top_alb.name AND a.artist = top_alb.artist AND a.image_url IS NOT NULL AND a.image_url != '' LIMIT 1)) as imageUrl
+        FROM top_alb
+        ORDER BY top_alb.ms DESC"
     );
     let params = if all_time {
         vec![json!(user_id), json!(limit)]
@@ -1598,9 +1614,8 @@ async fn compute_albums_sql(
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MaxYearRow {
-    max_year: Option<i64>,
+struct LatestTsRow {
+    ts: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1624,14 +1639,16 @@ async fn compute_calendar_sql(
 
     if !all_time && start > 0 {
         target_year = civil_from_days(start.div_euclid(86_400_000)).0;
-    } else if let Ok(rows) = d1_query::<MaxYearRow>(
+    } else if let Ok(rows) = d1_query::<LatestTsRow>(
         db,
-        "SELECT MAX(CAST(strftime('%Y', datetime(timestamp / 1000 - (? * 60), 'unixepoch')) AS INTEGER)) as maxYear FROM plays WHERE user_id = ? AND ms_played >= 10000",
-        &[json!(tz_offset_minutes), json!(user_id)],
+        "SELECT timestamp as ts FROM plays WHERE user_id = ? AND ms_played >= 10000 ORDER BY timestamp DESC LIMIT 1",
+        &[json!(user_id)],
     )
     .await
     {
-        if let Some(found) = rows.first().and_then(|r| r.max_year) {
+        if let Some(latest_ts) = rows.first().and_then(|r| r.ts) {
+            let local_ms = latest_ts - (tz_offset_minutes as i64) * 60_000;
+            let found = civil_from_days(local_ms.div_euclid(86_400_000)).0;
             if found >= 2000 {
                 target_year = found;
             }
@@ -1647,7 +1664,7 @@ async fn compute_calendar_sql(
         db,
         "SELECT
             strftime('%Y-%m-%d', datetime(p.timestamp / 1000 - (? * 60), 'unixepoch')) as dateStr,
-            COUNT(p.track_uri) as plays,
+            COUNT(*) as plays,
             SUM(p.ms_played) as ms
         FROM plays p
         WHERE p.user_id = ? AND p.ms_played >= 10000
@@ -2051,7 +2068,7 @@ async fn compute_sessions_sql(
     let sql = format!(
         "SELECT
             strftime('%Y-%m-%d', datetime(p.timestamp / 1000, 'unixepoch')) as dateStr,
-            COUNT(p.track_uri) as trackCount,
+            COUNT(*) as trackCount,
             SUM(p.ms_played) as durationMs
         FROM plays p
         WHERE p.user_id = ? AND p.ms_played >= 10000 {time_clause}
@@ -2327,6 +2344,7 @@ pub async fn handle_track_dive(req: Request, ctx: RouteContext<()>) -> worker::R
 
     let t_name = track_name.clone().unwrap_or_default();
     let a_name = artist_name.clone().unwrap_or_default();
+    let has_explicit_id = id.as_deref().is_some_and(|s| !s.is_empty());
     let canonical_track_id = id.unwrap_or_else(|| {
         format!(
             "local:{}:{}",
@@ -2335,55 +2353,75 @@ pub async fn handle_track_dive(req: Request, ctx: RouteContext<()>) -> worker::R
         )
     });
 
-    let stmts = vec![
-        prepare_stmt(
+    // Step 1: Resolve exact track row via PK (`id`) or `idx_tracks_name_artist(name, artist)`
+    // (avoiding OR/LOWER full scans across 128k plays).
+    let info = if has_explicit_id {
+        d1_query::<TrackDiveInfoRow>(
             &db,
             "SELECT id as spotifyUri, name, artist, album_name as albumName, album_image_url as albumImageUrl, audio_preview_url as audioPreviewUrl
              FROM tracks
-             WHERE id = ? OR (LOWER(name) = LOWER(?) AND LOWER(artist) = LOWER(?))
+             WHERE id = ?
              LIMIT 1",
-            &[json!(canonical_track_id), json!(t_name), json!(a_name)],
-        )?,
+            &[json!(canonical_track_id)],
+        )
+        .await
+        .ok()
+        .and_then(|v| v.into_iter().next())
+    } else {
+        d1_query::<TrackDiveInfoRow>(
+            &db,
+            "SELECT id as spotifyUri, name, artist, album_name as albumName, album_image_url as albumImageUrl, audio_preview_url as audioPreviewUrl
+             FROM tracks
+             WHERE name = ? AND artist = ?
+             LIMIT 1",
+            &[json!(t_name), json!(a_name)],
+        )
+        .await
+        .ok()
+        .and_then(|v| v.into_iter().next())
+    };
+
+    let resolved_id = info
+        .as_ref()
+        .and_then(|i| i.spotify_uri.clone())
+        .unwrap_or_else(|| canonical_track_id.clone());
+
+    // Step 2: Seek ONLY this track's plays via `idx_plays_user_track_ts_ms(user_id, track_uri, ...)`
+    let stmts = vec![
         prepare_stmt(
             &db,
             "SELECT
                 strftime('%Y-%m', datetime(p.timestamp / 1000, 'unixepoch')) as ym,
-                COUNT(p.track_uri) as plays,
+                COUNT(*) as plays,
                 SUM(p.ms_played) as ms
              FROM plays p
-             JOIN tracks t ON p.track_uri = t.id
-             WHERE p.user_id = ? AND (p.track_uri = ? OR (LOWER(t.name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
+             WHERE p.user_id = ? AND p.track_uri = ?
              GROUP BY ym
              ORDER BY ym ASC",
-            &[json!(user_id), json!(canonical_track_id), json!(t_name), json!(a_name)],
+            &[json!(user_id), json!(resolved_id)],
         )?,
         prepare_stmt(
             &db,
             "SELECT
-                COUNT(p.track_uri) as totalPlays,
+                COUNT(*) as totalPlays,
                 SUM(p.ms_played) as totalMs,
                 MIN(p.timestamp) as firstPlayed,
                 MAX(p.timestamp) as lastPlayed,
-                SUM(CASE WHEN LOWER(p.reason_end) = 'fwdbtn' OR (p.ms_played < 30000 AND LOWER(p.reason_end) != 'trackdone') THEN 1 ELSE 0 END) as skips,
+                SUM(CASE WHEN LOWER(p.reason_end) = 'fwdbtn' OR (p.ms_played < 30000 AND LOWER(COALESCE(p.reason_end, '')) != 'trackdone') THEN 1 ELSE 0 END) as skips,
                 SUM(CASE WHEN LOWER(p.reason_end) = 'trackdone' OR p.ms_played >= 30000 THEN 1 ELSE 0 END) as completions
              FROM plays p
-             JOIN tracks t ON p.track_uri = t.id
-             WHERE p.user_id = ? AND (p.track_uri = ? OR (LOWER(t.name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))",
-            &[json!(user_id), json!(canonical_track_id), json!(t_name), json!(a_name)],
+             WHERE p.user_id = ? AND p.track_uri = ?",
+            &[json!(user_id), json!(resolved_id)],
         )?,
     ];
 
     let results = db.batch(stmts).await?;
-    let info = results
-        .first()
-        .and_then(|r| r.results::<TrackDiveInfoRow>().ok())
-        .and_then(|v| v.into_iter().next());
     let timeline = results
-        .get(1)
+        .first()
         .and_then(|r| r.results::<TimelineMonthRow>().ok())
         .unwrap_or_default();
     let totals = results
-        .get(2)
+        .get(1)
         .and_then(|r| r.results::<TrackTotalsRow>().ok())
         .and_then(|v| v.into_iter().next());
 
@@ -2476,7 +2514,9 @@ pub async fn handle_album_dive(req: Request, ctx: RouteContext<()>) -> worker::R
 
     let alb_name = album_name.clone().unwrap_or_default();
     let art_name = artist_name.clone().unwrap_or_default();
-    let canonical_album_id = id.unwrap_or_else(|| format!("{alb_name}:::{art_name}"));
+    let canonical_album_id = id
+        .clone()
+        .unwrap_or_else(|| format!("{}:::{}", alb_name.to_lowercase(), art_name.to_lowercase()));
     let target_album_name = if !alb_name.is_empty() {
         alb_name.clone()
     } else {
@@ -2486,54 +2526,100 @@ pub async fn handle_album_dive(req: Request, ctx: RouteContext<()>) -> worker::R
             .unwrap_or("")
             .to_string()
     };
+    let target_artist_name = if !art_name.is_empty() {
+        art_name.clone()
+    } else {
+        canonical_album_id
+            .split(":::")
+            .nth(1)
+            .unwrap_or("")
+            .to_string()
+    };
+
+    // Uses `idx_albums_name_artist`, `idx_tracks_album_artist` (COLLATE NOCASE), and
+    // `idx_plays_user_track_ts_ms` so SQLite starts from the ~12 album tracks instead of scanning 128k plays.
+    let (album_where, album_params, track_filter) = if !target_artist_name.is_empty() {
+        (
+            "WHERE name = ? AND artist = ?",
+            vec![json!(target_album_name), json!(target_artist_name)],
+            "t.album_name = ? AND t.artist = ?",
+        )
+    } else {
+        (
+            "WHERE id = ?",
+            vec![json!(canonical_album_id)],
+            "t.album_name = ?",
+        )
+    };
 
     let stmts = vec![
         prepare_stmt(
             &db,
-            "SELECT id, name, artist, image_url as imageUrl, release_date as releaseDate
-             FROM albums
-             WHERE id = ? OR (LOWER(name) = LOWER(?) AND LOWER(artist) = LOWER(?))
-             LIMIT 1",
-            &[json!(canonical_album_id), json!(alb_name), json!(art_name)],
+            &format!(
+                "SELECT id, name, artist, image_url as imageUrl, release_date as releaseDate
+                 FROM albums
+                 {album_where}
+                 ORDER BY CASE WHEN image_url IS NOT NULL AND image_url != '' THEN 0 ELSE 1 END
+                 LIMIT 1"
+            ),
+            &album_params,
         )?,
         prepare_stmt(
             &db,
-            "SELECT
-                t.name,
-                t.id as spotifyUri,
-                COUNT(p.id) as plays,
-                SUM(p.ms_played) as ms
-             FROM plays p
-             JOIN tracks t ON p.track_uri = t.id
-             WHERE p.user_id = ? AND (t.album_name = ? OR (LOWER(t.album_name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
-             GROUP BY t.id
-             ORDER BY plays DESC",
-            &[json!(user_id), json!(target_album_name), json!(alb_name), json!(art_name)],
+            &format!(
+                "SELECT
+                    t.name,
+                    t.id as spotifyUri,
+                    COUNT(*) as plays,
+                    SUM(p.ms_played) as ms
+                 FROM tracks t
+                 JOIN plays p ON p.track_uri = t.id AND p.user_id = ?
+                 WHERE {track_filter}
+                 GROUP BY t.id
+                 ORDER BY plays DESC"
+            ),
+            &if !target_artist_name.is_empty() {
+                vec![json!(user_id), json!(target_album_name), json!(target_artist_name)]
+            } else {
+                vec![json!(user_id), json!(target_album_name)]
+            },
         )?,
         prepare_stmt(
             &db,
-            "SELECT
-                strftime('%Y-%m', datetime(p.timestamp / 1000, 'unixepoch')) as ym,
-                COUNT(p.id) as plays,
-                SUM(p.ms_played) as ms
-             FROM plays p
-             JOIN tracks t ON p.track_uri = t.id
-             WHERE p.user_id = ? AND (t.album_name = ? OR (LOWER(t.album_name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))
-             GROUP BY ym
-             ORDER BY ym ASC",
-            &[json!(user_id), json!(target_album_name), json!(alb_name), json!(art_name)],
+            &format!(
+                "SELECT
+                    strftime('%Y-%m', datetime(p.timestamp / 1000, 'unixepoch')) as ym,
+                    COUNT(*) as plays,
+                    SUM(p.ms_played) as ms
+                 FROM tracks t
+                 JOIN plays p ON p.track_uri = t.id AND p.user_id = ?
+                 WHERE {track_filter}
+                 GROUP BY ym
+                 ORDER BY ym ASC"
+            ),
+            &if !target_artist_name.is_empty() {
+                vec![json!(user_id), json!(target_album_name), json!(target_artist_name)]
+            } else {
+                vec![json!(user_id), json!(target_album_name)]
+            },
         )?,
         prepare_stmt(
             &db,
-            "SELECT
-                COUNT(p.id) as totalPlays,
-                SUM(p.ms_played) as totalMs,
-                MIN(p.timestamp) as firstPlayed,
-                MAX(p.timestamp) as lastPlayed
-             FROM plays p
-             JOIN tracks t ON p.track_uri = t.id
-             WHERE p.user_id = ? AND (t.album_name = ? OR (LOWER(t.album_name) = LOWER(?) AND LOWER(t.artist) = LOWER(?)))",
-            &[json!(user_id), json!(target_album_name), json!(alb_name), json!(art_name)],
+            &format!(
+                "SELECT
+                    COUNT(*) as totalPlays,
+                    SUM(p.ms_played) as totalMs,
+                    MIN(p.timestamp) as firstPlayed,
+                    MAX(p.timestamp) as lastPlayed
+                 FROM tracks t
+                 JOIN plays p ON p.track_uri = t.id AND p.user_id = ?
+                 WHERE {track_filter}"
+            ),
+            &if !target_artist_name.is_empty() {
+                vec![json!(user_id), json!(target_album_name), json!(target_artist_name)]
+            } else {
+                vec![json!(user_id), json!(target_album_name)]
+            },
         )?,
     ];
 
@@ -2617,13 +2703,6 @@ struct ArtistTopAlbumRow {
     ms: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ArtistTotalsRow {
-    total_plays: Option<i64>,
-    total_ms: Option<i64>,
-}
-
 pub async fn handle_artist_dive(req: Request, ctx: RouteContext<()>) -> worker::Result<Response> {
     let ident = resolve_identity(&req, &ctx.env).await;
     let cache_url = canonical_cache_url(req.url()?.as_str(), &ident.user_id);
@@ -2648,12 +2727,14 @@ pub async fn handle_artist_dive(req: Request, ctx: RouteContext<()>) -> worker::
     let raw_user = query_param(&req, "userId").unwrap_or(ident.user_id);
     let user_id = resolve_effective_user_id(&db, &raw_user).await;
 
+    // Uses `artists(name COLLATE NOCASE)` PK, `idx_tracks_artist`, and `idx_plays_user_track_ts_ms`
+    // (eliminating LOWER() full-table scans across 128k plays).
     let stmts = vec![
         prepare_stmt(
             &db,
             "SELECT name, genres, image_url as imageUrl, spotify_uri as spotifyUri
              FROM artists
-             WHERE LOWER(name) = LOWER(?)
+             WHERE name = ?
              LIMIT 1",
             &[json!(artist_name)],
         )?,
@@ -2664,11 +2745,11 @@ pub async fn handle_artist_dive(req: Request, ctx: RouteContext<()>) -> worker::
                 t.id as uri,
                 t.album_image_url as albumImageUrl,
                 t.audio_preview_url as audioPreviewUrl,
-                COUNT(p.id) as plays,
+                COUNT(*) as plays,
                 SUM(p.ms_played) as ms
-             FROM plays p
-             JOIN tracks t ON p.track_uri = t.id
-             WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?)
+             FROM tracks t
+             JOIN plays p ON p.track_uri = t.id AND p.user_id = ?
+             WHERE t.artist = ?
              GROUP BY t.id
              ORDER BY plays DESC
              LIMIT 20",
@@ -2678,11 +2759,11 @@ pub async fn handle_artist_dive(req: Request, ctx: RouteContext<()>) -> worker::
             &db,
             "SELECT
                 t.album_name as name,
-                COUNT(p.id) as plays,
+                COUNT(*) as plays,
                 SUM(p.ms_played) as ms
-             FROM plays p
-             JOIN tracks t ON p.track_uri = t.id
-             WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?) AND t.album_name IS NOT NULL
+             FROM tracks t
+             JOIN plays p ON p.track_uri = t.id AND p.user_id = ?
+             WHERE t.artist = ? AND t.album_name IS NOT NULL
              GROUP BY t.album_name
              ORDER BY plays DESC
              LIMIT 15",
@@ -2692,23 +2773,13 @@ pub async fn handle_artist_dive(req: Request, ctx: RouteContext<()>) -> worker::
             &db,
             "SELECT
                 strftime('%Y-%m', datetime(p.timestamp / 1000, 'unixepoch')) as ym,
-                COUNT(p.id) as plays,
+                COUNT(*) as plays,
                 SUM(p.ms_played) as ms
-             FROM plays p
-             JOIN tracks t ON p.track_uri = t.id
-             WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?)
+             FROM tracks t
+             JOIN plays p ON p.track_uri = t.id AND p.user_id = ?
+             WHERE t.artist = ?
              GROUP BY ym
              ORDER BY ym ASC",
-            &[json!(user_id), json!(artist_name)],
-        )?,
-        prepare_stmt(
-            &db,
-            "SELECT
-                COUNT(p.id) as totalPlays,
-                SUM(p.ms_played) as totalMs
-             FROM plays p
-             JOIN tracks t ON p.track_uri = t.id
-             WHERE p.user_id = ? AND LOWER(t.artist) = LOWER(?)",
             &[json!(user_id), json!(artist_name)],
         )?,
     ];
@@ -2730,10 +2801,9 @@ pub async fn handle_artist_dive(req: Request, ctx: RouteContext<()>) -> worker::
         .get(3)
         .and_then(|r| r.results::<TimelineMonthRow>().ok())
         .unwrap_or_default();
-    let totals = results
-        .get(4)
-        .and_then(|r| r.results::<ArtistTotalsRow>().ok())
-        .and_then(|v| v.into_iter().next());
+
+    let total_plays: i64 = timeline.iter().map(|r| r.plays.unwrap_or(0)).sum();
+    let total_ms: i64 = timeline.iter().map(|r| r.ms.unwrap_or(0)).sum();
 
     let genres: Vec<String> = info
         .as_ref()
@@ -2752,8 +2822,8 @@ pub async fn handle_artist_dive(req: Request, ctx: RouteContext<()>) -> worker::
         "imageUrl": info.as_ref().and_then(|i| i.image_url.clone()),
         "genres": genres,
         "spotifyUri": info.as_ref().and_then(|i| i.spotify_uri.clone()),
-        "totalPlays": totals.as_ref().and_then(|t| t.total_plays).unwrap_or(0),
-        "totalMs": totals.as_ref().and_then(|t| t.total_ms).unwrap_or(0),
+        "totalPlays": total_plays,
+        "totalMs": total_ms,
         "topTracks": top_tracks.into_iter().map(|t| json!({
             "name": t.name,
             "uri": t.uri,
@@ -2936,7 +3006,7 @@ pub async fn handle_post_album(
         .map(|r| r.with_status(400));
     };
 
-    let album_id = format!("{name}:::{artist}");
+    let album_id = format!("{}:::{}", name.to_lowercase(), artist.to_lowercase());
     let db = ctx.env.d1("DB")?;
     d1_run(
         &db,
@@ -3252,7 +3322,7 @@ pub async fn handle_sync_recent(req: Request, ctx: RouteContext<()>) -> worker::
         if artist_set.insert(artist_name.clone()) {
             artist_rows.push(vec![json!(artist_name)]);
         }
-        let album_key = format!("{album_name}:::{artist_name}");
+        let album_key = format!("{}:::{}", album_name.to_lowercase(), artist_name.to_lowercase());
         if album_set.insert(album_key.clone()) {
             album_rows.push(vec![
                 json!(album_key),
@@ -3753,7 +3823,7 @@ pub async fn handle_batch_ingest(
             artist_rows.push(vec![json!(artist_name)]);
         }
 
-        let album_key = format!("{album_name}:::{artist_name}");
+        let album_key = format!("{}:::{}", album_name.to_lowercase(), artist_name.to_lowercase());
         if album_set.insert(album_key.clone()) {
             album_rows.push(vec![json!(album_key), json!(album_name), json!(artist_name)]);
         }

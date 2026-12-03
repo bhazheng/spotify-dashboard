@@ -1,7 +1,7 @@
 -- ====================================================================
--- Cloudflare D1 Database Schema - Optimized Storage Architecture
+-- Cloudflare D1 Database Schema - Optimized Storage & Covering Index Architecture
 -- Relational Integrity: Global Shared Catalog (artists -> albums -> tracks) -> User Plays
--- High-Performance Streamlined Covering Indexes to Minimize Disk Footprint
+-- Designed for minimal D1 rows-read (covering indexes + COLLATE NOCASE exact seeks)
 -- ====================================================================
 
 -- Enable Foreign Key Constraint Enforcement in SQLite
@@ -10,7 +10,7 @@ PRAGMA foreign_keys = ON;
 -- 1. Global Shared Catalog: Artists (Parent Entity)
 CREATE TABLE IF NOT EXISTS artists (
     id TEXT,                                      -- 22-char Spotify Artist ID (e.g. 7Ln80tUS6He07XvHI8qqHH)
-    name TEXT PRIMARY KEY COLLATE NOCASE,         -- Canonical Artist Name (NOCASE index enabled)
+    name TEXT PRIMARY KEY COLLATE NOCASE,         -- Canonical Artist Name (NOCASE PK index)
     total_ms_played INTEGER DEFAULT 0,
     total_plays INTEGER DEFAULT 0,
     genres TEXT,
@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS albums (
 );
 
 CREATE INDEX IF NOT EXISTS idx_albums_artist ON albums(artist COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_albums_name_artist ON albums(name COLLATE NOCASE, artist COLLATE NOCASE);
 
 -- 3. Global Shared Catalog: Tracks (Child of Artists and Albums)
 CREATE TABLE IF NOT EXISTS tracks (
@@ -63,6 +64,8 @@ CREATE TABLE IF NOT EXISTS tracks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_tracks_album_artist ON tracks(album_name COLLATE NOCASE, artist COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_tracks_name_artist ON tracks(name COLLATE NOCASE, artist COLLATE NOCASE);
 
 -- 4. User-Scoped Isolated Table: Plays (Child of Tracks)
 CREATE TABLE IF NOT EXISTS plays (
@@ -78,12 +81,20 @@ CREATE TABLE IF NOT EXISTS plays (
     FOREIGN KEY (track_uri) REFERENCES tracks(id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
--- Consolidated Lean Covering Indexes (Cuts Disk Space by 50%+)
--- Index 1: Enforces Unique Event Constraint (No user can have two play events at the exact same millisecond)
+-- Index 1: Enforces Unique Event Constraint + powers O(log N) keyset pagination & duplicate pre-checks
 CREATE UNIQUE INDEX IF NOT EXISTS idx_plays_unique_event ON plays(user_id, timestamp);
 
--- Index 2: Primary Analytics Covering Index (Serves user_id time range queries & aggregates)
-CREATE INDEX IF NOT EXISTS idx_plays_user_timestamp_ms ON plays(user_id, timestamp, ms_played);
+-- Index 2: Master Time-Range Covering Index (satisfies stats, velocity, golden-hour, calendar,
+-- duration, sessions, discovery, top-artists, top-tracks, albums & genres without touching plays table heap)
+CREATE INDEX IF NOT EXISTS idx_plays_user_ts_ms_track ON plays(user_id, timestamp, ms_played, track_uri);
 
--- Initial D1 Query Planner Optimization & Space Reclamation
+-- Index 3: Track-Scoped Covering Index (satisfies artist-dive, album-dive & track-dive in O(k) rows instead of full user scan)
+CREATE INDEX IF NOT EXISTS idx_plays_user_track_ts_ms ON plays(user_id, track_uri, timestamp, ms_played);
+
+-- Drop superseded narrow indexes to eliminate redundant storage and write amplification
+DROP INDEX IF EXISTS idx_plays_user_timestamp_ms;
+DROP INDEX IF EXISTS idx_plays_user_track_ms;
+
+-- Update SQLite query planner statistics (sqlite_stat1)
+ANALYZE;
 PRAGMA optimize;
