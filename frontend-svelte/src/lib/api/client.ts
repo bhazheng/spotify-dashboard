@@ -560,7 +560,9 @@ export const vaultApi = {
     );
   },
 
-  batchIngest(payload: unknown): Promise<{ success: boolean; inserted?: number }> {
+  batchIngest(
+    payload: unknown
+  ): Promise<{ success: boolean; processed?: number; inserted?: number; skippedDuplicates?: number }> {
     return apiFetch('/api/vault/batch-ingest', {
       method: 'POST',
       body: JSON.stringify(payload)

@@ -130,80 +130,117 @@
       await new Promise((r) => setTimeout(r, 0));
 
       const processed = preprocessStreamingHistory(rawRecords);
-      const { validPlays, catalogArtists, catalogAlbums } = processed;
+      const { validPlays } = processed;
       uploadProgress = 35;
 
       if (validPlays.length === 0) {
         throw new Error('Archive contained 0 valid music playback events.');
       }
 
-      // Pre-ingestion check against existing D1 vault state
+      // Pre-ingestion check against existing D1 vault state (cache-busted so we never read stale stats)
       progressText = 'Checking existing vault records to skip duplicates...';
       let existingCount = 0;
+      let earliestTimestamp = 0;
       let latestTimestamp = 0;
       try {
-        const existingData = await vaultApi.getStats({ userId: effectiveUserId });
+        const existingData = await apiFetch<VaultStats | null>(
+          `/api/vault/stats?userId=${encodeURIComponent(effectiveUserId)}&_cb=${Date.now()}`
+        );
         existingCount = existingData?.totalPlays || 0;
+        earliestTimestamp =
+          existingData?.firstPlayDate && existingData.firstPlayDate !== 'Unknown'
+            ? new Date(existingData.firstPlayDate).getTime()
+            : 0;
         latestTimestamp =
           existingData?.lastPlayDate && existingData.lastPlayDate !== 'Unknown'
             ? new Date(existingData.lastPlayDate).getTime()
             : 0;
       } catch {
-        // Proceed with full ingest if stats check fails
+        // Proceed with backend timestamp-level deduplication if stats check fails
       }
 
-      let playsToIngest = validPlays;
+      // Client-side intra-ZIP deduplication by timestamp + delta filter against existing vault range
+      const seenTs = new Set<number>();
+      const uniqueValidPlays = validPlays.filter((p) => {
+        if (seenTs.has(p.timestamp)) return false;
+        seenTs.add(p.timestamp);
+        return true;
+      });
+
+      let playsToIngest = uniqueValidPlays;
+      let skippedClientCount = 0;
       if (existingCount > 0 && latestTimestamp > 0) {
-        const genuinelyNewPlays = validPlays.filter((p) => p.timestamp > latestTimestamp);
-        if (genuinelyNewPlays.length > 0) {
-          progressText = `Found ${formatNumber(genuinelyNewPlays.length)} new plays (${formatNumber(existingCount)} already saved)...`;
-          playsToIngest = genuinelyNewPlays;
-        } else if (existingCount >= validPlays.length) {
-          progressText = `All ${formatNumber(validPlays.length)} plays are already in your vault.`;
+        const deltaPlays = uniqueValidPlays.filter(
+          (p) =>
+            p.timestamp > latestTimestamp ||
+            (earliestTimestamp > 0 && p.timestamp < earliestTimestamp)
+        );
+        skippedClientCount = uniqueValidPlays.length - deltaPlays.length;
+        playsToIngest = deltaPlays;
+        if (deltaPlays.length > 0) {
+          progressText = `Found ${formatNumber(deltaPlays.length)} new plays (skipping ${formatNumber(skippedClientCount)} already in your vault)...`;
+        } else {
+          progressText = `All ${formatNumber(uniqueValidPlays.length)} plays are already in your vault — 0 duplicates uploaded.`;
           uploadProgress = 90;
-          playsToIngest = [];
         }
       }
 
-      // Phase 1/3: Sync unique artists in 300-record chunks
-      if (playsToIngest.length > 0 && catalogArtists.length > 0) {
+      // Derive artists & albums ONLY from genuinely new plays so we don't re-sync existing catalog rows
+      const newArtistNames = new Set<string>();
+      const newAlbumMap = new Map<string, { id: string; name: string; artist: string }>();
+      for (const p of playsToIngest) {
+        const artistName = p.master_metadata_album_artist_name;
+        const albumName = p.master_metadata_album_album_name;
+        if (artistName) newArtistNames.add(artistName);
+        if (albumName && artistName) {
+          const albId = `${albumName}:::${artistName}`;
+          if (!newAlbumMap.has(albId)) {
+            newAlbumMap.set(albId, { id: albId, name: albumName, artist: artistName });
+          }
+        }
+      }
+      const artistsToSync = Array.from(newArtistNames);
+      const albumsToSync = Array.from(newAlbumMap.values());
+
+      // Phase 1/3: Sync only newly introduced artists in 300-record chunks
+      if (playsToIngest.length > 0 && artistsToSync.length > 0) {
         const ARTIST_CHUNK = 300;
-        for (let i = 0; i < catalogArtists.length; i += ARTIST_CHUNK) {
-          const batch = catalogArtists.slice(i, i + ARTIST_CHUNK);
-          const currentCount = Math.min(catalogArtists.length, i + batch.length);
-          progressText = `Step 1 of 3: Saving artists ${formatNumber(currentCount)} of ${formatNumber(catalogArtists.length)}...`;
+        for (let i = 0; i < artistsToSync.length; i += ARTIST_CHUNK) {
+          const batch = artistsToSync.slice(i, i + ARTIST_CHUNK);
+          const currentCount = Math.min(artistsToSync.length, i + batch.length);
+          progressText = `Step 1 of 3: Saving new artists ${formatNumber(currentCount)} of ${formatNumber(artistsToSync.length)}...`;
 
           await apiFetch('/api/vault/catalog-sync', {
             method: 'POST',
-            body: JSON.stringify({ artists: batch.map((a) => ({ name: a.name })) })
+            body: JSON.stringify({ artists: batch.map((name) => ({ name })) })
           }).catch(() => {});
 
-          uploadProgress = Math.min(43, 35 + Math.round((currentCount / catalogArtists.length) * 8));
+          uploadProgress = Math.min(43, 35 + Math.round((currentCount / artistsToSync.length) * 8));
           await new Promise((r) => setTimeout(r, 10));
         }
       }
 
-      // Phase 2/3: Sync unique albums in 300-record chunks
-      if (playsToIngest.length > 0 && catalogAlbums.length > 0) {
+      // Phase 2/3: Sync only newly introduced albums in 300-record chunks
+      if (playsToIngest.length > 0 && albumsToSync.length > 0) {
         const ALBUM_CHUNK = 300;
-        for (let i = 0; i < catalogAlbums.length; i += ALBUM_CHUNK) {
-          const batch = catalogAlbums.slice(i, i + ALBUM_CHUNK);
-          const currentCount = Math.min(catalogAlbums.length, i + batch.length);
-          progressText = `Step 2 of 3: Saving albums ${formatNumber(currentCount)} of ${formatNumber(catalogAlbums.length)}...`;
+        for (let i = 0; i < albumsToSync.length; i += ALBUM_CHUNK) {
+          const batch = albumsToSync.slice(i, i + ALBUM_CHUNK);
+          const currentCount = Math.min(albumsToSync.length, i + batch.length);
+          progressText = `Step 2 of 3: Saving new albums ${formatNumber(currentCount)} of ${formatNumber(albumsToSync.length)}...`;
 
           await apiFetch('/api/vault/catalog-sync', {
             method: 'POST',
-            body: JSON.stringify({
-              albums: batch.map((alb) => ({ id: alb.id, name: alb.name, artist: alb.artist }))
-            })
+            body: JSON.stringify({ albums: batch })
           }).catch(() => {});
 
-          uploadProgress = Math.min(50, 43 + Math.round((currentCount / catalogAlbums.length) * 7));
+          uploadProgress = Math.min(50, 43 + Math.round((currentCount / albumsToSync.length) * 7));
           await new Promise((r) => setTimeout(r, 10));
         }
       }
 
-      // Phase 3/3: Batch ingest plays in 500-record chunks
+      // Phase 3/3: Batch ingest new plays in 500-record chunks (server also pre-checks D1 timestamps)
+      let totalInserted = 0;
+      let totalServerSkipped = 0;
       if (playsToIngest.length > 0) {
         const BATCH_SIZE = 500;
         const totalBatches = Math.ceil(playsToIngest.length / BATCH_SIZE);
@@ -211,7 +248,9 @@
 
         for (let b = 0; b < totalBatches; b++) {
           const chunk = playsToIngest.slice(b * BATCH_SIZE, (b + 1) * BATCH_SIZE);
-          await vaultApi.batchIngest({ userId: effectiveUserId, records: chunk });
+          const ingestRes = await vaultApi.batchIngest({ userId: effectiveUserId, records: chunk });
+          totalInserted += ingestRes?.inserted ?? ingestRes?.processed ?? 0;
+          totalServerSkipped += ingestRes?.skippedDuplicates ?? 0;
           completedPlays += chunk.length;
 
           progressText = `Step 3 of 3: Saving play ${formatNumber(completedPlays)} of ${formatNumber(playsToIngest.length)} (${b + 1}/${totalBatches})...`;
@@ -220,11 +259,18 @@
         }
       }
 
-      progressText = 'Finalizing your listening totals...';
+      progressText =
+        totalInserted > 0
+          ? `Added ${formatNumber(totalInserted)} new plays (${formatNumber(skippedClientCount + totalServerSkipped)} duplicates skipped). Finalizing...`
+          : `Vault already up to date (${formatNumber(skippedClientCount + totalServerSkipped)} existing plays skipped).`;
       uploadProgress = 96;
-      clearAnalyticsCache();
+      if (totalInserted > 0) {
+        clearAnalyticsCache();
+      }
 
-      const summaryData = await vaultApi.getStats({ userId: effectiveUserId });
+      const summaryData = await apiFetch<VaultStats | null>(
+        `/api/vault/stats?userId=${encodeURIComponent(effectiveUserId)}&_cb=${Date.now()}`
+      );
       await new Promise((r) => setTimeout(r, 140));
       const topArtists = await vaultApi.getTopArtists({
         userId: effectiveUserId,

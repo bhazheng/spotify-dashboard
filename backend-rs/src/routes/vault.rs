@@ -10,8 +10,8 @@ use worker::{D1Database, Delay, Headers, Method, Request, Response, RouteContext
 
 use crate::auth::resolve_identity;
 use crate::cache::{
-    canonical_cache_url, edge_cache_match, edge_cache_put, r2_delete_prefix, r2_get_json,
-    r2_put_bytes, r2_put_json,
+    canonical_cache_url, edge_cache_delete, edge_cache_match, edge_cache_put, r2_delete_prefix,
+    r2_get_json, r2_put_bytes, r2_put_json,
 };
 use crate::compute_bridge::{
     compute_analytics_records, extract_chart_metric, run_ml_model_records, MlParams, PlayRecord,
@@ -3554,11 +3554,21 @@ pub async fn handle_catalog_sync(
 // 17. POST /batch-ingest
 // ============================================================================
 
+#[derive(Debug, Deserialize)]
+struct ExistingTsRow {
+    timestamp: i64,
+}
+
 pub async fn handle_batch_ingest(
     mut req: Request,
     ctx: RouteContext<()>,
 ) -> worker::Result<Response> {
     let ident = resolve_identity(&req, &ctx.env).await;
+    let req_origin = req
+        .url()
+        .ok()
+        .map(|u| format!("{}://{}", u.scheme(), u.host_str().unwrap_or("127.0.0.1")) + &u.port().map(|p| format!(":{p}")).unwrap_or_default())
+        .unwrap_or_default();
     let body: Value = req.json().await.unwrap_or_else(|_| json!({}));
 
     let (raw_records, request_user_id) = if let Some(arr) = body.as_array() {
@@ -3579,23 +3589,28 @@ pub async fn handle_batch_ingest(
     };
 
     if raw_records.is_empty() {
-        return Response::from_json(&json!({ "success": true, "processed": 0 }));
+        return Response::from_json(&json!({
+            "success": true,
+            "processed": 0,
+            "inserted": 0,
+            "skippedDuplicates": 0,
+            "rawReceived": 0,
+            "userId": request_user_id,
+        }));
     }
 
-    let mut track_rows: Vec<Vec<Value>> = Vec::new();
-    let mut play_rows: Vec<Vec<Value>> = Vec::new();
-    let mut artist_rows: Vec<Vec<Value>> = Vec::new();
-    let mut album_rows: Vec<Vec<Value>> = Vec::new();
-
-    let mut artist_set: HashSet<String> = HashSet::new();
-    let mut album_set: HashSet<String> = HashSet::new();
-    let mut cleaned_count = 0usize;
+    // Pass 1: Deduplicate incoming batch by timestamp and compute [min_ts, max_ts] window
+    let mut batch_seen_ts: HashSet<i64> = HashSet::with_capacity(raw_records.len());
+    let mut unique_items: Vec<(i64, &serde_json::Map<String, Value>)> =
+        Vec::with_capacity(raw_records.len());
+    let mut min_ts = i64::MAX;
+    let mut max_ts = i64::MIN;
+    let mut skipped_duplicates: usize = 0;
 
     for item in &raw_records {
         let Some(obj) = item.as_object() else {
             continue;
         };
-
         let timestamp = obj
             .get("timestamp")
             .and_then(|v| v.as_i64())
@@ -3608,6 +3623,65 @@ pub async fn handle_batch_ingest(
                     })
             });
         let Some(ts) = timestamp else { continue };
+
+        if !batch_seen_ts.insert(ts) {
+            skipped_duplicates += 1;
+            continue;
+        }
+        if ts < min_ts {
+            min_ts = ts;
+        }
+        if ts > max_ts {
+            max_ts = ts;
+        }
+        unique_items.push((ts, obj));
+    }
+
+    if unique_items.is_empty() {
+        return Response::from_json(&json!({
+            "success": true,
+            "processed": 0,
+            "inserted": 0,
+            "skippedDuplicates": skipped_duplicates,
+            "rawReceived": raw_records.len(),
+            "userId": request_user_id,
+        }));
+    }
+
+    // Pass 2: Pre-check existing timestamps in D1 via covering unique index `idx_plays_unique_event`
+    // so already-stored plays skip ALL 4 table writes and preserve warm R2 caches.
+    let db = ctx.env.d1("DB")?;
+    let mut existing_ts: HashSet<i64> = HashSet::new();
+    if min_ts <= max_ts {
+        if let Ok(rows) = d1_query::<ExistingTsRow>(
+            &db,
+            "SELECT timestamp FROM plays WHERE user_id = ? AND timestamp >= ? AND timestamp <= ?",
+            &[json!(request_user_id), json!(min_ts), json!(max_ts)],
+        )
+        .await
+        {
+            existing_ts.reserve(rows.len());
+            for row in rows {
+                existing_ts.insert(row.timestamp);
+            }
+        }
+    }
+
+    let mut track_rows: Vec<Vec<Value>> = Vec::new();
+    let mut play_rows: Vec<Vec<Value>> = Vec::new();
+    let mut artist_rows: Vec<Vec<Value>> = Vec::new();
+    let mut album_rows: Vec<Vec<Value>> = Vec::new();
+
+    let mut artist_set: HashSet<String> = HashSet::new();
+    let mut album_set: HashSet<String> = HashSet::new();
+    let mut track_set: HashSet<String> = HashSet::new();
+    let mut cleaned_count = 0usize;
+
+    for (ts, obj) in unique_items {
+        if existing_ts.contains(&ts) {
+            skipped_duplicates += 1;
+            continue;
+        }
 
         let track_name = obj
             .get("master_metadata_track_name")
@@ -3684,15 +3758,17 @@ pub async fn handle_batch_ingest(
             album_rows.push(vec![json!(album_key), json!(album_name), json!(artist_name)]);
         }
 
-        let full_uri = spotify_id.as_ref().map(|sid| format!("spotify:track:{sid}"));
-        track_rows.push(vec![
-            json!(track_id),
-            json!(spotify_id),
-            json!(full_uri),
-            json!(track_name),
-            json!(artist_name),
-            json!(album_name),
-        ]);
+        if track_set.insert(track_id.clone()) {
+            let full_uri = spotify_id.as_ref().map(|sid| format!("spotify:track:{sid}"));
+            track_rows.push(vec![
+                json!(track_id),
+                json!(spotify_id),
+                json!(full_uri),
+                json!(track_name),
+                json!(artist_name),
+                json!(album_name),
+            ]);
+        }
 
         let reason_start = obj
             .get("reason_start")
@@ -3710,6 +3786,17 @@ pub async fn handle_batch_ingest(
             json!(reason_end),
             json!(platform),
         ]);
+    }
+
+    if play_rows.is_empty() {
+        return Response::from_json(&json!({
+            "success": true,
+            "processed": 0,
+            "inserted": 0,
+            "skippedDuplicates": skipped_duplicates,
+            "rawReceived": raw_records.len(),
+            "userId": request_user_id,
+        }));
     }
 
     let mut all_stmts = BTreeMap::<usize, Vec<SqlStatement>>::new();
@@ -3750,15 +3837,26 @@ pub async fn handle_batch_ingest(
 
     let flat_stmts: Vec<SqlStatement> = all_stmts.into_values().flatten().collect();
     if !flat_stmts.is_empty() {
-        let db = ctx.env.d1("DB")?;
         d1_batch_execute(&db, &flat_stmts, 25).await?;
     }
 
     invalidate_user_caches(&ctx.env, &request_user_id).await;
+    if !req_origin.is_empty() {
+        let stats_url_1 = canonical_cache_url(
+            &format!("{req_origin}/api/vault/stats?userId={request_user_id}"),
+            &request_user_id,
+        );
+        let stats_url_2 =
+            canonical_cache_url(&format!("{req_origin}/api/vault/stats"), &request_user_id);
+        edge_cache_delete(&stats_url_1).await;
+        edge_cache_delete(&stats_url_2).await;
+    }
 
     Response::from_json(&json!({
         "success": true,
         "processed": cleaned_count,
+        "inserted": cleaned_count,
+        "skippedDuplicates": skipped_duplicates,
         "rawReceived": raw_records.len(),
         "userId": request_user_id,
     }))
