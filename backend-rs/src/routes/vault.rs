@@ -1325,10 +1325,11 @@ async fn compute_golden_hour_sql(
     } else {
         "AND p.timestamp >= ? AND p.timestamp <= ?"
     };
-    // Pure 64-bit integer hour extraction avoids 128k+ datetime()/strftime() string parses
+    // Pure 64-bit integer hour extraction avoids 128k+ datetime()/strftime() string parses.
+    // CAST(? AS INTEGER) is required because D1 JS number bindings arrive as SQLite REAL.
     let sql = format!(
         "SELECT
-            ((((p.timestamp / 1000) - (? * 60)) % 86400 + 86400) % 86400) / 3600 as hour,
+            CAST(((((p.timestamp / 1000) - (CAST(? AS INTEGER) * 60)) % 86400 + 86400) % 86400) / 3600 AS INTEGER) as hour,
             COUNT(*) as plays,
             SUM(p.ms_played) as ms
         FROM plays p
