@@ -1,7 +1,7 @@
 //! Bridge module connecting the Worker HTTP layer to `spotify-vault-compute`.
 //!
 //! Converts `backend-rs`'s D1 `PlayLog` records into `spotify_vault_compute::PlayRecord`
-//! and delegates analytics + all 8 ML models directly to `spotify_vault_compute::*`.
+//! and delegates analytics + all 5 ML models directly to `spotify_vault_compute::*`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -9,17 +9,16 @@ use serde_json::{Map, Value};
 use crate::types::{current_time_ms, ClientTimezoneInfo, DateRangeFilter, PlayLog};
 
 pub use spotify_vault_compute::{
-    AlbumSummary, ArchetypeDimension, Artifact, ArtifactStatus, ArtistSimilarityResult,
-    BehaviorAnalytics, BehaviorItem, BusiestDay, CalendarAnalytics, CalendarDay, CapsuleTrack,
-    CompletedArtistStat, DiscoveryAnalytics, DiscoveryTimelinePoint, DriftArtistShift,
-    DriftPeriodPoint, DurationBin, DurationSpectrumAnalytics, EraArtistShare, EraMigrationNode,
-    FatigueRecommendation, GalaxyNode, GenreItem, GoldenHourAnalytics, GoldenHourInfo,
-    GoldenHourRadarPoint, LifecycleStatus, LongestMarathon, MarkovModelSummary, MarkovPrediction,
-    MarkovRecommendation, MarkovResult, MarkovSequence, MonthlyPlayCount, MusicSignature,
-    PersonalityProfile, PlayRecord, SessionCategory, SessionsAnalytics, SimilarityCommunity,
-    SimilarityEdge, SimilarityNode, SkipInsights, SkippedArtistStat, SoundCapsule,
-    TasteDriftResult, TasteEvolutionResult, TastePivotPoint, TimeOfDayRisk, TopGenresAnalytics,
-    TrackDurationSummary, TrackLifecycle, VaultAnalyticsResult, VelocityPoint,
+    AlbumSummary, ArtistSimilarityResult, BehaviorAnalytics, BehaviorItem, BusiestDay,
+    CalendarAnalytics, CalendarDay, CompletedArtistStat, DiscoveryAnalytics,
+    DiscoveryTimelinePoint, DriftArtistShift, DriftPeriodPoint, DurationBin,
+    DurationSpectrumAnalytics, FatigueRecommendation, GenreItem, GoldenHourAnalytics,
+    GoldenHourInfo, GoldenHourRadarPoint, LifecycleStatus, LongestMarathon, MarkovModelSummary,
+    MarkovPrediction, MarkovRecommendation, MarkovResult, MarkovSequence, MonthlyPlayCount,
+    PlayRecord, SessionCategory, SessionsAnalytics, SimilarityCommunity, SimilarityEdge,
+    SimilarityNode, SkipInsights, SkippedArtistStat, TasteDriftResult, TastePivotPoint,
+    TimeOfDayRisk, TopGenresAnalytics, TrackDurationSummary, TrackLifecycle, VaultAnalyticsResult,
+    VelocityPoint,
 };
 
 // Backwards-compatible type aliases for earlier stub names
@@ -40,15 +39,12 @@ pub struct MlParams {
     pub tz_offset: Option<i32>,
 }
 
-pub const ML_MODEL_NAMES: [&str; 8] = [
-    "personality",
-    "anomaly",
-    "obsession",
-    "markov",
-    "skip",
-    "migration",
+pub const ML_MODEL_NAMES: [&str; 5] = [
     "similarity",
     "drift",
+    "markov",
+    "skip",
+    "obsession",
 ];
 
 /// Converts a Worker `PlayLog` (from D1 or JSON ingest) into `spotify_vault_compute::PlayRecord`.
@@ -167,17 +163,6 @@ pub fn run_skip_classifier(
     )
 }
 
-pub fn run_taste_evolution(
-    plays: &[PlayLog],
-    date_range: Option<&DateRangeFilter>,
-) -> TasteEvolutionResult {
-    let records = play_logs_to_records(plays);
-    spotify_vault_compute::taste_evolution::run_taste_evolution(
-        &records,
-        to_compute_date_range(date_range),
-    )
-}
-
 pub fn run_obsession_lifecycle(
     plays: &[PlayLog],
     date_range: Option<&DateRangeFilter>,
@@ -190,49 +175,25 @@ pub fn run_obsession_lifecycle(
     )
 }
 
-pub fn run_anomaly_rediscovery(
+pub fn run_artist_similarity(
     plays: &[PlayLog],
     date_range: Option<&DateRangeFilter>,
-) -> Vec<Artifact> {
+) -> ArtistSimilarityResult {
     let records = play_logs_to_records(plays);
-    spotify_vault_compute::anomaly_rediscovery::run_rediscovery(
+    spotify_vault_compute::artist_similarity::run_artist_similarity(
         &records,
         to_compute_date_range(date_range),
     )
 }
 
-pub fn run_genre_migration(
+pub fn run_taste_drift(
     plays: &[PlayLog],
     date_range: Option<&DateRangeFilter>,
-) -> Vec<EraMigrationNode> {
+) -> TasteDriftResult {
     let records = play_logs_to_records(plays);
-    spotify_vault_compute::genre_migration::run_genre_migration(
+    spotify_vault_compute::taste_drift::run_taste_drift(
         &records,
         to_compute_date_range(date_range),
-    )
-}
-
-pub fn run_personality_profiler(
-    plays: &[PlayLog],
-    date_range: Option<&DateRangeFilter>,
-) -> PersonalityProfile {
-    let records = play_logs_to_records(plays);
-    spotify_vault_compute::personality_profiler::run_profiling(
-        &records,
-        to_compute_date_range(date_range),
-    )
-}
-
-pub fn run_sound_capsule(
-    plays: &[PlayLog],
-    date_range: Option<&DateRangeFilter>,
-    target_period: Option<&str>,
-) -> SoundCapsule {
-    let records = play_logs_to_records(plays);
-    spotify_vault_compute::sound_capsule::run_sound_capsule(
-        &records,
-        to_compute_date_range(date_range),
-        target_period,
     )
 }
 
@@ -479,25 +440,25 @@ mod tests {
     }
 
     #[test]
-    fn test_all_8_ml_models_dispatch_and_compute() {
+    fn test_all_5_ml_models_dispatch_and_compute() {
         let plays = build_realistic_play_logs();
 
-        // Empty dataset safety for all 8 active models
+        // Empty dataset safety for all 5 active models
         for model in ML_MODEL_NAMES {
             let out = run_ml_model(model, &[], None, None);
             assert!(out.is_ok(), "Empty-dataset model {model} failed: {:?}", out.err());
         }
         assert!(run_ml_model("nonexistent", &[], None, None).is_err());
 
-        // 1. similarity (PPMI + Cosine)
+        // 1. similarity (PPMI + Cosine + Label Propagation)
         let sim = run_ml_model("similarity", &plays, None, None).unwrap();
         assert_eq!(sim["algorithm"], "SESSION_PPMI_COSINE_V1");
 
-        // 1b. drift (Quarterly JSD)
+        // 2. drift (Quarterly Jensen-Shannon Divergence + Z-score pivots)
         let drift = run_ml_model("drift", &plays, None, None).unwrap();
         assert_eq!(drift["algorithm"], "JENSEN_SHANNON_DIVERGENCE_V1");
 
-        // 2. markov
+        // 3. markov (1st-order Laplace-smoothed Markov chain)
         let markov = run_ml_model(
             "markov",
             &plays,
@@ -514,7 +475,7 @@ mod tests {
             "Karma Police"
         );
 
-        // 3. skip
+        // 4. skip (Empirical Bayes Beta-Binomial shrinkage)
         let skip = run_ml_model("skip", &plays, None, None).unwrap();
         assert_eq!(skip["totalAnalyzed"].as_u64(), Some(plays.len() as u64));
         assert!(skip["topSkippedArtists"]
@@ -523,46 +484,8 @@ mod tests {
             .iter()
             .any(|a| a["artist"] == "Fatigued Artist"));
 
-        // 4. taste
-        let taste = run_ml_model("taste", &plays, None, None).unwrap();
-        assert!(!taste["nodes"].as_array().unwrap().is_empty());
-        assert_eq!(taste["yearEras"].as_array().unwrap().len(), 2);
-
-        // 5. obsession
+        // 5. obsession (Post-peak OLS exponential decay half-life)
         let obsession = run_ml_model("obsession", &plays, None, None).unwrap();
         assert!(!obsession.as_array().unwrap().is_empty());
-
-        // 6. anomaly
-        let anomaly = run_ml_model("anomaly", &plays, None, None).unwrap();
-        assert!(anomaly
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|a| a["trackName"] == "Paranoid Android"));
-
-        // 7. migration
-        let migration = run_ml_model("migration", &plays, None, None).unwrap();
-        assert_eq!(migration.as_array().unwrap().len(), 2);
-
-        // 8. personality
-        let personality = run_ml_model("personality", &plays, None, None).unwrap();
-        assert!(personality["archetypeTitle"]
-            .as_str()
-            .is_some_and(|s| !s.is_empty()));
-        assert!(!personality["dimensions"].as_array().unwrap().is_empty());
-
-        // 9. capsule
-        let capsule = run_ml_model(
-            "capsule",
-            &plays,
-            None,
-            Some(&MlParams {
-                target_period: Some("2023".to_string()),
-                ..Default::default()
-            }),
-        )
-        .unwrap();
-        assert!(capsule["totalStreams"].as_u64().unwrap_or(0) > 0);
-        assert!(!capsule["capsuleTracks"].as_array().unwrap().is_empty());
     }
 }

@@ -293,94 +293,8 @@ pub struct VaultAnalyticsResult {
 }
 
 // ============================================================================
-// ML Model Types (1:1 with src/server/ml/*.ts)
+// ML Model Types (5 Core Models)
 // ============================================================================
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ArchetypeDimension {
-    pub name: String,
-    pub left_label: String,
-    pub right_label: String,
-    pub score: u64,
-    pub description: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MusicSignature {
-    pub top_decade: String,
-    pub loyalty_rate: u64,
-    pub nocturnal_ratio: u64,
-    pub skip_tolerance: u64,
-    pub session_endurance_mins: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PersonalityProfile {
-    pub archetype_title: String,
-    pub archetype_badge: String,
-    pub tagline: String,
-    pub summary: String,
-    pub dominant_traits: Vec<String>,
-    pub dimensions: Vec<ArchetypeDimension>,
-    pub music_signature: MusicSignature,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CapsuleTrack {
-    pub name: String,
-    pub artist: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub album: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub image_url: Option<String>,
-    pub plays: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub uri: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SoundCapsule {
-    pub period_label: String,
-    pub era_description: String,
-    pub vibe_theme: String,
-    pub total_streams: u64,
-    pub total_hours: f64,
-    pub top_artists: Vec<String>,
-    pub capsule_tracks: Vec<CapsuleTrack>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum ArtifactStatus {
-    BuriedTreasure,
-    ColdTurkey,
-    SuddenDrop,
-    FadedAnthem,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Artifact {
-    pub track_name: String,
-    pub artist_name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub album_name: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub album_image_url: Option<String>,
-    pub peak_period: String,
-    pub peak_plays: u64,
-    pub recent_plays: u64,
-    pub dropoff_pct: u64,
-    pub total_plays: u64,
-    pub total_hours: f64,
-    pub uri: String,
-    pub status: ArtifactStatus,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -523,50 +437,8 @@ pub struct SkipInsights {
     pub time_of_day_risk: Vec<TimeOfDayRisk>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EraArtistShare {
-    pub name: String,
-    pub share: u64,
-    pub plays: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EraMigrationNode {
-    pub year: String,
-    pub top_artists: Vec<EraArtistShare>,
-    pub sound_dominance: String,
-    pub diversity_index: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GalaxyNode {
-    pub id: String,
-    pub name: String,
-    #[serde(rename = "type")]
-    pub node_type: String,
-    pub year: String,
-    pub plays: u64,
-    pub hours: f64,
-    pub x: i64,
-    pub y: i64,
-    pub radius: u64,
-    pub color: String,
-    pub connections: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TasteEvolutionResult {
-    pub nodes: Vec<GalaxyNode>,
-    pub year_eras: Vec<String>,
-    pub total_artists_mapped: usize,
-}
-
 // ============================================================================
-// New Real ML Models: Artist Similarity Graph (PPMI+Cosine) & Taste Drift (JSD)
+// Artist Similarity Graph (PPMI+Cosine) & Taste Drift (JSD)
 // ============================================================================
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -2,12 +2,9 @@
   import {
     Activity,
     BrainCircuit,
-    Compass,
     FastForward,
     Flame,
-    GitMerge,
-    Network,
-    UserCheck
+    Network
   } from 'lucide-svelte';
   import type { MLModelType } from '$lib/types';
   import { M3Shape, type M3ShapeKind } from '$lib/components/ui';
@@ -23,45 +20,24 @@
 
   export const ML_MODELS: MLModelDescriptor[] = [
     {
-      id: 'personality',
-      name: 'Musical Personality & Archetype',
-      badge: 'Archetype',
-      description: 'Decodes your local-time listening psyche across four behavioral dimensions.',
-      shape: 'softBurst'
-    },
-    {
       id: 'similarity',
       name: 'Artist Similarity Graph',
       badge: 'PPMI + Cosine',
-      description: 'Session co-occurrence network and community orbits across your core artists.',
+      description: 'Session co-occurrence network and Label Propagation orbits across your core artists.',
       shape: 'cookie7'
     },
     {
       id: 'drift',
       name: 'Taste Drift & Pivots',
       badge: 'JSD Change-Points',
-      description: 'Detects exact quarters where your listening distribution shifted most sharply.',
+      description: 'Quarterly Jensen-Shannon Divergence and Z-score detection of sharp taste shifts.',
       shape: 'pill'
-    },
-    {
-      id: 'anomaly',
-      name: 'Forgotten Gems',
-      badge: 'Drop-Offs',
-      description: 'Excavates once-looped tracks across 10 years you abruptly left behind.',
-      shape: 'clover4'
-    },
-    {
-      id: 'obsession',
-      name: 'Obsession Half-Life',
-      badge: 'Exp Decay',
-      description: 'Fits post-peak exponential decay curves and half-life days for top songs.',
-      shape: 'flower'
     },
     {
       id: 'markov',
       name: 'Next-Track Predictor',
       badge: 'Markov Chain',
-      description: 'Laplace-smoothed Markov transitions with session co-occurrence fallback.',
+      description: 'Laplace-smoothed 1st-order Markov transitions with session co-occurrence fallback.',
       shape: 'sunny'
     },
     {
@@ -72,11 +48,11 @@
       shape: 'cookie9'
     },
     {
-      id: 'migration',
-      name: 'Era Drift & Diversity',
-      badge: 'Shannon Entropy',
-      description: 'Traces multi-year artist dominance shifts and normalized taste entropy.',
-      shape: 'arch'
+      id: 'obsession',
+      name: 'Obsession Half-Life',
+      badge: 'Exp Decay OLS',
+      description: 'Zero-intercept log-space OLS exponential decay curves and half-life days.',
+      shape: 'flower'
     }
   ];
 
@@ -95,7 +71,7 @@
   }: Props = $props();
 </script>
 
-<div class={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5', className)}>
+<div class={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5', className)}>
   {#each ML_MODELS as model (model.id)}
     {@const isSelected = selectedModel === model.id}
     {@const isLoaded = loadedModels.includes(model.id)}
@@ -111,10 +87,10 @@
           : 'rounded-[24px] bg-surface-container text-on-surface hover:bg-surface-container-high hover:rounded-[28px]'
       )}
     >
-      <div class="flex items-start justify-between w-full gap-3">
+      <div class="flex items-start justify-between w-full gap-2.5">
         <M3Shape
           shape={model.shape}
-          size={48}
+          size={44}
           tone="none"
           class={cn(
             'transition-transform duration-300 ease-[var(--md-sys-motion-spring-spatial)]',
@@ -124,27 +100,21 @@
           )}
         >
           <span class={isSelected ? 'text-on-primary' : 'text-primary'}>
-            {#if model.id === 'personality'}
-              <UserCheck class="h-5 w-5" />
-            {:else if model.id === 'similarity'}
+            {#if model.id === 'similarity'}
               <Network class="h-5 w-5" />
             {:else if model.id === 'drift'}
               <Activity class="h-5 w-5" />
-            {:else if model.id === 'anomaly'}
-              <Compass class="h-5 w-5" />
-            {:else if model.id === 'obsession'}
-              <Flame class="h-5 w-5" />
             {:else if model.id === 'markov'}
               <BrainCircuit class="h-5 w-5" />
             {:else if model.id === 'skip'}
               <FastForward class="h-5 w-5" />
             {:else}
-              <GitMerge class="h-5 w-5" />
+              <Flame class="h-5 w-5" />
             {/if}
           </span>
         </M3Shape>
 
-        <div class="flex items-center gap-2 min-w-0">
+        <div class="flex items-center gap-1.5 min-w-0">
           {#if isLoaded && !isSelected}
             <span
               class="h-2 w-2 rounded-full bg-primary shrink-0"
@@ -154,7 +124,7 @@
           {/if}
           <span
             class={cn(
-              'type-label-medium px-3 py-1 rounded-full truncate transition-colors',
+              'type-label-medium px-2.5 py-1 rounded-full truncate transition-colors',
               isSelected
                 ? 'bg-primary text-on-primary'
                 : 'bg-surface-container-high text-on-surface-variant group-hover:bg-surface-container-highest group-hover:text-on-surface'

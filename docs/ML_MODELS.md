@@ -1,6 +1,6 @@
 # Machine Learning Intelligence Suite (`spotify-vault-compute`)
 
-> **Technical Architecture, Design Rationale ("The Why"), Evaluation Methodology, and Error Analysis for all 8 pure-Rust behavioral & statistical ML models running on Cloudflare Workers (WASM) over a user's full Lifetime Audio Vault.**
+> **Technical Architecture, Design Rationale ("The Why"), Evaluation Methodology, and Error Analysis for all 5 pure-Rust statistical, probabilistic, and graph-based ML models running on Cloudflare Workers (WASM) over a user's full Lifetime Audio Vault.**
 
 ---
 
@@ -19,14 +19,17 @@ A Lifetime Audio Vault contains **1 user's chronological implicit-feedback log**
 | **Unsupervised K-Means Context Clustering (`kmeans` — Retired)** | Euclidean distance over mixed-scale circular features (hour-of-day, day-of-week, platform one-hot, duration) produced arbitrary cluster boundaries sensitive to feature scaling and forced synthetic lifestyle labels (*"Deep Focus"*, *"Commute"*) that conflated unrelated behaviors. | **Retired from the suite.** Circadian rhythm is measured transparently in Golden Hour analytics and `personality`/`skip` local-time buckets without arbitrary centroid labels. |
 
 ### 1.2 Edge Execution & Determinism Constraints
-- **Zero-Cold-Start WASM Inference:** Compiling [`spotify-vault-compute`](../backend-rs/crates/compute/Cargo.toml) to `wasm32-unknown-unknown` eliminates external Python microservice latency, network serialization overhead, and GPU infrastructure cost. All 8 models execute in **O(N) to O(N log N)** time with deterministic outputs (stable tie-breaking by lexicographic key so R2 caches and unit tests are reproducible bit-for-bit).
-- **Full-History Ingestion (Fixing Recency Truncation Bias):** Early iterations capped D1 play loading at `25,000` most recent rows (`LIMIT 25000`). Error analysis on a 123,622-play 10-year vault revealed that capping silently erased 80% of early listening history, distorting `anomaly` (no forgotten past), `drift` (missing early years), and `obsession` (truncated lifecycles). The pipeline now loads **all plays** in `10,000`-row chunks (`D1_PLAY_CHUNK_SIZE = 10_000`) with cooperative event-loop yielding and caches the decoded vector in L1 isolate memory (`ISOLATE_PLAYS_CACHE`).
+- **Zero-Cold-Start WASM Inference:** Compiling [`spotify-vault-compute`](../backend-rs/crates/compute/Cargo.toml) to `wasm32-unknown-unknown` eliminates external Python microservice latency, network serialization overhead, and GPU infrastructure cost. All 5 models execute in **O(N) to O(N log N)** time with deterministic outputs (stable tie-breaking by lexicographic key so R2 caches and unit tests are reproducible bit-for-bit).
+- **Full-History Ingestion (Fixing Recency Truncation Bias):** Early iterations capped D1 play loading at `25,000` most recent rows (`LIMIT 25000`). Error analysis on a 123,622-play 10-year vault revealed that capping silently erased 80% of early listening history, distorting `drift` (missing early years) and `obsession` (truncated lifecycles). The pipeline now loads **all plays** in `10,000`-row chunks (`D1_PLAY_CHUNK_SIZE = 10_000`) with cooperative event-loop yielding and caches the decoded vector in L1 isolate memory (`ISOLATE_PLAYS_CACHE`).
 
-### 1.3 Evidence-Driven Model Pruning (Why 3 Earlier Models Were Retired)
-Error and redundancy audits reduced the suite from 11 candidate prototypes to **8 distinct, non-overlapping models**:
+### 1.3 Evidence-Driven Model Pruning (Why 6 Earlier Prototypes Were Retired)
+Rigor and redundancy audits reduced the suite from 11 candidate prototypes to **5 distinct, non-overlapping statistical/ML models**, explicitly separating genuine modeling from descriptive heuristics:
 1. **Removed `kmeans` (Listening Contexts):** Arbitrary Euclidean scaling across circular time + categorical platform features produced unstable clusters whose prose labels overstated behavioral certainty.
-2. **Retired `taste` (Taste Evolution Galaxy) from UI:** Its unnormalized co-occurrence graph was dominated by high-volume head artists (popularity bias) and lacked a quantitative change-point metric; replaced by **Artist Similarity Graph (`similarity`, PPMI + Cosine)** and **Taste Drift (`drift`, Quarterly JSD + Z-Score)**.
-3. **Retired `capsule` (Sound Capsule) from UI:** Period summary statistics duplicated the main Vault date-range filter rather than providing distinct statistical modeling. *(Legacy API aliases `taste` and `capsule` remain callable for backward compatibility only.)*
+2. **Removed `personality` (Musical Personality & Archetype):** Consisted of 4 descriptive summary ratios routed through a hardcoded `if/else` rule tree rather than a learned or probabilistic model.
+3. **Removed `anomaly` (Forgotten Gems):** Relied on an arbitrary 80%/20% historical split and hardcoded drop-off thresholds rather than a statistical anomaly or survival model.
+4. **Removed `migration` (Era Drift & Shannon Diversity):** Redundant with `drift` (`taste_drift.rs`), which already computes temporal distribution shift alongside the exact same Pielou normalized Shannon evenness ($H / \ln K$).
+5. **Removed `taste` (Taste Evolution Galaxy):** Unnormalized co-occurrence graph suffered from head-artist popularity bias; replaced by **Artist Similarity Graph (`similarity`, PPMI + Cosine)**.
+6. **Removed `capsule` (Sound Capsule):** Period summary statistics duplicated the main Vault date-range filter rather than providing distinct statistical modeling.
 
 ---
 
@@ -44,14 +47,14 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 | `model` | `string` | Yes | Canonical model ID or alias (see Section 3). |
 | `userId` | `string` | No | Falls back to authenticated `sv_session` user ID. |
 | `start`, `end` | `i64` (epoch ms) | No | Optional date-range filter (`0` or omitted = full all-time history). |
-| `tzOffset` | `i32` (minutes) | No | JS `Date.getTimezoneOffset()` convention (`-420` = `UTC+7`). Applied to time-of-day models (`personality`, `skip`). |
+| `tzOffset` | `i32` (minutes) | No | JS `Date.getTimezoneOffset()` convention (`-420` = `UTC+7`). Applied to circadian skip risk (`skip`). |
 | `seedTrack` | `string` | No | Seed track key (`TrackName:::ArtistName`) for `markov`. |
-| `params` | JSON string | No | Optional JSON bag supporting `{ seedTrack, tzOffset, targetPeriod }`. |
+| `params` | JSON string | No | Optional JSON bag supporting `{ seedTrack, tzOffset }`. |
 
 ### 4-Tier Caching & Timezone-Keyed Isolation
 1. **L1 Hot Isolate Memory:** `load_plays_batched(&db, &user_id, None)` caches the full user play history in `ISOLATE_PLAYS_CACHE` (15-minute TTL).
 2. **L2 Edge CDN Cache:** Canonical URL responses cached via `Cache::default()` (`max-age=86400`, `stale-while-revalidate=604800`).
-3. **L3 Cloudflare R2 Read-Through:** All-time default outputs are persisted under `models-v2/${userId}/${model}.json` — or `models-v2/${userId}/${model}_tz${tzOffset}.json` for timezone-sensitive models (`personality`, `skip`) so users in different timezones never share UTC-skewed cached outputs (`X-Model-Cache: HIT-R2`).
+3. **L3 Cloudflare R2 Read-Through:** All-time default outputs are persisted under `models-v2/${userId}/${model}.json` — or `models-v2/${userId}/${model}_tz${tzOffset}.json` for timezone-sensitive models (`skip`) so users in different timezones never share UTC-skewed cached outputs (`X-Model-Cache: HIT-R2`).
 4. **Client Memory Cache:** [`BehavioralAiHub.svelte`](../frontend-svelte/src/lib/components/ml/BehavioralAiHub.svelte) deduplicates in-flight requests per `(userId, model, dateRange, tzOffset, params)` and gates rendering behind `activeDataModel === selectedModel` to eliminate cross-model state race conditions.
 
 ---
@@ -60,14 +63,11 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 
 | # | Model Name | Canonical ID | Algorithm / Method | Overfitting / Imbalance Guard | Primary Evaluation Metrics | TZ-Aware |
 | :---: | :--- | :--- | :--- | :--- | :--- | :---: |
-| 1 | **Musical Personality & Archetype** | `personality` | 4-axis behavioral profiler + 30-min session segmentation | 10s noise floor, bounded `[0, 100]` ratios, real session-gap check | Bootstrap stability ($\sigma_{\text{axis}}$), sensitivity to `tzOffset`, invariant bounds | Yes |
-| 2 | **Artist Similarity Graph** | `similarity` | Session PPMI + Cosine Similarity + Weighted Label Propagation | PPMI head-bias correction, `>35`-artist mega-shuffle filter, `co_occ >= 2`, top-3 edge pruning | Newman Modularity $Q$, Intra-vs-Inter Community Lift, Edge Stability | No |
-| 3 | **Taste Drift & Change-Point Detection** | `drift` | Quarterly Jensen-Shannon Divergence (JSD) + Z-score pivots | Min plays/quarter (`25` / `4`), symmetric bounded JSD, Pielou $H/\ln K$, $Z \ge 0.75$ cap | Pivot Precision / Recall / F1 vs. known catalog shifts, JSD variance | No |
-| 4 | **Forgotten Gems (Anomaly Rediscovery)** | `anomaly` | Historical (80%) vs. recent (20%) drop-off + log-impact rank | Adaptive min-play support (`12` / `6`), `past >= 5`, $\ln(1 + \text{peak})$ dampening | Precision@K (user revival/export rate), False-Positive Drop-Off Rate | No |
+| 1 | **Artist Similarity Graph** | `similarity` | Session PPMI + Cosine Similarity + Weighted Label Propagation | PPMI head-bias correction, `>35`-artist mega-shuffle filter, `co_occ >= 2`, top-3 edge pruning | Newman Modularity $Q$, Intra-vs-Inter Community Lift, Holdout Link AUC | No |
+| 2 | **Taste Drift & Change-Point Detection** | `drift` | Quarterly Jensen-Shannon Divergence (JSD) + Pielou Evenness + Z-score pivots | Min plays/quarter (`25` / `4`), symmetric bounded JSD, Pielou $H/\ln K$, $Z \ge 0.75$ cap | Pivot Precision / Recall / F1 vs. known catalog shifts, Null Permutation Rate | No |
+| 3 | **Next-Track Sequence Predictor** | `markov` | 1st-order Laplace-smoothed Markov + session co-occurrence fallback | Additive $\alpha = 0.5$ smoothing, 25-min session gate, self-loop & mega-shuffle (`>25`) exclusion | Temporal-holdout Top-$K$ Hit Rate ($K=1,3,5$), MRR, Perplexity | No |
+| 4 | **Skip & Fatigue Insights** | `skip` | Empirical Bayes Beta-Binomial shrinkage + local circadian risk | Prior strength $m = 10$ ($m = 3$ small), min plays (`12` / `4`), personalized threshold clamp `[25, 80]` | Brier Score (vs. MLE), Expected Calibration Error (ECE), Fatigue Precision / Recall / F1 | Yes |
 | 5 | **Obsession Half-Life & Burnout** | `obsession` | Post-peak zero-intercept OLS exponential decay fit | Laplace-like $+0.25$ zero-month smoothing, $\lambda \ge 0.012$ floor, 36m horizon cap | Log-space RMSE & $R^2$ of decay fit, Phase Classification F1 | No |
-| 6 | **Next-Track Sequence Predictor** | `markov` | 1st-order Laplace-smoothed Markov + session co-occurrence fallback | Additive $\alpha = 0.5$ smoothing, 25-min session gate, self-loop & mega-shuffle (`>25`) exclusion | Temporal-holdout Top-$K$ Hit Rate ($K=1,3,5$), MRR, Perplexity | No |
-| 7 | **Skip & Fatigue Insights** | `skip` | Empirical Bayes Beta-Binomial shrinkage + local circadian risk | Prior strength $m = 10$ ($m = 3$ small), min plays (`12` / `4`), personalized threshold clamp `[25, 80]` | Brier Score, Expected Calibration Error (ECE), Fatigue Precision / Recall / F1 | Yes |
-| 8 | **Era Drift & Shannon Diversity** | `migration` | Yearly top-4 artist migration + Pielou normalized evenness | `>= 15` plays/year gate, $\ln K$ normalization (prevents volume saturation) | Year-over-Year Rank Correlation ($\tau$), Evenness Coverage & Bounds | No |
 
 ---
 
@@ -75,43 +75,7 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 
 ---
 
-### 4.1 Musical Personality & Archetype (`personality`)
-- **Source:** [`personality_profiler.rs`](../backend-rs/crates/compute/src/ml/personality_profiler.rs) · **UI:** [`MusicalArchetypeProfiler.svelte`](../frontend-svelte/src/lib/components/ml/MusicalArchetypeProfiler.svelte)
-- **Play Filter:** All plays within date range (includes instant skips `< 10s` for faithful patience/skip-tolerance analysis).
-
-#### Methodology
-1. **Local Circadian Conversion:** Shifts every play timestamp by `-(tz_offset_minutes) * 60_000` ms. Local hours `>= 21` or `<= 5` increment `nocturnal_plays`.
-2. **Four Core Behavioral Axes (0–100):**
-   - **Loyalty Score:** $\text{round}(\text{top\_5\_artist\_plays} / N \times 100)$
-   - **Nocturnal Score:** $\text{round}(\text{nocturnal\_plays} / N \times 100)$
-   - **Patience (Completion) Score:** $\text{round}(\text{completed} / (\text{completed} + \text{skipped}) \times 100)$ where `completed = (reason_end == "trackdone" || ms_played >= 30s)` and `skipped = (reason_end == "fwdbtn" || (ms_played < 30s && reason_end != "trackdone"))`.
-   - **Repeat Factor:** $\text{round}((1 - V_{\text{tracks}} / N) \times 100)$.
-3. **Real Session Endurance:** Sorts plays chronologically and merges consecutive plays separated by `<= 30 min` (`SESSION_GAP_MS`) to compute true mean session duration in minutes.
-4. **Archetype Classification:** Rule-based decision tree mapping the 4 axes into 6 interpretable archetypes (*The Midnight Devotee*, *The Hyper-Genre Nomad*, *The Album Purist*, *The Daylight Connoisseur*, *The Monolithic Loyalist*, *The Sonic Alchemist*).
-
-#### Rationale ("The Why")
-- **Why a 4-Axis Transparent Profiler Instead of Unsupervised Archetype Clustering:**
-  Unsupervised clustering (e.g., PCA + K-Means) across a single user's plays cannot cluster *the user* against a population without external multi-user training data. Explicit behavioral axes grounded in domain semantics (loyalty, circadian rhythm, completion patience, repetition) provide calibrated `0–100` coordinates that remain directly explainable and comparable across date ranges.
-- **Why Real Session Segmentation Replaced Naive Ratios:**
-  Estimating session endurance from `total_ms / active_days` overstates endurance when a user plays multiple short sessions per day. True `30-minute` inactivity gap segmentation matches standard web/streaming analytics conventions.
-- **Handling Data Imbalance & Noise:**
-  - Plays `< 10s` are excluded before axis scoring so accidental taps or rapid playlist scrubbing do not artificially depress `repeat_factor` or inflate `total_plays`.
-  - Patience uses `completed / (completed + skipped)` rather than `completed / total_plays` so neutral endings (`logout`, `endplay`, `unexpected-exit`) do not bias the denominator.
-  - All ratios clamp strictly to `[0, 100]` and guard against `N == 0` division-by-zero.
-- **Evaluation Metrics & Validation:**
-  - *Unit-Verified Invariants:* Empty dataset safety, all 4 axis bounds in `[0, 100]`, monotonic shift in `nocturnalRatio` when `tzOffset` changes by 12 hours (`compute_tests.rs`).
-  - *Offline Stability Protocol:* Bootstrap resampling ($B = 200$ sessions) to measure axis standard error ($\sigma_{\text{axis}} < 2.0$ points on vaults with $N \ge 5{,}000$) and archetype assignment agreement rate (% of bootstrap resamples mapping to the same archetype).
-- **Error Analysis & Known Failure Modes:**
-  - *Timezone Travel / DST Shift:* A single static `tzOffset` (current browser offset) is applied historically. If a user lived abroad in an earlier year, historical nocturnal scores carry an offset error equal to the timezone delta. *Mitigation:* Cache keys include `_tz${offset}`, and users can isolate periods via date filters.
-  - *Sample-Size Dependency of Repeat Factor:* Because unique track discovery follows Heaps' law ($V \propto N^\beta, \beta < 1$), longer listening histories naturally yield slightly higher `1 - V/N` than 30-day windows. *Mitigation:* Clearly scoped to active date filter and paired with `loyaltyRate`.
-  - *Discrete Boundary Flicker:* Decision-tree thresholds (e.g., `nocturnal >= 40`) can flip archetypes if a user sits at 39 vs. 40. *Mitigation:* The UI always surfaces all 4 continuous axis bars alongside the discrete badge.
-
-- **Output (`PersonalityProfile`):**
-  `{ archetypeTitle, archetypeBadge, tagline, summary, dominantTraits[], dimensions[{ name, leftLabel, rightLabel, score, description }], musicSignature: { topDecade, loyaltyRate, nocturnalRatio, skipTolerance, sessionEnduranceMins } }`
-
----
-
-### 4.2 Artist Similarity Graph (`similarity`)
+### 4.1 Artist Similarity Graph (`similarity`)
 - **Source:** [`artist_similarity.rs`](../backend-rs/crates/compute/src/ml/artist_similarity.rs) · **UI:** [`ArtistSimilarityGraph.svelte`](../frontend-svelte/src/lib/components/ml/ArtistSimilarityGraph.svelte)
 - **Algorithm Tag:** `SESSION_PPMI_COSINE_V1` · **Play Filter:** `ms_played >= 20,000` and non-empty artist name.
 
@@ -151,7 +115,7 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 
 ---
 
-### 4.3 Taste Drift & Change-Point Detection (`drift`)
+### 4.2 Taste Drift & Change-Point Detection (`drift`)
 - **Source:** [`taste_drift.rs`](../backend-rs/crates/compute/src/ml/taste_drift.rs) · **UI:** [`TasteDriftTimeline.svelte`](../frontend-svelte/src/lib/components/ml/TasteDriftTimeline.svelte)
 - **Algorithm Tag:** `JENSEN_SHANNON_DIVERGENCE_V1` · **Play Filter:** `ms_played >= 20,000`, grouped by calendar quarter (`YYYY-Q1`..`YYYY-Q4`).
 
@@ -186,42 +150,7 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 
 ---
 
-### 4.4 Forgotten Gems / Anomaly Rediscovery (`anomaly`)
-- **Source:** [`anomaly_rediscovery.rs`](../backend-rs/crates/compute/src/ml/anomaly_rediscovery.rs) · **UI:** [`AnomalyRediscovery.svelte`](../frontend-svelte/src/lib/components/ml/AnomalyRediscovery.svelte)
-- **Play Filter:** `ms_played >= 20,000`; minimum track total plays `12` (`>= 10,000`-play vaults) or `6` (smaller vaults).
-
-#### Methodology
-1. **Past vs. Recent Split:** Partitions active calendar months into historical (first 80%) and recent (last 20%, clamped to `1..=9` months).
-2. **Abandonment Criterion:** Retains tracks with `past_plays >= 5` and `recent_plays <= max(1, floor(past_plays * 0.12))`, computing `dropoffPct = clamp(round((past - recent)/past * 100), 50, 100)`.
-3. **Status Classification:** `COLD_TURKEY` (`>= 98% && past >= 20`), `BURIED_TREASURE` (`>= 90%`), `SUDDEN_DROP` (`recent == 0`), `FADED_ANTHEM` (remaining qualifiers).
-4. **Impact-Weighted Ranking:**
-   $$\text{impact} = \frac{\text{dropoffPct}}{100} \cdot \text{past\_plays} \cdot \bigl(1 + 0.35\ln(1 + \text{peak\_plays})\bigr)$$
-   Returns top `24` rediscovery candidates.
-
-#### Rationale ("The Why")
-- **Why Historical-vs-Recent Drop-Off + Log-Impact Ranking Instead of Pure Percentage Drop-Off or Isolation Forest:**
-  - *Why pure percentage drop-off fails:* A track played 5 times in 2019 and 0 times recently has a `100%` drop-off — equal to an anthem played 240 times in 2019 and 0 times recently. Ranking by raw `dropoffPct` floods the UI with forgettable low-play tracks.
-  - *Why log-dampened peak multiplier (`1 + 0.35 ln(1 + peak_plays)`):* Multiplying by `past_plays` prioritizes genuinely loved songs, while the logarithmic peak factor rewards intense past obsessions without letting a single runaway 500-play-in-one-month outlier drown out sustained favorites.
-  - *Why adaptive window clamping (`1..=9` months):* On a 10-year vault, an unclamped 20% window would be 24 months (too wide — tracks abandoned 18 months ago wouldn't be detected). Clamping the recent window to at most 9 months ensures "forgotten" reflects true recent absence.
-- **Handling Data Imbalance & Noise:**
-  - Adaptive minimum support (`12` vs `6` plays) scales automatically with vault size so new users still get meaningful results while power users avoid long-tail clutter.
-  - Tracks with `ms_played < 20s` are excluded so skipped previews never count as past love or accidental recent plays.
-- **Evaluation Metrics & Validation:**
-  - *Offline & Online Product Metrics:*
-    - **Rediscovery Precision@K (Proxy: Playlist Export / Replay Conversion Rate):** Fraction of top-24 surfaced tracks the user exports to Spotify or replays within 30 days.
-    - **Temporal Backtest Revival Recall:** Split history at $T - 12\text{ months}$, run `anomaly` at $T - 12\text{m}$, and measure what fraction of tracks the user *organically rediscovered* in $[T-12\text{m}, T]$ appeared in the top-24 recommendations (Recall@24, NDCG@24).
-  - *Unit-Verified Invariants:* Verified that high-past / zero-recent tracks qualify with `dropoffPct == 100` while actively played tracks are excluded (`compute_tests.rs`).
-- **Error Analysis & Known Failure Modes:**
-  - *Remaster / Single-vs-Album Duplicate URI Splitting:* If a user listened to `"Track X (Single)"` in 2019 and switched to `"Track X (2022 Remaster)"` recently, string-keyed matching (`track:::artist`) flags the original version as `COLD_TURKEY` even though the user still plays the song! *Future Mitigation:* Fuzzy title normalization stripping `(Remastered ...)`, `(Deluxe)`, and ` - Single` suffixes.
-  - *Intentional Permanent Retirement vs. Forgotten Gem:* The log cannot distinguish a song the user *forgot* from a song they actively *grew sick of* (or associate with a bad memory). *Mitigation:* Pairing with `skip` insights surfaces whether recent encounters ended in `fwdbtn` skips; future versions can penalize candidates with high recent skip rates.
-  - *Seasonal Music False Positives:* Holiday/seasonal tracks played heavily every December look `COLD_TURKEY` when queried in October. *Mitigation:* Clearly displays `peakPeriod` (e.g., `2021-12`) so the user spots seasonal patterns immediately.
-
-- **Output (`Artifact[]`):**
-  `[{ trackName, artistName, albumName, albumImageUrl, peakPeriod, peakPlays, recentPlays, dropoffPct, totalPlays, totalHours, uri, status }]`
-
----
-
-### 4.5 Obsession Half-Life & Burnout (`obsession`)
+### 4.3 Obsession Half-Life & Burnout (`obsession`)
 - **Source:** [`obsession_lifecycle.rs`](../backend-rs/crates/compute/src/ml/obsession_lifecycle.rs) · **UI:** [`ObsessionLifecycleRadar.svelte`](../frontend-svelte/src/lib/components/ml/ObsessionLifecycleRadar.svelte)
 - **Play Filter:** `ms_played >= 25,000`; minimum `10` plays per track; top `25` tracks by total plays.
 
@@ -255,7 +184,7 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 
 ---
 
-### 4.6 Next-Track Sequence Predictor (`markov`)
+### 4.4 Next-Track Sequence Predictor (`markov`)
 - **Source:** [`markov.rs`](../backend-rs/crates/compute/src/ml/markov.rs) · **UI:** [`NextTrackRecommender.svelte`](../frontend-svelte/src/lib/components/ml/NextTrackRecommender.svelte)
 - **Algorithm Tags:** `FIRST_ORDER_MARKOV_LAPLACE` | `SESSION_COOCCURRENCE_FALLBACK`
 - **Play Filter:** Chronological consecutive pairs with both `ms_played >= 20,000`, gap `<= 25 min` (`SESSION_GAP_MS`), and `from_key != to_key`.
@@ -293,7 +222,7 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 
 ---
 
-### 4.7 Skip & Fatigue Insights (`skip`)
+### 4.5 Skip & Fatigue Insights (`skip`)
 - **Source:** [`skip_classifier.rs`](../backend-rs/crates/compute/src/ml/skip_classifier.rs) · **UI:** [`DeepSkipClassifier.svelte`](../frontend-svelte/src/lib/components/ml/DeepSkipClassifier.svelte)
 - **Algorithm Tag:** `EMPIRICAL_BAYES_BETA_BINOMIAL` · **Play Filter:** All plays in date range; minimum artist plays `12` (`4` when `total_plays < 500`).
 
@@ -329,54 +258,19 @@ GET /api/vault/ml?model=<id>&userId=<uid>&start=<ms>&end=<ms>&tzOffset=<min>&par
 
 ---
 
-### 4.8 Era Drift & Shannon Diversity (`migration`)
-- **Source:** [`genre_migration.rs`](../backend-rs/crates/compute/src/ml/genre_migration.rs) · **UI:** [`GenreMigration.svelte`](../frontend-svelte/src/lib/components/ml/GenreMigration.svelte)
-- **Play Filter:** `ms_played >= 20,000`, grouped by calendar year (`YYYY`); requires `>= 15` plays per year.
-
-#### Methodology
-1. **Top-4 Artist Share per Year:** Computes exact percentage share `round(artist_plays / year_plays * 100)` and tags each year `<TopArtist>-dominant Era`.
-2. **Pielou Normalized Shannon Evenness (`diversityIndex`):**
-   $$\text{diversityIndex} = \text{round}\!\left(\frac{-\sum_{a=1}^{K} p_a \ln p_a}{\ln K} \times 100\right) \in [0, 100]$$
-3. **Cross-Era Continuity Ribbons (UI):** Connects artists persisting in the top 4 across consecutive years with cubic Bézier ribbons scaled by combined share.
-
-#### Rationale ("The Why")
-- **Why Pielou's Normalized Shannon Evenness ($H / \ln K$) Over Raw Shannon Entropy ($H$) or Unique Artist Count ($K$):**
-  - *Unique artist count $K$ is confounded by volume:* A year with 15,000 plays naturally touches more unique artists than a partial year with 2,000 plays, even if the user spent 60% of the big year obsessing over one artist.
-  - *Raw Shannon entropy $H = -\sum p_a \ln p_a$ has an unbounded upper limit ($\ln K$):* Comparing raw $H$ across years with different $K$ cannot cleanly map to a `0–100%` scale without saturating at 100% on large catalogs.
-  - *Why Pielou's Evenness wins:* Dividing $H$ by $\ln K$ yields a scale-free `[0, 1]` index measuring true *distributional evenness* (`0` = single-artist monopoly, `100` = perfectly uniform rotation across every artist heard that year).
-- **Why Artist-Level Era Migration Instead of Spotify Genre Tags:**
-  Spotify Extended Streaming History JSON exports **do not contain genre strings**, and Spotify's Web API artist-genre metadata is notoriously sparse/inconsistent (many indie and non-Western artists have `genres: []`). Modeling era dominance directly on artist shares ensures **100% coverage with zero API enrichment dependency**.
-- **Handling Data Imbalance & Noise:**
-  - **Minimum Yearly Support (`>= 15` plays):** Drops partial setup/export boundary years (e.g., 3 streams recorded on Dec 31 of an account creation year) that would otherwise distort the timeline with 100% single-artist monopolies.
-  - **Guard against $K \le 1$:** Explicitly returns `diversityIndex = 0` when $K \le 1$ to prevent `0 / ln(1) = 0/0 = NaN`.
-- **Evaluation Metrics & Validation:**
-  - *Descriptive & Stability Metrics:*
-    - **Bootstrap Confidence Interval on `diversityIndex`:** Resampling plays within each year verifies estimation stability ($\pm < 1.5$ index points for years with $\ge 500$ plays).
-    - **Consistency with Quarterly JSD (`drift`):** Cross-check that years showing major top-4 turnover (broken Bézier continuity ribbons) correlate positively (Spearman $\rho > 0.5$) with higher mean quarterly JSD in `drift`.
-  - *Unit-Verified Invariants:* Exact year ordering, `diversityIndex` in `[0, 100]`, top-4 descending share ordering, and empty/low-play year filtering (`compute_tests.rs`).
-- **Error Analysis & Known Failure Modes:**
-  - *Partial Current Year Bias:* In January or February of the current year, `YYYY` may barely clear 15 plays, causing an unrepresentative top-4 era snapshot until more months accumulate. *Mitigation:* Visualizes exact play counts per artist alongside share percentages.
-  - *Top-4 Truncation Blindspot:* If a user's #5 artist jumps from 4% to 6% while #1–#4 stay fixed, the ribbon view won't display #5. *Mitigation:* `diversityIndex` is computed over **all $K$ artists** (not just top 4), so broad catalog expansion is still captured numerically.
-  - *Long-Tail Sensitivity of $\ln K$:* Adding 500 single-play shuffle artists increases $\ln K$ slightly faster than $H$, which can modestly pull `diversityIndex` down during heavy radio/discovery years — an inherent mathematical property of Pielou's evenness (interpretable as *"having 500 one-off artists while concentrating plays on a core 10 is genuinely uneven"*).
-
-- **Output (`EraMigrationNode[]`):**
-  `[{ year, topArtists[{ name, share, plays }], soundDominance, diversityIndex }]`
-
----
-
 ## 5. Cross-Cutting Error Analysis & Mitigation Matrix
 
-Across all 8 models, real-world errors originate primarily from **Spotify Extended Streaming History data artifacts** rather than numerical bugs. The table below documents each root cause, affected models, implemented mitigations, and future hardening paths:
+Across all 5 models, real-world errors originate primarily from **Spotify Extended Streaming History data artifacts** rather than numerical bugs. The table below documents each root cause, affected models, implemented mitigations, and future hardening paths:
 
 | Error / Noise Source | Affected Models | Root Cause in Streaming Logs | Implemented Mitigation | Future Hardening Path |
 | :--- | :--- | :--- | :--- | :--- |
-| **Recency Truncation Bias** | `anomaly`, `drift`, `obsession`, `migration` | Early `LIMIT 25000` D1 query silently dropped early years on large vaults. | **Fixed:** `load_plays_batched` loads 100% of plays in 10k-row yielded chunks + L1 isolate cache. | Incremental watermark compaction for vaults $> 500\text{k}$ plays. |
-| **Small-Sample Variance (Popularity / Sparse Tail)** | `skip`, `markov`, `similarity`, `drift`, `anomaly` | Low-play artists/tracks hit extreme `0%` or `100%` MLE rates or spurious PMI spikes. | Empirical Bayes Beta-Binomial ($m=10$), Laplace smoothing ($\alpha=0.5$), PPMI + `co_occ >= 2`, adaptive min-support gates (`12`/`25`/`15`). | Expose 95% Bayesian credible intervals in tooltips for low-support items. |
+| **Recency Truncation Bias** | `drift`, `obsession` | Early `LIMIT 25000` D1 query silently dropped early years on large vaults. | **Fixed:** `load_plays_batched` loads 100% of plays in 10k-row yielded chunks + L1 isolate cache. | Incremental watermark compaction for vaults $> 500\text{k}$ plays. |
+| **Small-Sample Variance (Popularity / Sparse Tail)** | `skip`, `markov`, `similarity`, `drift` | Low-play artists/tracks hit extreme `0%` or `100%` MLE rates or spurious PMI spikes. | Empirical Bayes Beta-Binomial ($m=10$), Laplace smoothing ($\alpha=0.5$), PPMI + `co_occ >= 2`, adaptive min-support gates (`12`/`25`). | Expose 95% Bayesian credible intervals in tooltips for low-support items. |
 | **Mega-Shuffle / Radio Contamination** | `similarity`, `markov` | Long shuffled queues create $\binom{k}{2}$ false co-occurrences between unrelated artists. | Cardinality caps (`<= 35` artists in `similarity`, `<= 25` in `markov` fallback) + `>= 20s` play filter. | Down-weight sessions with high `shuffle == true` ratio or `reason_start == "trackdone"` autoplay chains. |
-| **UTC vs. Local Timezone Skew** | `personality`, `skip` | Raw Spotify timestamps are UTC; evaluating local circadian hours in UTC shifts night/day by up to 12 hours. | **Fixed:** Client `tzOffset` threaded to Rust + R2 cache isolated under `_tz${offset}`. | Store per-play historical timezone if IP/country metadata is imported. |
-| **Metadata & Remaster String Fragmentation** | `anomaly`, `obsession`, `markov`, `similarity` | `"Song (2021 Remaster)"` vs. `"Song"` or featured-artist changes split play counts across distinct keys. | Normalized whitespace trimming; artist-level fallback in `markov`. | Canonical track-title normalizer stripping `(Remaster)`, `(Deluxe)`, and `feat.` suffixes or joining on ISRC. |
-| **Short-Track / Interlude Misclassification** | `skip`, `personality` | Tracks shorter than 30s played fully would trigger `ms_played < 30s` skip heuristics. | Explicit `reason_end != "trackdone"` guard before flagging `< 30s` as a skip. | Cross-reference Spotify track `duration_ms` from catalog enrichment (`ms_played / duration_ms < 0.35`). |
-| **Stale Cross-Model UI State Race** | All 8 UI views | Rapidly tapping between object-backed and array-backed models rendered the new component for 1 tick with the previous model's payload. | **Fixed:** `activeDataModel === selectedModel` render gating + synchronous state reset + `Array.isArray` guards. | — |
+| **UTC vs. Local Timezone Skew** | `skip` | Raw Spotify timestamps are UTC; evaluating local circadian hours in UTC shifts night/day by up to 12 hours. | **Fixed:** Client `tzOffset` threaded to Rust + R2 cache isolated under `_tz${offset}`. | Store per-play historical timezone if IP/country metadata is imported. |
+| **Metadata & Remaster String Fragmentation** | `obsession`, `markov`, `similarity` | `"Song (2021 Remaster)"` vs. `"Song"` or featured-artist changes split play counts across distinct keys. | Normalized whitespace trimming; artist-level fallback in `markov`. | Canonical track-title normalizer stripping `(Remaster)`, `(Deluxe)`, and `feat.` suffixes or joining on ISRC. |
+| **Short-Track / Interlude Misclassification** | `skip` | Tracks shorter than 30s played fully would trigger `ms_played < 30s` skip heuristics. | Explicit `reason_end != "trackdone"` guard before flagging `< 30s` as a skip. | Cross-reference Spotify track `duration_ms` from catalog enrichment (`ms_played / duration_ms < 0.35`). |
+| **Stale Cross-Model UI State Race** | All 5 UI views | Rapidly tapping between object-backed and array-backed models rendered the new component for 1 tick with the previous model's payload. | **Fixed:** `activeDataModel === selectedModel` render gating + synchronous state reset + `Array.isArray` guards. | — |
 
 ---
 
@@ -397,3 +291,18 @@ cd backend-rs && node build-worker.mjs
 # Run Playwright E2E verification
 npx playwright test
 ```
+
+---
+
+## 7. Supporting Research Literature (`docs/papers/`)
+
+Every algorithmic choice in this 5-model suite is grounded in peer-reviewed research. Open-access copies of all 8 supporting papers are archived locally in [`docs/papers/`](./papers/README.md):
+
+1. **PPMI + Cosine vs. Neural Embeddings (`similarity`):** O. Levy, Y. Goldberg & I. Dagan, *"Improving Distributional Similarity with Lessons Learned from Word Embeddings,"* TACL 2015 — [`PDF`](./papers/levy_goldberg_dagan_2015_ppmi_distributional_similarity.pdf). *(Complements Levy & Goldberg, NeurIPS 2014 on SGNS as implicit shifted-PMI factorization.)*
+2. **Label Propagation Community Detection (`similarity`):** U. N. Raghavan, R. Albert & S. Kumara, *"Near Linear Time Algorithm to Detect Community Structures in Large-Scale Networks,"* Phys. Rev. E 76, 2007 (`arXiv:0709.2938`) — [`PDF`](./papers/raghavan_2007_label_propagation_community_detection.pdf).
+3. **Jensen-Shannon Divergence Properties (`drift`):** F. Nielsen, *"On a Generalization of the Jensen-Shannon Divergence and the JS-Symmetrization of Distances Relying on Abstract Means,"* Entropy 2019 (`arXiv:1904.04017`) — [`PDF`](./papers/nielsen_2019_jensen_shannon_divergence.pdf).
+4. **Listening Diversity & Taste Evolution (`drift`):** A. Anderson, L. Maystre, I. Anderson, R. Mehrotra & M. Lalmas (Spotify Research), *"Algorithmic Effects on the Diversity of Consumption on Spotify,"* WWW 2020 — [`PDF`](./papers/anderson_2020_spotify_listening_diversity.pdf).
+5. **Markov & Session Co-Occurrence vs. Deep RNNs (`markov`):** M. Ludewig & D. Jannach, *"Evaluation of Session-based Recommendation Algorithms,"* UMUAI 2018 (`arXiv:1803.09587`) — [`PDF`](./papers/ludewig_jannach_2018_session_based_recommendation.pdf).
+6. **Empirical Bayes Shrinkage (`skip`):** B. Efron, *"Empirical Bayes: Concepts and Methods,"* 2020 (`arXiv:2004.09588`) — [`PDF`](./papers/efron_2020_empirical_bayes_concepts_methods.pdf).
+7. **Music Streaming Skip Behavior (`skip`):** B. Brost, R. Mehrotra & T. Jehan (Spotify Research), *"The Music Streaming Sessions Dataset,"* WWW 2019 (`arXiv:1901.09851`) — [`PDF`](./papers/brost_2019_spotify_music_streaming_sessions_skip.pdf).
+8. **Repeated Exposure, Obsession Peak & Boredom Decay (`obsession`):** B. Sguerra, V.-A. Tran & R. Hennequin (Deezer Research), *"Discovery Dynamics: Leveraging Repeated Exposure for User and Music Characterization,"* RecSys 2022 (`arXiv:2210.15550`) — [`PDF`](./papers/sguerra_2022_discovery_dynamics_music_exposure_decay.pdf).

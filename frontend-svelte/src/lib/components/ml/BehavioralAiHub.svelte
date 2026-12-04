@@ -4,27 +4,21 @@
   import { ApiError, vaultApi } from '$lib/api/client';
   import { ApiErrorCard, M3Card, M3Chip, M3LoadingIndicator, M3Shape } from '$lib/components/ui';
   import type {
-    Artifact,
     ArtistSimilarityResult,
     DateRangeFilter,
-    EraMigrationNode,
     MLModelType,
     MarkovResult,
-    PersonalityProfile,
     SkipInsights,
     TasteDriftResult,
     TrackLifecycle
   } from '$lib/types';
 
   import MLSelector from './MLSelector.svelte';
-  import MusicalArchetypeProfiler from './MusicalArchetypeProfiler.svelte';
   import ArtistSimilarityGraph from './ArtistSimilarityGraph.svelte';
   import TasteDriftTimeline from './TasteDriftTimeline.svelte';
-  import AnomalyRediscovery from './AnomalyRediscovery.svelte';
   import ObsessionLifecycleRadar from './ObsessionLifecycleRadar.svelte';
   import NextTrackRecommender from './NextTrackRecommender.svelte';
   import DeepSkipClassifier from './DeepSkipClassifier.svelte';
-  import GenreMigration from './GenreMigration.svelte';
 
   interface Props {
     userId?: string;
@@ -38,7 +32,7 @@
   const mlCache = new Map<string, unknown>();
   const inFlight = new Map<string, Promise<unknown>>();
 
-  let selectedModel = $state<MLModelType>('personality');
+  let selectedModel = $state<MLModelType>('similarity');
   let markovSeed = $state<string>('');
   let loadedModels = $state<MLModelType[]>([]);
 
@@ -228,11 +222,11 @@
           </h2>
           <M3Chip selected variant="filter" size="sm">
             <Sparkles class="h-3.5 w-3.5 shrink-0" />
-            <span class="tabular-nums">8 Models</span>
+            <span class="tabular-nums">5 Models</span>
           </M3Chip>
         </div>
         <p class="type-body-medium text-on-surface-variant">
-          On-demand listening models exploring personality, similarity orbits, taste pivots, and obsession decay.
+          On-demand statistical &amp; graph models: PPMI similarity orbits, JSD taste pivots, Markov transitions, Bayesian skip fatigue, and OLS decay half-life.
         </p>
       </div>
     </div>
@@ -240,13 +234,13 @@
     <div class="flex items-center gap-2 shrink-0">
       <M3Chip variant="suggestion" size="sm" class="pointer-events-none">
         <span class="tabular-nums">
-          <strong class="text-primary">{loadedModels.length}/8</strong> explored
+          <strong class="text-primary">{loadedModels.length}/5</strong> explored
         </span>
       </M3Chip>
     </div>
   </div>
 
-  <!-- 8-Model Selector Grid -->
+  <!-- 5-Model Selector Grid -->
   <MLSelector
     {selectedModel}
     onSelect={handleSelectModel}
@@ -279,9 +273,7 @@
       </p>
     </M3Card>
   {:else if activeDataModel === selectedModel}
-    {#if selectedModel === 'personality'}
-      <MusicalArchetypeProfiler data={activeData as PersonalityProfile | null} />
-    {:else if selectedModel === 'similarity'}
+    {#if selectedModel === 'similarity'}
       <ArtistSimilarityGraph
         data={activeData as ArtistSimilarityResult | null}
         {onSelectArtist}
@@ -291,10 +283,6 @@
         data={activeData as TasteDriftResult | null}
         {onSelectArtist}
       />
-    {:else if selectedModel === 'anomaly'}
-      <AnomalyRediscovery data={activeData as Artifact[] | null} {onSelectTrack} />
-    {:else if selectedModel === 'obsession'}
-      <ObsessionLifecycleRadar data={activeData as TrackLifecycle[] | null} {onSelectTrack} />
     {:else if selectedModel === 'markov'}
       <NextTrackRecommender
         data={activeData as MarkovResult | null}
@@ -305,8 +293,8 @@
       />
     {:else if selectedModel === 'skip'}
       <DeepSkipClassifier data={activeData as SkipInsights | null} {onSelectArtist} />
-    {:else if selectedModel === 'migration'}
-      <GenreMigration data={activeData as EraMigrationNode[] | null} {onSelectArtist} />
+    {:else if selectedModel === 'obsession'}
+      <ObsessionLifecycleRadar data={activeData as TrackLifecycle[] | null} {onSelectTrack} />
     {/if}
   {/if}
 </section>

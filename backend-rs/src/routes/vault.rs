@@ -2283,7 +2283,7 @@ pub async fn handle_ml(req: Request, ctx: RouteContext<()>) -> worker::Result<Re
     let is_standard_all_time = all_time && !has_custom_params;
     let is_tz_sensitive = matches!(
         model.trim().to_ascii_lowercase().as_str(),
-        "personality" | "personality-profiler" | "skip" | "skip-classifier"
+        "skip" | "skip-classifier"
     );
     let tz_suffix = if is_tz_sensitive {
         format!("_tz{}", tz_offset.unwrap_or(0))

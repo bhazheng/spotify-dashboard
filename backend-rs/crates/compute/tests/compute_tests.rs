@@ -294,20 +294,11 @@ fn analytics_full_dataset_and_chart_extraction() {
 }
 
 #[test]
-fn all_9_ml_models_handle_empty_dataset() {
+fn all_5_ml_models_handle_empty_dataset() {
     let now_ms = ts_utc(2025, 1, 1, 0, 0);
     let empty_params = json!({});
 
-    for model in [
-        "markov",
-        "skip",
-        "similarity",
-        "drift",
-        "obsession",
-        "anomaly",
-        "migration",
-        "personality",
-    ] {
+    for model in ["similarity", "drift", "markov", "skip", "obsession"] {
         let out = run_ml_model(model, &[], &empty_params, now_ms)
             .unwrap_or_else(|e| panic!("model {model} failed on empty input: {e}"));
         let serialized = serde_json::to_string(&out).expect("valid json");
@@ -319,46 +310,23 @@ fn all_9_ml_models_handle_empty_dataset() {
 }
 
 #[test]
-fn all_9_ml_models_produce_expected_outputs() {
+fn all_5_ml_models_produce_expected_outputs() {
     let plays = build_synthetic_dataset();
     let now_ms = ts_utc(2024, 5, 1, 0, 0);
 
-    // 1. Personality Profiler
-    let personality = run_ml_model("personality", &plays, &json!({}), now_ms).unwrap();
-    assert!(personality.get("archetypeTitle").is_some());
-    assert_eq!(personality["dimensions"].as_array().unwrap().len(), 4);
-    assert!(personality["musicSignature"]["loyaltyRate"].as_u64().is_some());
+    // 1. Artist Similarity Graph (Session PPMI + Cosine + Label Propagation)
+    let similarity = run_ml_model("similarity", &plays, &json!({}), now_ms).unwrap();
+    assert_eq!(similarity["algorithm"], "SESSION_PPMI_COSINE_V1");
+    assert!(!similarity["nodes"].as_array().unwrap().is_empty());
+    assert!(similarity["totalSessionsAnalyzed"].as_u64().unwrap() > 0);
 
-    // 2. Sound Capsule
-    let capsule = run_ml_model(
-        "capsule",
-        &plays,
-        &json!({ "targetPeriod": "2023" }),
-        now_ms,
-    )
-    .unwrap();
-    assert_eq!(capsule["periodLabel"], "Sound Capsule: 2023");
-    assert!(capsule["totalStreams"].as_u64().unwrap() > 0);
-    assert!(!capsule["capsuleTracks"].as_array().unwrap().is_empty());
+    // 2. Taste Drift & Change-Point Detection (Quarterly JSD + Z-Score Pivots)
+    let drift = run_ml_model("drift", &plays, &json!({}), now_ms).unwrap();
+    assert_eq!(drift["algorithm"], "JENSEN_SHANNON_DIVERGENCE_V1");
+    assert!(drift["periods"].as_array().unwrap().len() >= 2);
+    assert!(drift["stabilityScore"].as_u64().unwrap() <= 100);
 
-    // 3. Anomaly Rediscovery
-    let anomaly = run_ml_model("anomaly", &plays, &json!({}), now_ms).unwrap();
-    let artifacts = anomaly.as_array().unwrap();
-    assert!(
-        artifacts
-            .iter()
-            .any(|a| a["trackName"] == "Paranoid Android"),
-        "Expected Paranoid Android to be flagged as dropped obsession"
-    );
-
-    // 4. Obsession Lifecycle
-    let obsession = run_ml_model("obsession", &plays, &json!({}), now_ms).unwrap();
-    let lifecycles = obsession.as_array().unwrap();
-    assert!(!lifecycles.is_empty());
-    assert!(lifecycles[0]["monthlyTimeline"].is_array());
-    assert!(lifecycles[0]["decayRate"].as_u64().unwrap() <= 100);
-
-    // 5. Markov Recommender (both trained seed and cold-start fallback)
+    // 3. Next-Track Sequence Predictor (1st-order Laplace Markov + co-occurrence fallback)
     let markov = run_ml_model(
         "markov",
         &plays,
@@ -388,7 +356,7 @@ fn all_9_ml_models_produce_expected_outputs() {
         "SESSION_COOCCURRENCE_FALLBACK"
     );
 
-    // 6. Skip Classifier (Empirical Bayes smoothed, bounded <= 100)
+    // 4. Skip & Fatigue Insights (Empirical Bayes Beta-Binomial shrinkage)
     let skip = run_ml_model("skip", &plays, &json!({ "tzOffset": -420 }), now_ms).unwrap();
     assert_eq!(skip["totalAnalyzed"].as_u64().unwrap(), plays.len() as u64);
     assert!(skip["personalizedThreshold"].as_u64().unwrap() >= 25);
@@ -401,25 +369,12 @@ fn all_9_ml_models_produce_expected_outputs() {
         assert!(rec["fineTunedScore"].as_u64().unwrap() <= 100);
     }
 
-    // 7. Era Drift & Shannon Diversity Migration
-    let migration = run_ml_model("migration", &plays, &json!({}), now_ms).unwrap();
-    let eras = migration.as_array().unwrap();
-    assert_eq!(eras.len(), 2); // 2023 and 2024 both have >= 15 plays
-    assert_eq!(eras[0]["year"], "2023");
-    assert_eq!(eras[1]["year"], "2024");
-    assert!(eras[0]["diversityIndex"].as_u64().unwrap() <= 100);
-
-    // 8. Artist Similarity Graph (Session PPMI + Cosine)
-    let similarity = run_ml_model("similarity", &plays, &json!({}), now_ms).unwrap();
-    assert_eq!(similarity["algorithm"], "SESSION_PPMI_COSINE_V1");
-    assert!(!similarity["nodes"].as_array().unwrap().is_empty());
-    assert!(similarity["totalSessionsAnalyzed"].as_u64().unwrap() > 0);
-
-    // 9. Taste Drift & Change-Point Detection (Quarterly JSD)
-    let drift = run_ml_model("drift", &plays, &json!({}), now_ms).unwrap();
-    assert_eq!(drift["algorithm"], "JENSEN_SHANNON_DIVERGENCE_V1");
-    assert!(drift["periods"].as_array().unwrap().len() >= 2);
-    assert!(drift["stabilityScore"].as_u64().unwrap() <= 100);
+    // 5. Obsession Half-Life & Burnout (Post-peak zero-intercept OLS exponential decay)
+    let obsession = run_ml_model("obsession", &plays, &json!({}), now_ms).unwrap();
+    let lifecycles = obsession.as_array().unwrap();
+    assert!(!lifecycles.is_empty());
+    assert!(lifecycles[0]["monthlyTimeline"].is_array());
+    assert!(lifecycles[0]["decayRate"].as_u64().unwrap() <= 100);
 }
 
 #[test]

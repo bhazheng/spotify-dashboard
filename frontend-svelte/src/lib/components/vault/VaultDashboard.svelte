@@ -812,7 +812,7 @@
                 <M3Shape shape="cookie6" size={38} tone="tertiary">
                   <BrainCircuit class="h-4 w-4" />
                 </M3Shape>
-                <span>Listening Intelligence (8 Models)</span>
+                <span>Listening Intelligence (5 Models)</span>
               </h2>
               <Badge variant="secondary">
                 Ready

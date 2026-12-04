@@ -21,7 +21,7 @@ Arsitektur ini memisahkan lapisan presentasi edge dan lapisan komputasi/data mel
 ┌──────────────────────────────────────────────────────┴──────────────────────┐
 │            BACKEND WORKER: Rust `workers-rs` 0.5 (`backend-rs/`)            │
 │   - Router (`src/lib.rs`) & Auth `sv_session` HMAC-SHA256 JWT (`src/auth.rs`)│
-│   - Pure-Rust Analytics & 9 ML Models (`crates/compute/`)                   │
+│   - Pure-Rust Analytics & 5 ML Models (`crates/compute/`)                   │
 │   - D1 SQL Pushdown + 10k-row Batched Loader + D1-REST Gateway              │
 └──────────────────────┬───────────────────────────────▲──────────────────────┘
                        │                               │
@@ -33,7 +33,7 @@ Arsitektur ini memisahkan lapisan presentasi edge dan lapisan komputasi/data mel
 ├───────────────────────┤ ├───────────────────────────────────────────┤
 │ • backups/${userId}/  │ │ • artists (global catalog)                │
 │ • models/${userId}/   │ │ • albums (FK -> artists.name)             │
-│   (9 ML JSON caches)  │ │ • tracks (FK -> artists, albums)          │
+│   (5 ML JSON caches)  │ │ • tracks (FK -> artists, albums)          │
 │                       │ │ • plays (user_id + covering index)        │
 └───────────────────────┘ └───────────────────────────────────────────┘
 ```
@@ -193,7 +193,7 @@ Setiap metrik Vault memiliki endpoint terpisah:
 - `GET /api/vault/stats` — KPI total (`totalPlays`, `totalMsPlayed`, `firstPlayDate`, `lastPlayDate`)
 - `GET /api/vault/top-artists` & `GET /api/vault/top-tracks` — Ranking teratas (`sortBy=ms|plays`)
 - `GET /api/vault/analytics/:chart` — Endpoint per chart: `albums`, `genres`, `velocity`, `calendar`, `discovery`, `duration`, `sessions`, `golden-hour`, `behavior`
-- `GET /api/vault/ml?model=...` — 9 model ML murni Rust (`personality`, `capsule`, `anomaly`, `obsession`, `markov`, `skip`, `migration`, `kmeans`, `taste`)
+- `GET /api/vault/ml?model=...` — 5 model ML murni Rust (`similarity`, `drift`, `markov`, `skip`, `obsession`)
 
 Pada UI (`VaultDashboard.svelte` & `ProgressiveVaultAnalytics.svelte`), pemuatan mengikuti waterfall berurutan dengan `untrack()` dan `AbortController`:
 1. Stage 1: Summary KPI (`/api/vault/stats`)

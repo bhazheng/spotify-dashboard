@@ -24,7 +24,7 @@ const SYNTHETIC_CATALOG = {
 function buildSyntheticPlays() {
   const plays: Array<Record<string, unknown>> = [];
 
-  // 2023-01 to 2023-06: Radiohead obsession (triggers anomaly rediscovery, markov transitions, lifecycle)
+  // 2023-01 to 2023-06: Radiohead obsession (triggers markov transitions & obsession decay lifecycle)
   for (let m = 1; m <= 6; m++) {
     for (let d = 1; d <= 4; d++) {
       const mm = String(m).padStart(2, '0');
@@ -271,18 +271,15 @@ test.describe.serial('Rust Workers-RS API Suite', () => {
     expect(Array.isArray(genres.genresList)).toBe(true);
   });
 
-  test('GET /api/vault/ml?model=... returns valid output for all 8 ML models', async ({
+  test('GET /api/vault/ml?model=... returns valid output for all 5 ML models', async ({
     request,
   }) => {
     const models = [
-      'personality',
       'similarity',
       'drift',
-      'anomaly',
-      'obsession',
       'markov',
       'skip',
-      'migration',
+      'obsession',
     ] as const;
 
     const outputs: Record<string, unknown> = {};
@@ -315,17 +312,6 @@ test.describe.serial('Rust Workers-RS API Suite', () => {
 
     expect(Array.isArray(outputs['obsession'])).toBe(true);
     expect((outputs['obsession'] as unknown[]).length).toBeGreaterThan(0);
-
-    expect(Array.isArray(outputs['anomaly'])).toBe(true);
-    expect(Array.isArray(outputs['migration'])).toBe(true);
-    expect((outputs['migration'] as unknown[]).length).toBeGreaterThanOrEqual(2);
-
-    const personality = outputs['personality'] as {
-      archetypeTitle: string;
-      dimensions: unknown[];
-    };
-    expect(personality.archetypeTitle.length).toBeGreaterThan(0);
-    expect(personality.dimensions.length).toBeGreaterThan(0);
   });
 
   test('Deep-dive endpoints (track, album, artist) return full entity telemetry', async ({

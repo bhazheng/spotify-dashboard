@@ -91,7 +91,7 @@ test.describe('Svelte 5 + Gruvbox Flat Glass OS App Shell', () => {
     // Telemetry & feature badges
     await expect(page.getByText('Cloudflare D1 SQL')).toBeVisible();
     await expect(page.getByText('9 Staggered Charts')).toBeVisible();
-    await expect(page.getByText('9 ML Models')).toBeVisible();
+    await expect(page.getByText('5 ML Models')).toBeVisible();
 
     await expect(
       page.getByRole('button', { name: /Connect Spotify to Access Vault/i })

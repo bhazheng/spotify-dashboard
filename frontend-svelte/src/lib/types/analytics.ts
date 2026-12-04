@@ -101,16 +101,13 @@ export interface VaultAnalyticsResult {
   topGenres: TopGenresAnalytics;
 }
 
-/* ===== 8 Machine Learning Models ===== */
+/* ===== 5 Machine Learning Models ===== */
 export type MLModelType =
-  | 'personality'
-  | 'anomaly'
-  | 'obsession'
+  | 'similarity'
+  | 'drift'
   | 'markov'
   | 'skip'
-  | 'migration'
-  | 'similarity'
-  | 'drift';
+  | 'obsession';
 
 export interface MarkovPrediction {
   track: string;
@@ -184,26 +181,6 @@ export interface SkipInsights {
   }>;
 }
 
-export interface GalaxyNode {
-  id: string;
-  name: string;
-  type: 'artist' | 'era';
-  year: string;
-  plays: number;
-  hours: number;
-  x: number;
-  y: number;
-  radius: number;
-  color: string;
-  connections: string[];
-}
-
-export interface TasteEvolutionResult {
-  nodes: GalaxyNode[];
-  yearEras: string[];
-  totalArtistsMapped: number;
-}
-
 export interface TrackLifecycle {
   trackName: string;
   artistName: string;
@@ -218,71 +195,6 @@ export interface TrackLifecycle {
   decayRate: number;
   status: 'SURGING' | 'PEAK' | 'DECAYING' | 'DORMANT_LEGEND' | 'EVERGREEN';
   monthlyTimeline: Array<{ month: string; plays: number }>;
-}
-
-export interface Artifact {
-  trackName: string;
-  artistName: string;
-  albumName?: string;
-  albumImageUrl?: string;
-  peakPeriod: string;
-  peakPlays: number;
-  recentPlays: number;
-  dropoffPct: number;
-  totalPlays: number;
-  totalHours: number;
-  uri: string;
-  status: 'BURIED_TREASURE' | 'COLD_TURKEY' | 'SUDDEN_DROP' | 'FADED_ANTHEM';
-}
-
-export interface EraMigrationNode {
-  year: string;
-  topArtists: Array<{ name: string; share: number; plays: number }>;
-  soundDominance: string;
-  diversityIndex: number;
-}
-
-export interface ArchetypeDimension {
-  name: string;
-  leftLabel: string;
-  rightLabel: string;
-  score: number;
-  description: string;
-}
-
-export interface PersonalityProfile {
-  archetypeTitle: string;
-  archetypeBadge: string;
-  tagline: string;
-  summary: string;
-  dominantTraits: string[];
-  dimensions: ArchetypeDimension[];
-  musicSignature: {
-    topDecade: string;
-    loyaltyRate: number;
-    nocturnalRatio: number;
-    skipTolerance: number;
-    sessionEnduranceMins: number;
-  };
-}
-
-export interface CapsuleTrack {
-  name: string;
-  artist: string;
-  album?: string;
-  imageUrl?: string;
-  plays: number;
-  uri?: string;
-}
-
-export interface SoundCapsule {
-  periodLabel: string;
-  eraDescription: string;
-  vibeTheme: string;
-  totalStreams: number;
-  totalHours: number;
-  topArtists: string[];
-  capsuleTracks: CapsuleTrack[];
 }
 
 export interface SimilarityNode {

@@ -1,24 +1,14 @@
-pub mod anomaly_rediscovery;
 pub mod artist_similarity;
-pub mod genre_migration;
 pub mod markov;
 pub mod obsession_lifecycle;
-pub mod personality_profiler;
 pub mod skip_classifier;
-pub mod sound_capsule;
 pub mod taste_drift;
-pub mod taste_evolution;
 
-pub use anomaly_rediscovery::run_rediscovery;
 pub use artist_similarity::run_artist_similarity;
-pub use genre_migration::run_genre_migration;
 pub use markov::build_transition_matrix;
 pub use obsession_lifecycle::run_obsession_lifecycle;
-pub use personality_profiler::{run_profiling, run_profiling_with_tz};
 pub use skip_classifier::{run_skip_classification, run_skip_classification_with_tz};
-pub use sound_capsule::run_sound_capsule;
 pub use taste_drift::run_taste_drift;
-pub use taste_evolution::run_taste_evolution;
 
 use crate::types::{DateRangeFilter, PlayRecord};
 
@@ -57,6 +47,14 @@ pub fn run_ml_model(
     let model_key = model.trim().to_ascii_lowercase();
 
     match model_key.as_str() {
+        "similarity" | "artist-similarity" => {
+            let res = run_artist_similarity(plays, date_range);
+            serde_json::to_value(res).map_err(|e| e.to_string())
+        }
+        "drift" | "taste-drift" => {
+            let res = run_taste_drift(plays, date_range);
+            serde_json::to_value(res).map_err(|e| e.to_string())
+        }
         "markov" | "next-track" => {
             let seed_track = params
                 .get("seedTrack")
@@ -69,41 +67,8 @@ pub fn run_ml_model(
             let res = run_skip_classification_with_tz(plays, date_range, tz_offset);
             serde_json::to_value(res).map_err(|e| e.to_string())
         }
-        "similarity" | "artist-similarity" => {
-            let res = run_artist_similarity(plays, date_range);
-            serde_json::to_value(res).map_err(|e| e.to_string())
-        }
-        "drift" | "taste-drift" => {
-            let res = run_taste_drift(plays, date_range);
-            serde_json::to_value(res).map_err(|e| e.to_string())
-        }
         "obsession" | "obsession-lifecycle" => {
             let res = run_obsession_lifecycle(plays, date_range, now_ms);
-            serde_json::to_value(res).map_err(|e| e.to_string())
-        }
-        "anomaly" | "anomaly-rediscovery" => {
-            let res = run_rediscovery(plays, date_range);
-            serde_json::to_value(res).map_err(|e| e.to_string())
-        }
-        "migration" | "genre-migration" => {
-            let res = run_genre_migration(plays, date_range);
-            serde_json::to_value(res).map_err(|e| e.to_string())
-        }
-        "personality" | "personality-profiler" => {
-            let res = run_profiling_with_tz(plays, date_range, tz_offset);
-            serde_json::to_value(res).map_err(|e| e.to_string())
-        }
-        // Legacy compatibility aliases retained for existing API callers
-        "taste" | "taste-evolution" => {
-            let res = run_taste_evolution(plays, date_range);
-            serde_json::to_value(res).map_err(|e| e.to_string())
-        }
-        "capsule" | "sound-capsule" => {
-            let target_period = params
-                .get("targetPeriod")
-                .and_then(|v| v.as_str())
-                .filter(|s| !s.is_empty());
-            let res = run_sound_capsule(plays, date_range, target_period);
             serde_json::to_value(res).map_err(|e| e.to_string())
         }
         _ => Err(format!("Unknown ML model: {model}")),

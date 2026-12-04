@@ -80,12 +80,12 @@
       <text x="22" y="148" font-size="9" fill="#a89984">6. Circular Golden Hour &amp; Behavior Breakdown</text>
 
       <rect x="14" y="174" width="342" height="110" rx="6" fill="#282828" stroke="rgba(255,255,255,0.05)"/>
-      <text x="22" y="190" font-size="10" font-weight="bold" fill="#b8bb26">Behavioral AI Suite (9 Rust ML Models)</text>
-      <text x="22" y="208" font-size="9" fill="#a89984">• Personality &amp; MBTI Profiler • Sound Capsule</text>
-      <text x="22" y="224" font-size="9" fill="#a89984">• Anomaly Rediscovery • Obsession Lifecycle</text>
-      <text x="22" y="240" font-size="9" fill="#a89984">• Markov Chain Predictor • Deep Skip Classifier</text>
-      <text x="22" y="256" font-size="9" fill="#a89984">• Genre Migration • K-Means Context Clusterer</text>
-      <text x="22" y="272" font-size="9" fill="#a89984">• Taste Evolution Galaxy (untrack + AbortCtrl)</text>
+      <text x="22" y="190" font-size="10" font-weight="bold" fill="#b8bb26">Behavioral AI Suite (5 Rust ML Models)</text>
+      <text x="22" y="208" font-size="9" fill="#a89984">• Artist Similarity Graph (PPMI + Cosine)</text>
+      <text x="22" y="224" font-size="9" fill="#a89984">• Taste Drift &amp; Pivots (Quarterly JSD)</text>
+      <text x="22" y="240" font-size="9" fill="#a89984">• Next-Track Predictor (Laplace Markov)</text>
+      <text x="22" y="256" font-size="9" fill="#a89984">• Skip &amp; Fatigue Insights (Empirical Bayes)</text>
+      <text x="22" y="272" font-size="9" fill="#a89984">• Obsession Half-Life (OLS Exp Decay)</text>
 
       <rect x="14" y="294" width="342" height="34" rx="6" fill="#fe8019" fill-opacity="0.15" stroke="#fe8019" stroke-opacity="0.3"/>
       <text x="185" y="315" font-size="9" font-weight="bold" fill="#fe8019" text-anchor="middle">Drawers: Artist, Track (30s Audio), Album Dives</text>
@@ -275,15 +275,12 @@
       <rect width="380" height="205" rx="10" fill="#1d2021" stroke="rgba(255,255,255,0.08)"/>
       <text x="16" y="24" font-size="11" font-weight="bold" fill="#8ec07c">Pure-Rust ML Suite (crates/compute/src/ml/)</text>
       
-      <g transform="translate(14, 38)" font-size="9" fill="#ebdbb2">
-        <text x="0" y="12">• personality_profiler (MBTI 4-Spectrum)</text>
-        <text x="0" y="28">• sound_capsule (Temporal 15-Track Era)</text>
-        <text x="0" y="44">• anomaly_rediscovery (Outlier Isolation)</text>
-        <text x="0" y="60">• obsession_lifecycle (Half-Life Decay)</text>
-        <text x="0" y="76">• markov (Dirichlet Transition Matrix)</text>
-        <text x="0" y="92">• skip_classifier (Z-Score Fatigue Tree)</text>
-        <text x="0" y="108">• genre_migration (Multi-Year Sound Drift)</text>
-        <text x="0" y="124">• kmeans (k=4 Context Clustering) + taste_evolution</text>
+      <g transform="translate(14, 42)" font-size="9.5" fill="#ebdbb2">
+        <text x="0" y="16">• artist_similarity (Session PPMI + Cosine + LP)</text>
+        <text x="0" y="38">• taste_drift (Quarterly JSD + Z-Score Pivots)</text>
+        <text x="0" y="60">• markov (1st-Order Laplace + Co-Occurrence)</text>
+        <text x="0" y="82">• skip_classifier (Empirical Bayes Beta-Binomial)</text>
+        <text x="0" y="104">• obsession_lifecycle (Log-Space OLS Decay)</text>
       </g>
 
       <rect x="14" y="170" width="352" height="22" rx="4" fill="#8ec07c" fill-opacity="0.15" stroke="#8ec07c" stroke-opacity="0.3"/>
