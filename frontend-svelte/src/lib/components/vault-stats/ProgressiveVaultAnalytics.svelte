@@ -40,6 +40,7 @@
     refreshKey?: number;
     staggerDelayMs?: number;
     onSelectAlbum?: (album: { name: string; artist: string }) => void;
+    onSelectTrack?: (track: { name: string; artist: string; uri?: string }) => void;
   }
 
   let {
@@ -48,7 +49,8 @@
     ready = true,
     refreshKey = 0,
     staggerDelayMs = 160,
-    onSelectAlbum
+    onSelectAlbum,
+    onSelectTrack
   }: Props = $props();
 
   const CHART_ORDER: Array<Exclude<AnalyticsMetricType, 'all'>> = [
@@ -272,7 +274,7 @@
   />
 
   <!-- 6: Deep Statistical Metrics Grid -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <TrackDurationSpectrum
       data={durationState.data}
       loading={durationState.loading}
@@ -293,12 +295,14 @@
       error={goldenHourState.error}
       onRetry={() => retryChart('golden-hour')}
     />
-
-    <ListeningBehaviorBreakdown
-      data={behaviorState.data}
-      loading={behaviorState.loading}
-      error={behaviorState.error}
-      onRetry={() => retryChart('behavior')}
-    />
   </div>
+
+  <!-- 7: Full-Width Listening Behavior, Skip Depth & Top 10 Leaderboards -->
+  <ListeningBehaviorBreakdown
+    data={behaviorState.data}
+    loading={behaviorState.loading}
+    error={behaviorState.error}
+    onRetry={() => retryChart('behavior')}
+    {onSelectTrack}
+  />
 </div>

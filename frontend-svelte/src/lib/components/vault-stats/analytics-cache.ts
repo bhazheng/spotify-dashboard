@@ -8,7 +8,7 @@ export interface ChartState<T> {
 }
 
 const chartCache = new Map<string, { cachedAt: number; data: unknown }>();
-const SESSION_CACHE_PREFIX = 'sv_chart_v1_';
+const SESSION_CACHE_PREFIX = 'sv_chart_v2_';
 const SESSION_TTL_MS = 10 * 60 * 1000;
 
 export function getClientTzOffset(): number {

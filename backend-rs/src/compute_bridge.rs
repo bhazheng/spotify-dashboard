@@ -9,7 +9,8 @@ use serde_json::{Map, Value};
 use crate::types::{current_time_ms, ClientTimezoneInfo, DateRangeFilter, PlayLog};
 
 pub use spotify_vault_compute::{
-    AlbumSummary, ArtistSimilarityResult, BehaviorAnalytics, BehaviorItem, BusiestDay,
+    AlbumSummary, ArtistSimilarityResult, BehaviorAnalytics, BehaviorItem, BehaviorTrackStat,
+    BusiestDay,
     CalendarAnalytics, CalendarDay, CompletedArtistStat, DiscoveryAnalytics,
     DiscoveryTimelinePoint, DriftArtistShift, DriftPeriodPoint, DurationBin,
     DurationSpectrumAnalytics, FatigueRecommendation, GenreItem, GoldenHourAnalytics,

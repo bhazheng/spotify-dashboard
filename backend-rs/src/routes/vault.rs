@@ -1111,7 +1111,11 @@ pub async fn handle_analytics(req: Request, ctx: RouteContext<()>) -> worker::Re
         .and_then(|s| s.parse::<i32>().ok())
         .unwrap_or(0);
 
-    let chart_slug = if chart.is_empty() { "all" } else { chart.as_str() };
+    let chart_slug = match chart.as_str() {
+        "" => "all",
+        "behavior" => "behavior_v2",
+        other => other,
+    };
     let tz_key = if matches!(chart_slug, "golden-hour" | "goldenHour" | "calendar" | "all") {
         format!("_tz{tz_offset}")
     } else {
@@ -1400,8 +1404,25 @@ async fn compute_golden_hour_sql(
 struct BehaviorBucketRow {
     reason_name: String,
     platform_name: String,
+    skip_depth: String,
+    start_name: String,
     cnt: Option<i64>,
     completions: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BehaviorTrackSqlRow {
+    kind: String,
+    name: String,
+    artist: String,
+    uri: String,
+    album_image_url: Option<String>,
+    total_plays: Option<i64>,
+    skips: Option<i64>,
+    instant_skips: Option<i64>,
+    completions: Option<i64>,
+    avg_ms_played: Option<i64>,
 }
 
 async fn compute_behavior_sql(
@@ -1416,8 +1437,8 @@ async fn compute_behavior_sql(
     } else {
         "AND p.timestamp >= ? AND p.timestamp <= ?"
     };
-    // Single-pass aggregation across reason, platform, and completion (3x fewer D1 rows read)
-    let sql = format!(
+    // Query 1: Single-pass aggregation across end reason, platform, skip depth, and start trigger
+    let sql_buckets = format!(
         "SELECT
             CASE
                 WHEN LOWER(p.reason_end) = 'trackdone' THEN 'Completed (trackdone)'
@@ -1435,22 +1456,94 @@ async fn compute_behavior_sql(
                 WHEN LOWER(p.platform) LIKE '%cast%' OR LOWER(p.platform) LIKE '%tv%' OR LOWER(p.platform) LIKE '%speaker%' THEN 'Smart TV / Cast'
                 ELSE 'Other Devices'
             END as platform_name,
+            CASE
+                WHEN p.ms_played < 10000 AND LOWER(COALESCE(p.reason_end, '')) != 'trackdone' THEN 'Instant Skip (< 10s)'
+                WHEN p.ms_played < 30000 AND LOWER(COALESCE(p.reason_end, '')) != 'trackdone' THEN 'Early Skip (10–30s)'
+                WHEN p.ms_played < 120000 AND LOWER(COALESCE(p.reason_end, '')) != 'trackdone' THEN 'Partial Listen (30s–2m)'
+                ELSE 'Full / Deep Listen'
+            END as skip_depth,
+            CASE
+                WHEN LOWER(p.reason_start) = 'trackdone' THEN 'Auto-Advance (trackdone)'
+                WHEN LOWER(p.reason_start) = 'clickrow' THEN 'Track Click (clickrow)'
+                WHEN LOWER(p.reason_start) = 'fwdbtn' THEN 'Forward Skip (fwdbtn)'
+                WHEN LOWER(p.reason_start) = 'playbtn' THEN 'Play Button (playbtn)'
+                WHEN LOWER(p.reason_start) = 'backbtn' THEN 'Back Button (backbtn)'
+                ELSE 'Other Trigger'
+            END as start_name,
             COUNT(*) as cnt,
             SUM(CASE WHEN LOWER(p.reason_end) = 'trackdone' OR p.ms_played >= 30000 THEN 1 ELSE 0 END) as completions
         FROM plays p
         WHERE p.user_id = ? {time_clause}
-        GROUP BY reason_name, platform_name"
+        GROUP BY reason_name, platform_name, skip_depth, start_name"
     );
+
+    // Query 2: Single per_track CTE extracting Top 10 Most Skipped & Top 10 Most Completed (only 20 track lookups)
+    let sql_top_tracks = format!(
+        "WITH per_track AS (
+            SELECT
+                p.track_uri as uri,
+                COUNT(*) as total_plays,
+                SUM(CASE WHEN LOWER(COALESCE(p.reason_end, '')) = 'fwdbtn' OR (p.ms_played < 30000 AND LOWER(COALESCE(p.reason_end, '')) != 'trackdone') THEN 1 ELSE 0 END) as skips,
+                SUM(CASE WHEN p.ms_played < 10000 AND LOWER(COALESCE(p.reason_end, '')) != 'trackdone' THEN 1 ELSE 0 END) as instant_skips,
+                SUM(CASE WHEN LOWER(COALESCE(p.reason_end, '')) = 'trackdone' OR p.ms_played >= 30000 THEN 1 ELSE 0 END) as completions,
+                CAST(AVG(p.ms_played) AS INTEGER) as avg_ms_played
+            FROM plays p
+            WHERE p.user_id = ? {time_clause}
+            GROUP BY p.track_uri
+        ),
+        top_skipped AS (
+            SELECT 'skipped' as kind, uri, total_plays, skips, instant_skips, completions, avg_ms_played
+            FROM per_track
+            WHERE skips > 0
+            ORDER BY skips DESC, instant_skips DESC, total_plays DESC
+            LIMIT 10
+        ),
+        top_completed AS (
+            SELECT 'completed' as kind, uri, total_plays, skips, instant_skips, completions, avg_ms_played
+            FROM per_track
+            WHERE completions > 0
+            ORDER BY completions DESC, total_plays DESC
+            LIMIT 10
+        ),
+        combined AS (
+            SELECT * FROM top_skipped
+            UNION ALL
+            SELECT * FROM top_completed
+        )
+        SELECT
+            c.kind,
+            COALESCE(t.name, 'Unknown Track') as name,
+            COALESCE(t.artist, 'Unknown Artist') as artist,
+            c.uri,
+            COALESCE(NULLIF(t.album_image_url, ''), (SELECT NULLIF(a.image_url, '') FROM albums a WHERE a.id = t.album_id LIMIT 1)) as albumImageUrl,
+            c.total_plays as totalPlays,
+            c.skips,
+            c.instant_skips as instantSkips,
+            c.completions,
+            c.avg_ms_played as avgMsPlayed
+        FROM combined c
+        LEFT JOIN tracks t ON t.id = c.uri"
+    );
+
     let params = if all_time {
         vec![json!(user_id)]
     } else {
         vec![json!(user_id), json!(start), json!(end)]
     };
 
-    let rows = d1_query::<BehaviorBucketRow>(db, &sql, &params).await?;
+    let (bucket_res, tracks_res) = futures_util::future::join(
+        d1_query::<BehaviorBucketRow>(db, &sql_buckets, &params),
+        d1_query::<BehaviorTrackSqlRow>(db, &sql_top_tracks, &params),
+    )
+    .await;
+
+    let rows = bucket_res?;
+    let track_rows = tracks_res.unwrap_or_default();
 
     let mut reason_totals: HashMap<String, i64> = HashMap::new();
     let mut platform_totals: HashMap<String, i64> = HashMap::new();
+    let mut depth_totals: HashMap<String, i64> = HashMap::new();
+    let mut start_totals: HashMap<String, i64> = HashMap::new();
     let mut total: i64 = 0;
     let mut completions: i64 = 0;
 
@@ -1461,6 +1554,8 @@ async fn compute_behavior_sql(
         completions += comp;
         *reason_totals.entry(row.reason_name).or_insert(0) += c;
         *platform_totals.entry(row.platform_name).or_insert(0) += c;
+        *depth_totals.entry(row.skip_depth).or_insert(0) += c;
+        *start_totals.entry(row.start_name).or_insert(0) += c;
     }
 
     let reason_color = |name: &str| match name {
@@ -1472,6 +1567,9 @@ async fn compute_behavior_sql(
     };
     let platform_colors = [
         "#7ad4f0", "#ffd97d", "#f2a2e8", "#ffb599", "#b7c4ff", "#8a938b",
+    ];
+    let start_colors = [
+        "#6de09f", "#b7c4ff", "#ffb599", "#7ad4f0", "#ffd97d", "#8a938b",
     ];
 
     let mut reason_vec: Vec<(String, i64)> = reason_totals.into_iter().collect();
@@ -1498,6 +1596,72 @@ async fn compute_behavior_sql(
         })
         .collect();
 
+    let skip_depth_order = [
+        ("Instant Skip (< 10s)", "#ffb4ab"),
+        ("Early Skip (10–30s)", "#ffb599"),
+        ("Partial Listen (30s–2m)", "#ffd97d"),
+        ("Full / Deep Listen", "#6de09f"),
+    ];
+    let skip_depth_data: Vec<Value> = skip_depth_order
+        .into_iter()
+        .map(|(label, color)| {
+            let value = depth_totals.get(label).copied().unwrap_or(0);
+            json!({ "name": label, "value": value, "color": color })
+        })
+        .collect();
+
+    let mut start_vec: Vec<(String, i64)> = start_totals.into_iter().collect();
+    start_vec.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let start_reason_data: Vec<Value> = start_vec
+        .into_iter()
+        .enumerate()
+        .map(|(idx, (name, value))| {
+            json!({
+                "name": name,
+                "value": value,
+                "color": start_colors[idx % start_colors.len()],
+            })
+        })
+        .collect();
+
+    let mut top_skipped_tracks: Vec<Value> = Vec::new();
+    let mut top_completed_tracks: Vec<Value> = Vec::new();
+    for tr in track_rows {
+        let total_plays = tr.total_plays.unwrap_or(0).max(0);
+        let skips = tr.skips.unwrap_or(0).max(0);
+        let instant_skips = tr.instant_skips.unwrap_or(0).max(0);
+        let comp = tr.completions.unwrap_or(0).max(0);
+        let avg_ms = tr.avg_ms_played.unwrap_or(0).max(0);
+        let skip_rate = if total_plays > 0 {
+            ((skips as f64 / total_plays as f64) * 100.0).round() as i64
+        } else {
+            0
+        };
+        let comp_rate = if total_plays > 0 {
+            ((comp as f64 / total_plays as f64) * 100.0).round() as i64
+        } else {
+            0
+        };
+        let entry = json!({
+            "name": tr.name,
+            "artist": tr.artist,
+            "uri": tr.uri,
+            "albumImageUrl": tr.album_image_url,
+            "totalPlays": total_plays,
+            "skips": skips,
+            "instantSkips": instant_skips,
+            "completions": comp,
+            "skipRate": skip_rate,
+            "completionRate": comp_rate,
+            "avgMsPlayed": avg_ms,
+        });
+        if tr.kind == "skipped" {
+            top_skipped_tracks.push(entry);
+        } else {
+            top_completed_tracks.push(entry);
+        }
+    }
+
     let completion_rate = if total > 0 {
         (completions as f64 / total as f64) * 100.0
     } else {
@@ -1508,6 +1672,10 @@ async fn compute_behavior_sql(
         "reasonData": reason_data,
         "platformData": platform_data,
         "completionRate": completion_rate,
+        "skipDepthData": skip_depth_data,
+        "startReasonData": start_reason_data,
+        "topSkippedTracks": top_skipped_tracks,
+        "topCompletedTracks": top_completed_tracks,
     }))
 }
 

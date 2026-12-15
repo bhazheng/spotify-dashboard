@@ -260,12 +260,37 @@ pub struct BehaviorItem {
     pub color: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BehaviorTrackStat {
+    pub name: String,
+    pub artist: String,
+    pub uri: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub album_image_url: Option<String>,
+    pub total_plays: u64,
+    pub skips: u64,
+    pub instant_skips: u64,
+    pub completions: u64,
+    pub skip_rate: u64,
+    pub completion_rate: u64,
+    pub avg_ms_played: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BehaviorAnalytics {
     pub reason_data: Vec<BehaviorItem>,
     pub platform_data: Vec<BehaviorItem>,
     pub completion_rate: f64,
+    #[serde(default)]
+    pub skip_depth_data: Vec<BehaviorItem>,
+    #[serde(default)]
+    pub start_reason_data: Vec<BehaviorItem>,
+    #[serde(default)]
+    pub top_skipped_tracks: Vec<BehaviorTrackStat>,
+    #[serde(default)]
+    pub top_completed_tracks: Vec<BehaviorTrackStat>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

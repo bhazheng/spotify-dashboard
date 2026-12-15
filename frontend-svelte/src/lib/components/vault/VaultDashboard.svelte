@@ -788,6 +788,7 @@
           ready={chartsReady}
           {refreshKey}
           onSelectAlbum={(album) => (selectedAlbum = album)}
+          onSelectTrack={(track) => (selectedTrack = track)}
         />
       </section>
 

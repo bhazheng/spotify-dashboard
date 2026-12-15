@@ -511,7 +511,8 @@ export const vaultApi = {
         chart,
         start: q.start,
         end: q.end,
-        tzOffset: q.tzOffset
+        tzOffset: q.tzOffset,
+        v: chart === 'behavior' ? 2 : undefined
       })}`
     );
   },

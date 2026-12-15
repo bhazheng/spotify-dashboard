@@ -4,11 +4,12 @@ use chrono::{Datelike, NaiveDate};
 
 use crate::time::{format_naive_ymd, offset_datetime, offset_ymdh, round_1};
 use crate::types::{
-    AlbumSummary, BehaviorAnalytics, BehaviorItem, BusiestDay, CalendarAnalytics, CalendarDay,
-    ClientTimezoneInfo, DateRangeFilter, DiscoveryAnalytics, DiscoveryTimelinePoint, DurationBin,
-    DurationSpectrumAnalytics, GenreItem, GoldenHourAnalytics, GoldenHourInfo,
-    GoldenHourRadarPoint, LongestMarathon, PlayRecord, SessionCategory, SessionsAnalytics,
-    TopGenresAnalytics, TrackDurationSummary, VaultAnalyticsResult, VelocityPoint,
+    AlbumSummary, BehaviorAnalytics, BehaviorItem, BehaviorTrackStat, BusiestDay,
+    CalendarAnalytics, CalendarDay, ClientTimezoneInfo, DateRangeFilter, DiscoveryAnalytics,
+    DiscoveryTimelinePoint, DurationBin, DurationSpectrumAnalytics, GenreItem,
+    GoldenHourAnalytics, GoldenHourInfo, GoldenHourRadarPoint, LongestMarathon, PlayRecord,
+    SessionCategory, SessionsAnalytics, TopGenresAnalytics, TrackDurationSummary,
+    VaultAnalyticsResult, VelocityPoint,
 };
 
 const THIRTY_DAYS_MS: i64 = 30 * 86_400_000;
@@ -365,9 +366,24 @@ pub fn compute_vault_analytics(
     let mut total_clock_plays: u64 = 0;
 
     let mut reason_counts: HashMap<&'static str, u64> = HashMap::new();
+    let mut start_reason_counts: HashMap<&'static str, u64> = HashMap::new();
+    let mut skip_depth_counts: [u64; 4] = [0; 4]; // 0:<10s, 1:10-30s, 2:30s-2m, 3:>=2m/trackdone
     let mut platform_counts: Vec<(&'static str, u64)> = Vec::new();
     let mut platform_index: HashMap<&'static str, usize> = HashMap::new();
     let mut completed_count: u64 = 0;
+
+    struct BehaviorTrackAcc {
+        name: String,
+        artist: String,
+        uri: String,
+        album_image_url: Option<String>,
+        total_plays: u64,
+        skips: u64,
+        instant_skips: u64,
+        completions: u64,
+        total_ms: u64,
+    }
+    let mut behavior_track_map: HashMap<String, BehaviorTrackAcc> = HashMap::new();
 
     let mut track_first_seen: HashMap<String, i64> = HashMap::new();
     let mut artist_first_seen: HashMap<String, i64> = HashMap::new();
@@ -531,17 +547,80 @@ pub fn compute_vault_analytics(
 
         // F. Behavior Breakdown
         let raw_reason = p.reason_end.as_deref().unwrap_or("unknown").to_lowercase();
+        let is_trackdone = raw_reason == "trackdone";
+        let is_skip = raw_reason == "fwdbtn" || (ms < 30_000 && !is_trackdone);
+        let is_instant_skip = ms < 10_000 && !is_trackdone;
+        let is_complete = is_trackdone || ms >= 30_000;
+        if is_complete {
+            completed_count += 1;
+        }
         let r_label = match raw_reason.as_str() {
-            "trackdone" => {
-                completed_count += 1;
-                "Completed (trackdone)"
-            }
+            "trackdone" => "Completed (trackdone)",
             "fwdbtn" => "Skipped (fwdbtn)",
             "endplay" => "Paused / Stopped (endplay)",
             "backbtn" => "Back Button (backbtn)",
             _ => "Other / Unexpected",
         };
         *reason_counts.entry(r_label).or_insert(0) += 1;
+
+        let depth_idx = if is_instant_skip {
+            0
+        } else if ms < 30_000 && !is_trackdone {
+            1
+        } else if ms < 120_000 && !is_trackdone {
+            2
+        } else {
+            3
+        };
+        skip_depth_counts[depth_idx] += 1;
+
+        let raw_start = p.reason_start.as_deref().unwrap_or("unknown").to_lowercase();
+        let start_label = match raw_start.as_str() {
+            "trackdone" => "Auto-Advance (trackdone)",
+            "clickrow" => "Track Click (clickrow)",
+            "fwdbtn" => "Forward Skip (fwdbtn)",
+            "playbtn" => "Play Button (playbtn)",
+            "backbtn" => "Back Button (backbtn)",
+            _ => "Other Trigger",
+        };
+        *start_reason_counts.entry(start_label).or_insert(0) += 1;
+
+        if !track_name.is_empty() {
+            let bkey = format!("{track_name}:::{artist}");
+            let b_entry = behavior_track_map.entry(bkey).or_insert_with(|| BehaviorTrackAcc {
+                name: track_name.to_string(),
+                artist: if artist.is_empty() {
+                    "Unknown Artist".to_string()
+                } else {
+                    artist.to_string()
+                },
+                uri: p.spotify_track_uri.clone().unwrap_or_default(),
+                album_image_url: p.album_image_url.clone().filter(|s| !s.is_empty()),
+                total_plays: 0,
+                skips: 0,
+                instant_skips: 0,
+                completions: 0,
+                total_ms: 0,
+            });
+            b_entry.total_plays += 1;
+            b_entry.total_ms += ms;
+            if is_skip {
+                b_entry.skips += 1;
+            }
+            if is_instant_skip {
+                b_entry.instant_skips += 1;
+            }
+            if is_complete {
+                b_entry.completions += 1;
+            }
+            if b_entry.album_image_url.is_none() {
+                if let Some(ref img) = p.album_image_url {
+                    if !img.is_empty() {
+                        b_entry.album_image_url = Some(img.clone());
+                    }
+                }
+            }
+        }
 
         let raw_plat = p.platform.as_deref().unwrap_or("Unknown").to_lowercase();
         let plat_label = if raw_plat.contains("android") {
@@ -986,6 +1065,104 @@ pub fn compute_vault_analytics(
         .collect();
     platform_data.sort_by(|a, b| b.value.cmp(&a.value).then_with(|| a.name.cmp(&b.name)));
 
+    let skip_depth_data = vec![
+        BehaviorItem {
+            name: "Instant Skip (< 10s)".to_string(),
+            value: skip_depth_counts[0],
+            color: "#ffb4ab".to_string(),
+        },
+        BehaviorItem {
+            name: "Early Skip (10–30s)".to_string(),
+            value: skip_depth_counts[1],
+            color: "#ffb599".to_string(),
+        },
+        BehaviorItem {
+            name: "Partial Listen (30s–2m)".to_string(),
+            value: skip_depth_counts[2],
+            color: "#ffd97d".to_string(),
+        },
+        BehaviorItem {
+            name: "Full / Deep Listen".to_string(),
+            value: skip_depth_counts[3],
+            color: "#6de09f".to_string(),
+        },
+    ];
+
+    let start_colors = [
+        "#6de09f", "#b7c4ff", "#ffb599", "#7ad4f0", "#ffd97d", "#8a938b",
+    ];
+    let mut start_reason_vec: Vec<(&'static str, u64)> = start_reason_counts.into_iter().collect();
+    start_reason_vec.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let start_reason_data: Vec<BehaviorItem> = start_reason_vec
+        .into_iter()
+        .enumerate()
+        .map(|(idx, (name, value))| BehaviorItem {
+            name: name.to_string(),
+            value,
+            color: start_colors[idx % start_colors.len()].to_string(),
+        })
+        .collect();
+
+    let all_behavior_tracks: Vec<BehaviorTrackStat> = behavior_track_map
+        .into_values()
+        .map(|t| {
+            let skip_rate = if t.total_plays > 0 {
+                ((t.skips as f64 / t.total_plays as f64) * 100.0).round() as u64
+            } else {
+                0
+            };
+            let completion_rate = if t.total_plays > 0 {
+                ((t.completions as f64 / t.total_plays as f64) * 100.0).round() as u64
+            } else {
+                0
+            };
+            let avg_ms_played = if t.total_plays > 0 {
+                t.total_ms / t.total_plays
+            } else {
+                0
+            };
+            BehaviorTrackStat {
+                name: t.name,
+                artist: t.artist,
+                uri: t.uri,
+                album_image_url: t.album_image_url,
+                total_plays: t.total_plays,
+                skips: t.skips,
+                instant_skips: t.instant_skips,
+                completions: t.completions,
+                skip_rate,
+                completion_rate,
+                avg_ms_played,
+            }
+        })
+        .collect();
+
+    let mut top_skipped_tracks: Vec<BehaviorTrackStat> = all_behavior_tracks
+        .iter()
+        .filter(|t| t.skips > 0)
+        .cloned()
+        .collect();
+    top_skipped_tracks.sort_by(|a, b| {
+        b.skips
+            .cmp(&a.skips)
+            .then_with(|| b.instant_skips.cmp(&a.instant_skips))
+            .then_with(|| b.total_plays.cmp(&a.total_plays))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    top_skipped_tracks.truncate(10);
+
+    let mut top_completed_tracks: Vec<BehaviorTrackStat> = all_behavior_tracks
+        .into_iter()
+        .filter(|t| t.completions > 0)
+        .collect();
+    top_completed_tracks.sort_by(|a, b| {
+        b.completions
+            .cmp(&a.completions)
+            .then_with(|| b.total_plays.cmp(&a.total_plays))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    top_completed_tracks.truncate(10);
+
     let behavior = BehaviorAnalytics {
         reason_data,
         platform_data,
@@ -994,6 +1171,10 @@ pub fn compute_vault_analytics(
         } else {
             0.0
         },
+        skip_depth_data,
+        start_reason_data,
+        top_skipped_tracks,
+        top_completed_tracks,
     };
 
     // Format Top Albums

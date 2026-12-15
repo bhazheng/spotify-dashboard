@@ -75,10 +75,28 @@ export interface GoldenHourAnalytics {
   goldenHourInfo: { hourLabel: string; plays: number; hours: number; pct: number } | null;
 }
 
+export interface BehaviorTrackStat {
+  name: string;
+  artist: string;
+  uri: string;
+  albumImageUrl?: string | null;
+  totalPlays: number;
+  skips: number;
+  instantSkips: number;
+  completions: number;
+  skipRate: number;
+  completionRate: number;
+  avgMsPlayed: number;
+}
+
 export interface BehaviorAnalytics {
   reasonData: Array<{ name: string; value: number; color: string }>;
   platformData: Array<{ name: string; value: number; color: string }>;
   completionRate: number;
+  skipDepthData?: Array<{ name: string; value: number; color: string }>;
+  startReasonData?: Array<{ name: string; value: number; color: string }>;
+  topSkippedTracks?: BehaviorTrackStat[];
+  topCompletedTracks?: BehaviorTrackStat[];
 }
 
 export interface TopGenresAnalytics {
